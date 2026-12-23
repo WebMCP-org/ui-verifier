@@ -1,11 +1,16 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { ElementDeclaration } from "./elements.ts";
 import type { ComponentManifest, StoryDocsPayload } from "storybook/internal/types";
 
 type Reference = { $ref: string };
 interface Entry {
   id: string;
   name: string;
+  description?: string;
+  // Extra payload supplied by the web-components renderer.
+  customElementsManifest?: { declaration?: ElementDeclaration };
+  argTypes?: Record<string, unknown>;
   stories: Reference;
   docgen?: Reference;
   error?: ComponentManifest["error"];
@@ -44,6 +49,12 @@ export function readStorybookComponents(build: string) {
     const examples = service<StoryDocsPayload>("story-docs", entry.stories);
     if (meta?.path && meta.path !== examples.path)
       throw new Error(id + ": docgen and story-docs disagree about the source file");
+    if (meta?.name && meta.name !== name)
+      throw new Error(id + ": docgen and component manifest disagree about the name");
+    const stories = Object.entries(examples.stories).map(([storyKey, story]) => {
+      if (story.id !== storyKey) throw new Error(id + ": mismatched story-docs key " + storyKey);
+      return story;
+    });
     return {
       ...entry,
       ...meta,
@@ -51,7 +62,7 @@ export function readStorybookComponents(build: string) {
       path: examples.path,
       import: examples.import,
       error: entry.error ?? meta?.error ?? examples.error,
-      stories: Object.values(examples.stories),
+      stories,
     };
   });
   return { components, docgen: manifest.meta?.docgen };

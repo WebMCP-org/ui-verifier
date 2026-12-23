@@ -4,6 +4,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import {
+  auditElements,
+  auditStorybook,
   checkMarkup,
   combineElements,
   readStorybookComponents,
@@ -123,4 +125,73 @@ void test("switching back to the first toolbar choices restores OS and styleshee
   });
   preferences.apply(preferences.initialGlobals, root);
   assert.deepEqual(root, { lang: "en", dataset: { project: "shop" } });
+});
+
+void test("matching ID sets cannot hide stale labels, duplicate CLI stories or misplaced service keys", (t) => {
+  const dir = temporary(t);
+  const write = (path, value) => {
+    mkdirSync(join(dir, path, ".."), { recursive: true });
+    writeFileSync(join(dir, path), JSON.stringify(value));
+  };
+  const id = "order--reset";
+  const story = { id, name: "Reset" };
+  const component = { id: "order", name: "Order" };
+  const path = "./Cart.stories.tsx";
+  const entry = { ...story, title: "Order", type: "story", importPath: path, tags: ["manifest"] };
+  const index = () => write("index.json", { entries: { [id]: entry } });
+  const service = (key) =>
+    write("services/core/story-docs/order.json", {
+      components: { order: { ...component, path, stories: { [key]: story } } },
+    });
+  const cli = (...stories) =>
+    write("tools.json", {
+      manifests: {
+        componentManifest: { components: { order: { ...component, stories } } },
+        docsManifest: { docs: {} },
+      },
+    });
+  const audit = () => auditStorybook(dir, { toolsFile: join(dir, "tools.json") }).failures;
+  write("manifests/components.json", {
+    v: 1,
+    components: {
+      order: {
+        ...component,
+        stories: { $ref: "../services/core/story-docs/order.json#/components/order" },
+      },
+    },
+  });
+  index();
+  service(id);
+  cli(story);
+  assert.deepEqual(audit(), []);
+  cli(story, story);
+  assert.deepEqual(audit(), [id + ": duplicate tools story"]);
+  cli({ ...story, name: "Former" });
+  assert.deepEqual(audit(), [id + ": tools story name differs from the build"]);
+  cli(story);
+  entry.name = "New";
+  index();
+  assert.deepEqual(audit(), [id + ": story name differs from the index"]);
+  service("previous-key");
+  assert.throws(audit, /mismatched story-docs key/);
+});
+
+void test("generated controls cannot substitute another declared tag or repeat an attribute", () => {
+  const cart = { tagName: "order-cart", attributes: [{ name: "owner" }] };
+  const field = { tagName: "order-field" };
+  const manifest = { modules: [{ path: "shop.ts", declarations: [cart, field] }] };
+  const primary = {
+    id: "cart",
+    name: "order-cart",
+    customElementsManifest: { declaration: field },
+  };
+  assert.deepEqual(auditElements(manifest, manifest, [primary]).failures, [
+    "cart: missing or stale element metadata in docgen",
+  ]);
+  primary.customElementsManifest.declaration = cart;
+  assert.deepEqual(auditElements(manifest, manifest, [primary]).failures, []);
+  cart.attributes.push({ name: "owner" });
+  assert.deepEqual(auditElements(manifest, manifest, [primary]).failures, [
+    "order-cart: unnamed or duplicate attributes",
+  ]);
 });

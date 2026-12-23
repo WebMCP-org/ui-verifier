@@ -18,6 +18,13 @@ import {
   scanStories,
 } from "@mcp-b/ui-verifier/storybook/testing";
 
+import { auditStorybook } from "@mcp-b/ui-verifier/storybook/docs";
+
+const inventory = auditStorybook(process.argv[2], { stories: "all" });
+assert.deepEqual(inventory.failures, []);
+assert.equal(inventory.stories.length, 2);
+assert.equal(inventory.docs.length, 1);
+console.log("Story index, component services and dashboard docs agree in the packed consumer.");
 const server = await serveStorybook(process.argv[2]);
 try {
   const frames = await reviewStories({ url: server.base, settleMs: 0 });

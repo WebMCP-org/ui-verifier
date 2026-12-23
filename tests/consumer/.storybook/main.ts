@@ -28,7 +28,7 @@ export default {
         ...(config.plugins ?? []),
         healthPlugin(() => {
           const paths = [
-            native ? "native.stories.ts" : "react.stories.tsx",
+            ...(native ? ["native.stories.ts"] : ["react.stories.tsx", "Cart.tsx"]),
             "tokens.css",
             "order.css",
           ];

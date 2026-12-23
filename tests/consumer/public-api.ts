@@ -5,6 +5,8 @@ import { HealthDashboard } from "@mcp-b/ui-verifier/storybook/dashboard";
 import "@mcp-b/ui-verifier/storybook/health.css";
 import { runBrowserMatrix, type BrowserSuite } from "@mcp-b/ui-verifier/storybook/testing";
 import {
+  auditElements,
+  auditStorybook,
   sourceStoryDocs,
   compareInventories,
   checkMarkup,
@@ -26,6 +28,8 @@ checkMarkup([{ path: "doc.html", format: "html", text: "<div></div>" }], { contr
 sourceStoryDocs({ packageName: "shop", subpaths: ["controls/"] });
 const suites: BrowserSuite[] = [];
 void [
+  auditElements,
+  auditStorybook,
   runBrowserMatrix,
   suites,
   runShard,

@@ -262,6 +262,22 @@ await writeFile(
 
 Set `evidence: { folder: "." }` in `collectHealth` to read this file. **Reuse â†’ Layout** shows varying row sizes, nested surfaces and parts inside a different component. Skipped IDs appear separately. Each sample keeps the build revision it came from. This initial-frame review blocks external requests and runs in Chromium with light colors and reduced motion. Its labels can include DOM IDs and classes, so use synthetic stories and inspect the output before sharing.
 
+## Compare published stories and documentation
+
+A matching story count can hide an outdated label, a duplicate ID or docs that point to yesterday's file. In a project that generates [Storybook 11 manifests](https://storybook.js.org/docs/ai/reference/manifests), build a static preview and run the audit from Node.
+
+```ts
+import { auditStorybook } from "@mcp-b/ui-verifier/storybook/docs";
+
+const report = auditStorybook("storybook-static");
+for (const problem of report.failures) console.error(problem);
+if (report.failures.length) process.exitCode = 1;
+```
+
+The audit checks the index against component resources and standalone MDX pages tagged for the manifest. Use `{ stories: "all" }` when every story must appear. Supply `toolsFile` to compare the CLI inventory, including names, descriptions and story ownership. Generate that file from the same checkout with `storybook tools docs list --no-attach --withStoryIds --json --output tools.json`. Missing required files and invalid references throw. A host can inspect the returned entries and apply local policies such as title groups, public imports and prop documentation.
+
+For web components, use `auditElements(packageManifest, servedManifest, report.components)`. It compares full element declarations, checks for conflicting names and verifies the metadata behind Controls. A primary element must refer to a declaration from the package. Composite stories can cover several elements without a primary tag. Use `combineElements` for a single Storybook that serves more than one package.
+
 ## Reuse individual tools
 
 | Import under `@mcp-b/ui-verifier`                  | Responsibility                                                                                                                  |
@@ -270,7 +286,7 @@ Set `evidence: { folder: "." }` in `collectHealth` to read this file. **Reuse â†
 | `/react`, `/web`, `/html`, `/service`, `/examples` | Source adapters, DOM checks, markup checks, fixture validation and TypeScript examples                                          |
 | `/storybook/rendered`                              | Inspect a rendered DOM tree and open shadows without connecting to Storybook                                                    |
 | `/storybook/workbench`                             | Configure the manager and toolbar, reset theme and locale, constrain story widths, detect browser button chrome                 |
-| `/storybook/docs`                                  | Preserve public import paths, read Storybook 11 resources, compare inventories, merge element manifests, check literal examples |
+| `/storybook/docs`                                  | Preserve public imports, verify Storybook and CLI inventories, merge and audit element manifests, check literal examples |
 | `/storybook/shards`                                | Select CI shards, run bounded commands and retry interrupted workers                                                            |
 | `/storybook/testing`                               | Serve builds, scan stories, run Playwright suites, measure transfers and compare pixels                                         |
 | `/storybook/health`                                | Collect inventory, fingerprint sources, match run evidence and serve a report                                                   |
