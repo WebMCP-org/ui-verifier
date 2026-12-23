@@ -1,0 +1,374 @@
+.sbdocs-wrapper:has(.system-health) {
+  padding: clamp(var(--health-spacing-4, 1rem), 4vi, var(--health-spacing-10, 2.5rem));
+  background: var(--health-color-canvas, Canvas);
+}
+.sbdocs-content:has(.system-health) {
+  max-inline-size: 70rem;
+  min-inline-size: 0;
+}
+.system-health {
+  --health-rule: var(--health-border-width, 1px) solid
+    var(--health-color-neutral-border-muted, color-mix(in srgb, CanvasText 22%, Canvas));
+  container-type: inline-size;
+  min-inline-size: 0;
+  font: var(--health-text-sm, 0.875rem)/var(--health-leading-normal, 1.5)
+    var(--health-font-ui, system-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
+  color: var(--health-color-text, CanvasText);
+  background-color: var(--health-color-canvas, Canvas);
+  overflow-wrap: anywhere;
+}
+.system-health * {
+  box-sizing: border-box;
+}
+.system-health :where(h1, h2, p, dl, dd, summary, pre) {
+  margin: 0;
+}
+.system-health :where(h1, h2, th, strong, summary) {
+  font-weight: var(--health-font-weight-semibold, 600);
+}
+.system-health h1 {
+  font-size: var(--health-text-3xl, 1.75rem);
+  line-height: var(--health-leading-compact, 1.15);
+  letter-spacing: -0.03em;
+}
+.system-health h2 {
+  font-size: var(--health-text-base, 1rem);
+  letter-spacing: -0.015em;
+}
+.system-health p {
+  margin-block: var(--health-spacing-1, 0.25rem) var(--health-spacing-3, 0.75rem);
+}
+.system-health a {
+  color: var(--health-color-primary-text, LinkText);
+  text-decoration: none;
+}
+.system-health a:hover {
+  text-decoration: underline;
+}
+.system-health :is(a, summary):focus-visible {
+  outline: var(--health-focus-ring, 2px solid Highlight);
+  outline-offset: var(--health-focus-offset, 2px);
+}
+.system-health svg {
+  display: inline-block;
+  vertical-align: middle;
+  inline-size: 1em;
+  block-size: 1em;
+  flex-shrink: 0;
+}
+.system-health :is(small, .health-note, .health-path, dt, dd:last-child) {
+  color: var(--health-color-text-muted, color-mix(in srgb, CanvasText 75%, Canvas));
+  font-size: var(--health-text-compact, 0.8125rem);
+  font-weight: var(--health-font-weight-normal, 400);
+}
+.system-health :is(header, .health-line, .health-controls, .health-options, .health-actions) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--health-spacing-2, 0.5rem);
+  justify-content: space-between;
+}
+.health-actions a {
+  display: inline-flex;
+  gap: var(--health-spacing-1, 0.25rem);
+  align-items: center;
+  min-block-size: var(--health-control-height-sm, 2rem);
+}
+.system-health .health-options {
+  gap: var(--health-spacing-1, 0.25rem);
+  justify-content: start;
+}
+.health-controls {
+  margin-block: var(--health-spacing-4, 1rem);
+}
+.health-controls > :first-child {
+  flex: 1 1 13rem;
+  max-inline-size: 25rem;
+}
+.health-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--health-spacing-4, 1rem);
+  padding-block: var(--health-spacing-6, 1.5rem);
+  margin-block: var(--health-spacing-3, 0.75rem) var(--health-spacing-4, 1rem);
+  border-block-start: var(--health-rule);
+}
+.health-metrics dd:first-of-type {
+  font-size: var(--health-text-4xl, 2rem);
+  letter-spacing: -0.04em;
+  font-weight: var(--health-font-weight-semibold, 600);
+  line-height: var(--health-leading-compact, 1.15);
+  margin-block: var(--health-spacing-1, 0.25rem);
+}
+.health-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: var(--health-spacing-8, 2rem);
+  padding-block: var(--health-spacing-2, 0.5rem) var(--health-spacing-5, 1.25rem);
+  border-block-end: var(--health-rule);
+  margin-block-end: var(--health-spacing-5, 1.25rem);
+}
+.health-grid section {
+  min-inline-size: 0;
+}
+.health-packages {
+  padding-block-end: var(--health-spacing-5, 1.25rem);
+  border-block-end: var(--health-rule);
+}
+
+.health-packages table {
+  margin-block: var(--health-spacing-3, 0.75rem);
+}
+.system-health table {
+  border-collapse: collapse;
+  inline-size: 100%;
+  font-size: var(--health-text-compact, 0.8125rem);
+  color: inherit;
+}
+.system-health th,
+.system-health td {
+  padding-block: var(--health-spacing-2, 0.5rem);
+  text-align: end;
+  vertical-align: middle;
+}
+.system-health tr:not(:last-child),
+.system-health thead {
+  border-block-end: var(--health-rule);
+}
+.system-health th:first-child {
+  text-align: start;
+}
+.system-health thead th {
+  color: var(--health-color-text-muted, color-mix(in srgb, CanvasText 75%, Canvas));
+  font-weight: var(--health-font-weight-normal, 400);
+}
+.system-health td svg {
+  margin-inline-end: var(--health-spacing-1, 0.25rem);
+}
+.health-success {
+  color: var(--health-color-success-text, light-dark(#086347, #75eac3));
+}
+.system-health :is(.health-failure, [role="alert"]) {
+  color: var(--health-color-danger-text, light-dark(#aa1c35, #ff9caa));
+}
+.health-caution {
+  color: var(--health-color-warning-text, light-dark(#834200, #ffc56a));
+  display: flex;
+  align-items: baseline;
+  gap: var(--health-spacing-2, 0.5rem);
+}
+.health-browser-checks ul {
+  list-style: none;
+  padding: 0;
+  margin-block: var(--health-spacing-1, 0.25rem) var(--health-spacing-4, 1rem);
+  font-size: var(--health-text-compact, 0.8125rem);
+}
+.health-browser-checks li {
+  display: grid;
+  grid-template-columns: 5em minmax(0, 1fr);
+  gap: var(--health-spacing-2, 0.5rem);
+  padding-block: var(--health-spacing-1, 0.25rem);
+}
+.system-health .health-matrix + p {
+  margin-block-start: var(--health-spacing-3, 0.75rem);
+  font-size: var(--health-text-xs, 0.75rem);
+}
+.health-bars {
+  display: grid;
+  gap: var(--health-spacing-2, 0.5rem);
+  margin-block: var(--health-spacing-4, 1rem);
+}
+.health-bars > div {
+  display: grid;
+  grid-template-columns: 3rem auto 3rem;
+  gap: var(--health-spacing-2, 0.5rem);
+  align-items: center;
+  font-size: var(--health-text-compact, 0.8125rem);
+}
+.health-wide-labels > div {
+  grid-template-columns: minmax(5rem, 8rem) minmax(1.5rem, 1fr) 4rem;
+}
+.health-bars strong {
+  text-align: end;
+}
+.health-bar,
+.health-bar > span {
+  display: block;
+  block-size: var(--health-spacing-2, 0.5rem);
+  border-radius: var(--health-radius-xs, 0.125rem);
+  background: var(--health-color-neutral-bg-muted, color-mix(in srgb, CanvasText 14%, Canvas));
+}
+.health-bar > span {
+  background: var(--health-color-primary-bg, LinkText);
+}
+.health-wide-labels .health-bar > span {
+  background: var(--health-color-success-bg, light-dark(#15815e, #75eac3));
+}
+.health-rows details,
+.health-methods {
+  border-block-start: var(--health-rule);
+}
+.system-health details[open] {
+  padding-block-end: var(--health-spacing-4, 1rem);
+}
+.system-health summary {
+  display: flex;
+  gap: var(--health-spacing-3, 0.75rem);
+  align-items: baseline;
+  padding-block: var(--health-spacing-3, 0.75rem);
+  cursor: pointer;
+}
+.system-health summary::-webkit-details-marker {
+  display: none;
+}
+.system-health summary::before {
+  content: "";
+  flex: none;
+  inline-size: 0.45em;
+  block-size: 0.45em;
+  border-inline-end: var(--health-border-width, 1px) solid currentColor;
+  border-block-end: var(--health-border-width, 1px) solid currentColor;
+  transform: rotate(-45deg) translateY(-0.12em);
+}
+.system-health details[open] > summary::before {
+  transform: rotate(45deg) translateY(-0.25em);
+}
+.system-health summary:hover {
+  color: var(--health-color-primary-text, LinkText);
+}
+.system-health summary small,
+.system-health .health-path {
+  display: block;
+  margin-block-start: var(--health-spacing-1, 0.25rem);
+}
+.system-health summary strong {
+  flex: none;
+  margin-inline-start: auto;
+  font-size: var(--health-text-compact, 0.8125rem);
+}
+.system-health :is(code, pre) {
+  font-family: var(--health-font-mono, ui-monospace, monospace);
+  white-space: pre-wrap;
+  font-size: var(--health-text-xs, 0.75rem);
+}
+.system-health pre {
+  padding: var(--health-spacing-3, 0.75rem);
+  border-radius: var(--health-radius-sm, 0.25rem);
+  background: var(--health-color-surface-sunken, color-mix(in srgb, CanvasText 6%, Canvas));
+}
+.health-declaration {
+  display: grid;
+  grid-template-columns: 2fr 3fr auto;
+  gap: var(--health-spacing-3, 0.75rem);
+  padding-block: var(--health-spacing-2, 0.5rem);
+}
+.health-ref {
+  padding-block: var(--health-spacing-2, 0.5rem);
+}
+.health-ref svg {
+  margin-inline-start: var(--health-spacing-1, 0.25rem);
+}
+@container (width < 51rem) {
+  .health-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--health-spacing-4, 1rem);
+  }
+}
+@container (width < 36rem) {
+  .health-metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+  .health-metrics dd:first-of-type {
+    font-size: var(--health-text-3xl, 1.75rem);
+  }
+  .system-health h1 {
+    font-size: var(--health-text-2xl, 1.5rem);
+  }
+  .system-health :is(table, thead, tbody, tr) {
+    display: block;
+  }
+  .system-health tr {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--health-spacing-1, 0.25rem);
+  }
+
+  .health-platform tr {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .system-health th:first-child {
+    grid-column: 1/-1;
+    padding-block-end: 0;
+  }
+  .system-health thead th:first-child {
+    display: none;
+  }
+  .system-health :is(td, th) {
+    font-size: var(--health-text-xs, 0.75rem);
+    text-align: start;
+  }
+  .system-health summary {
+    gap: var(--health-spacing-2, 0.5rem);
+  }
+  .health-controls > :first-child {
+    max-inline-size: 100%;
+  }
+}
+@media (forced-colors: active) {
+  .health-bar {
+    outline: 1px solid CanvasText;
+  }
+  .health-bar > span {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+}
+
+.system-health .health-sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.system-health .health-nav {
+  display: flex;
+  gap: var(--health-spacing-1, 0.25rem);
+  flex-wrap: wrap;
+  border-block-end: var(--health-rule);
+  padding-block-end: var(--health-spacing-3, 0.75rem);
+  margin-block-end: var(--health-spacing-4, 1rem);
+}
+.system-health :is(.health-button, .health-search) {
+  min-inline-size: 0;
+  min-block-size: var(--health-control-height-sm, 2rem);
+  padding: var(--health-spacing-1, 0.25rem) var(--health-spacing-3, 0.75rem);
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  border: var(--health-rule);
+  border-radius: var(--health-radius-sm, 0.25rem);
+}
+.system-health .health-button {
+  cursor: pointer;
+}
+.system-health .health-button[aria-disabled="true"] {
+  cursor: wait;
+}
+.system-health .health-button:is(:hover, [aria-pressed="true"]) {
+  background: var(--health-color-neutral-bg-muted, color-mix(in srgb, CanvasText 14%, Canvas));
+}
+.system-health .health-button[aria-pressed="true"] {
+  border-color: currentColor;
+  font-weight: var(--health-font-weight-semibold, 600);
+}
+.system-health :is(.health-button, .health-search):focus-visible {
+  outline: var(--health-focus-ring, 2px solid Highlight);
+  outline-offset: var(--health-focus-offset, 2px);
+}
+.health-grid section:only-child {
+  grid-column: 1/-1;
+}

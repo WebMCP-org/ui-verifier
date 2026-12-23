@@ -1,0 +1,229 @@
+import * as React from "react";
+import type { HealthReport as Health } from "../health/report.ts";
+import type { Story } from "../health/inventory.ts";
+import type { Issue } from "../health/evidence.ts";
+
+export interface Inspect {
+  data: Health;
+  book: string;
+  byId: Map<string, Story>;
+}
+
+export type ActionProps = Pick<
+  React.ComponentPropsWithoutRef<"button">,
+  "onClick" | "aria-disabled" | "aria-pressed" | "children"
+> & {
+  kind: "more" | "option" | "refresh";
+};
+
+export interface FilterProps {
+  label: string;
+  query: string;
+  set: (v: string) => void;
+}
+
+export interface NavigationProps {
+  tabs: readonly string[];
+  value: string;
+  select: (value: string) => void;
+  panel: (value: string) => React.ReactNode;
+}
+
+export interface DashboardOptions {
+  books: Record<string, string>;
+  ownerName?: (owner: string) => string;
+  href?: (story: Story, book: string) => string | null;
+  coverageGroup?: (story: Story) => string;
+  counterexample?: (issue: Issue) => boolean;
+  replay?: (browser: string, suite: string) => string;
+  verifyCommand?: string;
+  Action?: React.ComponentType<ActionProps>;
+  Search?: React.ComponentType<FilterProps>;
+  Navigation?: React.ComponentType<NavigationProps>;
+  icons?: Partial<Record<"open" | "pass" | "refresh" | "download" | "warning", React.ReactNode>>;
+}
+
+export interface DashboardExtras {
+  overview?: React.ReactNode;
+  help?: React.ReactNode;
+  stale?: boolean;
+  checks?: Record<string, { filter: string; render: (query: string) => React.ReactNode }>;
+  focusReplay?: (sample: Health["verification"]["samples"][number], storyId: string) => boolean;
+}
+
+export const Configuration = React.createContext<DashboardOptions>({ books: {} });
+export const Extensions = React.createContext<DashboardExtras>({});
+export function useSettings() {
+  const options = React.useContext(Configuration);
+  return {
+    ...options,
+    owner: options.ownerName ?? ((id: string) => id),
+    bookName: options.books,
+    counterexample: options.counterexample ?? (() => false),
+  };
+}
+
+export function Glyph({ name }: { name: keyof NonNullable<DashboardOptions["icons"]> }) {
+  const glyph = useSettings().icons?.[name];
+  return glyph ? <>{glyph}</> : null;
+}
+
+export function Button({ kind, ...props }: ActionProps) {
+  const { Action } = useSettings();
+  return Action ? (
+    <Action kind={kind} {...props} />
+  ) : (
+    <button type="button" className="health-button" {...props} />
+  );
+}
+
+export function Filter(props: FilterProps) {
+  const { Search } = useSettings();
+  const { label, query, set } = props;
+  return Search ? (
+    <Search {...props} />
+  ) : (
+    <input
+      type="search"
+      className="health-search"
+      aria-label={label}
+      autoComplete="off"
+      placeholder={label}
+      value={query}
+      onChange={(e) => set(e.currentTarget.value)}
+    />
+  );
+}
+
+export function DefaultNavigation({ tabs, value, select, panel }: NavigationProps) {
+  return (
+    <>
+      <nav aria-label="Health reports" className="health-nav">
+        {tabs.map((tab) => (
+          <button
+            type="button"
+            className="health-button"
+            key={tab}
+            aria-pressed={value === tab}
+            onClick={() => select(tab)}
+          >
+            {tab}
+          </button>
+        ))}
+      </nav>
+      <section aria-label={value}>{panel(value)}</section>
+    </>
+  );
+}
+
+function defaultLink(story: Story, book: string) {
+  if (story.book !== book) return null;
+  return "./?path=/story/" + encodeURIComponent(story.id);
+}
+export function groupBy<T>(items: readonly T[], key: (item: T) => string) {
+  const groups = new Map<string, T[]>();
+  for (const item of items) {
+    const name = key(item);
+    const group = groups.get(name);
+    if (group) group.push(item);
+    else groups.set(name, [item]);
+  }
+  return groups;
+}
+
+export const number = (value: number) => value.toLocaleString("en-US");
+export const pct = (part: number, total: number) =>
+  total ? Math.round((100 * part) / total) + "%" : "—";
+export const date = (iso: string) =>
+  new Date(iso).toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+export const shortFile = (path: string) => path.split("/").at(-1);
+export const keyFor = (story: Story) => story.book + "/" + story.id;
+export const matches = (query: string, value: string) =>
+  value.toLowerCase().includes(query.trim().toLowerCase());
+export function Source({ path, line }: { path: string; line?: number }) {
+  return (
+    <code className="health-path">
+      {path}
+      {line ? ":" + line : ""}
+    </code>
+  );
+}
+export function StoryRef({ story, book }: { story: Story; book: string }) {
+  const href = (useSettings().href ?? defaultLink)(story, book);
+  const name = story.title + " / " + story.name;
+  return (
+    <div className="health-ref">
+      {href ? (
+        <a href={href} target="_blank" rel="noreferrer">
+          {name}
+          <Glyph name="open" />
+        </a>
+      ) : (
+        <strong>{name}</strong>
+      )}
+      <Source path={story.path} line={story.line} />
+    </div>
+  );
+}
+export function Bar({ value, total }: { value: number; total: number }) {
+  return (
+    <span className="health-bar" aria-hidden="true">
+      <span style={{ inlineSize: pct(value, total) }} />
+    </span>
+  );
+}
+
+export function Rows<T>({
+  rows,
+  render,
+  identify,
+}: {
+  rows: T[];
+  render: (r: T) => React.ReactNode;
+  identify: (r: T) => string;
+}) {
+  const [count, setCount] = React.useState(15);
+  return (
+    <div className="health-rows">
+      <p className="health-note" role="status">
+        {rows.length
+          ? number(Math.min(rows.length, count)) + " of " + number(rows.length)
+          : "No matching entries"}
+      </p>
+      {rows.slice(0, count).map((item) => (
+        <React.Fragment key={identify(item)}>{render(item)}</React.Fragment>
+      ))}
+      {rows.length > count && (
+        <Button kind="more" onClick={() => setCount((c) => c + 30)}>
+          Show {Math.min(30, rows.length - count)} more
+        </Button>
+      )}
+    </div>
+  );
+}
+
+export function Options({
+  choices,
+  value,
+  onChange,
+}: {
+  choices: string[];
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <div className="health-options">
+      {choices.map((c) => (
+        <Button key={c} kind="option" aria-pressed={value === c} onClick={() => onChange(c)}>
+          {c}
+        </Button>
+      ))}
+    </div>
+  );
+}

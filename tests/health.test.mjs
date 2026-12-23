@@ -1,0 +1,415 @@
+import { strict as assert } from "node:assert";
+import { test } from "node:test";
+import { readFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  styleInventory as styles,
+  storyInventory as stories,
+  browserCoverage,
+  readEvidence,
+  sameViewport,
+  collectHealth,
+  sourceRevision,
+  updateHealthBuilds,
+} from "../src/storybook/health/index.ts";
+
+const plan = {
+  engines: { chromium: "Chromium", firefox: "Firefox", webkit: "WebKit" },
+  suites: {
+    forms: "Forms",
+    threads: "Messages",
+    charts: "Charts",
+    health: "Dashboard",
+    layout: "Responsive",
+  },
+};
+const books = ["react", "web"];
+const evidence = (folder) =>
+  readEvidence(folder, {
+    books,
+    plan,
+    runs: ["platform.json", "chromium.json", "cross-browser.json"],
+  });
+function file(owner, path, text) {
+  return { owner, path: "packages/" + owner + "/src/" + path, text };
+}
+const storyInventory = (files) => stories(files, (f) => (f.owner === "cart" ? "react" : "web"));
+const theme = {
+  tokenPrefix: "--order-",
+  recipePrefix: "--order-recipe-",
+  role: (file) =>
+    file.owner === "tokens"
+      ? file.path.endsWith("color-presets.css")
+        ? "overrides"
+        : "tokens"
+      : "component",
+};
+const styleInventory = (files) => styles(files, theme);
+void test("CSS health follows aliases and scopes, retaining the source of literal and repeated declarations", () => {
+  const base = file(
+    "tokens",
+    "theme.css",
+    `:root {
+    --order-canvas: var(--order-light);
+    --order-light: white;
+    --order-dark: black;
+    --order-unobserved: 1px;
+  }`,
+  );
+  const overrides = file(
+    "tokens",
+    "color-presets.css",
+    "[data-theme=dark]{--order-canvas:var(--order-dark)}",
+  );
+  const rule = "color:var(--order-canvas); gap:0px; padding:.5rem; transition-duration:0s;";
+  const react = file(
+    "cart",
+    "first.css",
+    ".base {--shared:1; --local:0; --order-recipe-gap:0;--order-canvas:transparent}\n.content{" +
+      rule +
+      "}\n.inverted{--local:1}",
+  );
+  const lit = (path, extra = "") =>
+    file(
+      "elements",
+      path + ".styles.ts",
+      "import {css} from 'lit';\nconst styles=css `\n:host{--local: 1;" +
+        extra +
+        "}\n.content{" +
+        rule +
+        "}`",
+    );
+  const data = styleInventory([
+    base,
+    overrides,
+    react,
+    lit("a", "opacity:var(--shared);color:var(--local)"),
+    lit("b"),
+  ]);
+  assert.deepEqual(
+    data.tokens.filter((t) => !t.reachable).map((t) => t.name),
+    ["--order-unobserved"],
+  );
+  assert.deepEqual(data.sharedProperties, ["--shared"]);
+  assert.deepEqual(data.recipeProperties, ["--order-recipe-gap"]);
+  assert.deepEqual(
+    data.files.flatMap((f) => f.custom.map((d) => d.name)),
+    ["--local", "--local", "--local"],
+  );
+  assert.equal(data.packages.find((p) => p.owner === "cart").overrides, 1);
+  assert.equal(data.packages.find((p) => p.owner === "elements").repeated, 8);
+  assert.deepEqual(
+    data.repeated[0].hits.map((h) => h.line),
+    [2, 4, 4],
+  );
+  assert.deepEqual(
+    data.literals.map((v) => v.value),
+    ["padding: .5rem"],
+  );
+  assert.throws(
+    () =>
+      styleInventory([file("elements", "bad.ts", "const style = css`div { color: ${value} }`;")]),
+    /dynamic CSS/,
+  );
+});
+
+void test("CSF groupings preserve args, local inheritance, IDs and deliberate play overrides", () => {
+  const source = file(
+    "cart",
+    "stories/Action.stories.tsx",
+    `
+    const meta={title:"Forms/Action",play:async()=>{}} satisfies Meta;
+    export default meta;
+    export const Basic={name:"Default",args:{size:"sm"}};
+    export const Same={name:"Example",args:{size:"sm"}};
+    export const Large={args:{size:"lg"}};
+    export const OnlyRender={...Basic,play:undefined};
+    export const Overridden={...OnlyRender,play:async()=>{}};
+  `,
+  );
+  const result = storyInventory([source]);
+  assert.deepEqual(result.duplicates, [["react/forms-action--basic", "react/forms-action--same"]]);
+  assert.deepEqual(
+    result.stories.map((s) => s.play),
+    [true, true, true, false, true],
+  );
+  assert.deepEqual(result.unsupported, []);
+  assert.equal(storyInventory([source, source]).unsupported.length, 5);
+});
+
+void test("a visual match needs both widths in one book and build, with successful captures", () => {
+  function sample(width, digests) {
+    return {
+      kind: "web",
+      theme: width < 400 ? "dark" : "light",
+      width,
+      height: 800,
+      revision: "one",
+      browser: "Chromium 150",
+      views: digests.map((digest, i) => ({
+        id: "story-" + i,
+        stage: i === 5 ? "unavailable" : "rendered",
+        digest: digest?.repeat(64),
+      })),
+    };
+  }
+  const a = sample(320, ["a", "a", "a", "a", "a", "a"]);
+  const b = sample(1280, ["b", "b", "c", null, "unavailable", "b"]);
+  assert.deepEqual(sameViewport([a, b]), {
+    compared: 3,
+    groups: [{ stories: ["web/story-0", "web/story-1"], accessibility: "unavailable" }],
+  });
+  for (const run of [a, b]) for (const view of run.views) view.tree = "a".repeat(64);
+  assert.equal(sameViewport([a, b]).groups[0].accessibility, "same");
+  b.views[0].tree = "f".repeat(64);
+  assert.equal(sameViewport([a, b]).groups[0].accessibility, "different");
+  for (const other of [
+    { browser: "Chromium 151" },
+    { browser: undefined },
+    { width: 320 },
+    { kind: "react" },
+    { revision: "two" },
+  ]) {
+    assert.deepEqual(sameViewport([a, { ...b, ...other }]), { compared: 0, groups: [] });
+  }
+});
+
+void test("absent evidence stays absent and a new engine error supersedes an earlier pass", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "health-fixture-"));
+  t.after(() => rmSync(dir, { force: true, recursive: true }));
+  assert.deepEqual(evidence(dir).samples, []);
+  const write = (name, day, outcome) =>
+    writeFileSync(
+      join(dir, name + ".json"),
+      JSON.stringify({
+        schemaVersion: 1,
+        started: new Date(day * 86400000).toISOString(),
+        versions: { chromium: "1" },
+        engines: ["chromium"],
+        selected: ["forms"],
+        results: [
+          {
+            browser: "chromium",
+            suite: "forms",
+            outcome,
+            observed: "transcript",
+            reason: "local reason\nstack trace",
+          },
+        ],
+      }),
+    );
+  write("platform", 1, "pass");
+  write("chromium", 2, "error");
+  writeFileSync(join(dir, "current-scorecard.json"), "{");
+  const summary = evidence(dir);
+  assert.equal(summary.problems.length, 1);
+  assert.equal(summary.platform.length, 1);
+  assert.equal(summary.platform[0].checks[0].outcome, "error");
+  assert.doesNotMatch(JSON.stringify(summary), /transcript|stack trace/);
+});
+
+void test("an interrupted run cannot inherit a green comparison for a browser it did not reach", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "incomplete-platform-"));
+  t.after(() => rmSync(dir, { force: true, recursive: true }));
+  const checks = ["chromium", "firefox"].map((browser) => ({
+    browser,
+    suite: "forms",
+    outcome: "pass",
+    label: "Saves the draft",
+  }));
+  const write = (name, day, results) =>
+    writeFileSync(
+      join(dir, name + ".json"),
+      JSON.stringify({
+        schemaVersion: 1,
+        started: new Date(day * 86400000).toISOString(),
+        engines: ["chromium", "firefox"],
+        selected: ["forms"],
+        versions: { chromium: "1", firefox: "2" },
+        results,
+      }),
+    );
+  write("platform", 1, checks);
+  write("cross-browser", 2, checks.slice(0, 1));
+  const summary = evidence(dir);
+  assert.equal(summary.platform.find((r) => r.browser === "chromium").checks[0].outcome, "pass");
+  const missed = summary.platform.find((r) => r.browser === "firefox");
+  assert.equal(missed.checks[0].outcome, "unknown");
+  assert.match(missed.checks[0].reason, /finish/);
+  write("cross-browser", 3, []);
+  assert.deepEqual(
+    evidence(dir).platform.map((r) => r.checks[0].outcome),
+    ["unknown", "unknown"],
+  );
+  write("cross-browser", 4, [{ ...checks[0], suite: "not-requested" }]);
+  assert.equal(evidence(dir).problems.length, 1);
+});
+
+void test("the dashboard keeps stale successes, failed suites and absent engines separate", () => {
+  const revisions = { react: "new", web: "new" };
+  const run = {
+    browser: "chromium",
+    started: "",
+    version: "149",
+    revisions,
+    checks: [{ outcome: "pass" }],
+  };
+  const coverage = browserCoverage(
+    [
+      { ...run, suite: "threads" },
+      { ...run, suite: "forms", revisions: { react: "new", web: "old" } },
+      { ...run, suite: "charts", checks: [{ outcome: "fail" }] },
+      { ...run, suite: "health", checks: [{ outcome: "unknown" }] },
+      { ...run, suite: "layout", browser: "firefox", checks: [{ outcome: "error" }] },
+    ],
+    "new",
+    books,
+    plan,
+  );
+  const [chromium, firefox, webkit] = coverage.totals;
+  assert.equal(coverage.passed, 1);
+  assert.equal(chromium.passed, 1);
+  assert.equal(chromium.failed, 1);
+  assert.equal(firefox.failed, 1);
+  assert.equal(webkit.open, coverage.suites.length);
+  assert.deepEqual(
+    coverage.suites.find((s) => s.suite === "forms").results.map((r) => r.state),
+    ["Older", "Missing", "Missing"],
+  );
+});
+
+void test("Story Controls count explicit controls after overrides and separate fixed renderers from direct checks", () => {
+  const result = storyInventory([
+    file(
+      "elements",
+      "widgets.stories.ts",
+      `
+    const meta={title:"Widgets/Counter",argTypes:{state:{control:"select"},count:{control:{type:"range"}},help:{description:"More info"},secret:{control:false}}};
+    export default meta;
+    export const Plain={};
+    export const Fixed={render:()=>html("example"),play:async(ctx)=>setup(ctx)};
+    export const Dynamic={render:({count})=>html(count),argTypes:{state:{table:{disable:true}}},play:({canvas})=>expect(canvas).toBeVisible()};
+    export const NoPanel={...Fixed,parameters:{controls:{disable:true}}};
+    export const Partial={...Fixed,argTypes:{state:{control:false}},play:()=>{ if(!ready()) throw new Error("wait") }};
+    export const Hook={render:()=>{const [args]=useArgs(); return html(args.count)}};
+    export const Alias={...Fixed,argTypes:Partial.argTypes,parameters:{controls:{exclude:["count"]}}};
+  `,
+    ),
+  ]);
+  assert.deepEqual(
+    result.stories.map((s) => s.controls?.names),
+    [
+      ["count", "state"],
+      ["count", "state"],
+      ["count"],
+      undefined,
+      ["count"],
+      ["count", "state"],
+      undefined,
+    ],
+  );
+  assert.deepEqual(
+    result.stories.map((s) => s.controls?.render),
+    ["default", "fixed", "args", undefined, "fixed", "hook", undefined],
+  );
+  assert.deepEqual(
+    result.stories.filter((s) => s.assertion).map((s) => s.name),
+    ["Dynamic", "Partial"],
+  );
+});
+
+void test("factory stories use meta defaults, explicit IDs and spread input, ignoring helper exports", () => {
+  const storyFile = file(
+    "cart",
+    "Order.stories.tsx",
+    [
+      'const meta=preview.meta({title:"Shop/Order",id:"basket",play:async()=>{expect(true)}});',
+      'export const helper = { text: "hello" };',
+      'export const OrderID = meta.story({name:"Use code",args:{state:"active"}});',
+      'export const Again = meta.story({name:"Repeat",args:{state:"active"}});',
+      "export const WithoutCheck = meta.story({...OrderID.input,play:undefined});",
+      "export const Empty = meta.story();",
+      "export const AlsoEmpty = meta.story({});",
+    ].join("\n"),
+  );
+  const inventory = storyInventory([storyFile]);
+  assert.deepEqual(
+    inventory.stories.map((s) => [s.id, s.play, s.assertion]),
+    [
+      ["basket--order-id", true, true],
+      ["basket--again", true, true],
+      ["basket--without-check", false, false],
+      ["basket--empty", true, true],
+      ["basket--also-empty", true, true],
+    ],
+  );
+  assert.deepEqual(inventory.duplicates, [
+    ["react/basket--order-id", "react/basket--again"],
+    ["react/basket--empty", "react/basket--also-empty"],
+  ]);
+});
+void test("a custom book is independent of the working directory and records all inputs", () => {
+  const source = file(
+    "cart",
+    "Order.stories.tsx",
+    'export default {title:"Orders"}; export const Example={};',
+  );
+  const css = file("tokens", "theme.css", ":root{--order-text:#000;--app-text:red;}");
+  const files = [source, css];
+  const options = {
+    books: ["shop"],
+    files,
+    storyBook: (file) => (file === source ? "shop" : undefined),
+    styles: theme,
+  };
+  const result = collectHealth(options);
+  assert.equal(result.inventory.stories[0].book, "shop");
+  assert.deepEqual(
+    result.styles.tokens.map((t) => t.name),
+    ["--order-text"],
+  );
+  assert.equal(result.revision, sourceRevision([css, source]));
+  assert.notEqual(
+    result.revision,
+    sourceRevision(files, [{ path: "tests/forms.ts", text: "changed" }]),
+  );
+  assert.equal(result.behavior.checked, 0);
+  assert.deepEqual(result.verification.samples, []);
+  assert.throws(() => collectHealth({ ...options, books: ["catalog"] }), /Unknown Storybook/);
+  assert.throws(() => collectHealth({ ...options, books: ["shop", "shop"] }), /distinct/);
+});
+
+void test("refreshing two static sites never attaches results to a stale or incomplete preview", (t) => {
+  const folder = mkdtempSync(join(tmpdir(), "health-release-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const dirs = { cart: join(folder, "cart"), shop: join(folder, "shop") };
+  const files = Object.keys(dirs).map((owner) =>
+    file(owner, "Action.stories.ts", 'export default { title: "Order" }; export const Save={};'),
+  );
+  const data = collectHealth({
+    files,
+    books: Object.keys(dirs),
+    styles: theme,
+    storyBook: (file) => file.owner,
+  });
+  const write = (dir, name, data) => writeFileSync(join(dir, name + ".json"), JSON.stringify(data));
+  const load = (dir) => JSON.parse(readFileSync(join(dir, "health.json"), "utf8"));
+  const index = { entries: { save: { id: "order--save", type: "story" } } };
+  const valid = { schemaVersion: 1, revision: data.revision };
+  for (const dir of Object.values(dirs)) {
+    mkdirSync(dir);
+    write(dir, "index", index);
+    write(dir, "health", valid);
+  }
+  write(dirs.shop, "health", { ...valid, revision: "earlier" });
+  assert.throws(() => updateHealthBuilds(data, dirs), /Rebuild the shop/);
+  assert.deepEqual(load(dirs.cart), valid);
+  write(dirs.shop, "health", valid);
+  write(dirs.shop, "index", { entries: { save: { id: "order--stale", type: "story" } } });
+  assert.throws(() => updateHealthBuilds(data, dirs), /index.json/);
+  assert.deepEqual(load(dirs.cart), valid);
+  write(dirs.shop, "index", index);
+  updateHealthBuilds(data, dirs);
+  for (const dir of Object.values(dirs)) assert.equal(load(dir).inventory.stories.length, 2);
+});

@@ -1,0 +1,28 @@
+{
+  "mapping": {
+    "approved": "approved",
+    "declined": "review"
+  },
+  "cases": [
+    {
+      "id": "confirm",
+      "transport": "callback",
+      "request": {
+        "invoiceId": "1043"
+      },
+      "response": {
+        "status": "approved"
+      }
+    },
+    {
+      "id": "decline",
+      "transport": "http",
+      "request": {
+        "invoiceId": "1042"
+      },
+      "response": {
+        "status": "declined"
+      }
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+import { createElement } from "react";
+import type { Options } from "@mcp-b/ui-verifier/storybook";
+import { collectHealth, healthPlugin } from "@mcp-b/ui-verifier/storybook/health";
+import { HealthDashboard } from "@mcp-b/ui-verifier/storybook/dashboard";
+import "@mcp-b/ui-verifier/storybook/health.css";
+import { runBrowserMatrix, type BrowserSuite } from "@mcp-b/ui-verifier/storybook/testing";
+import {
+  sourceStoryDocs,
+  compareInventories,
+  checkMarkup,
+} from "@mcp-b/ui-verifier/storybook/docs";
+import {
+  previewPreferences,
+  managerConfig,
+  storyWidth,
+} from "@mcp-b/ui-verifier/storybook/workbench";
+import { runShard } from "@mcp-b/ui-verifier/storybook/shards";
+
+const options = { manifests: ["custom-elements.json"] } satisfies Options;
+const ui = createElement(HealthDashboard, { book: "shop", options: { books: { shop: "Orders" } } });
+const settings = previewPreferences({ presets: ["a", "b"] });
+settings.apply(settings.initialGlobals, document.documentElement);
+managerConfig({ landing: "health--docs" });
+storyWidth("24rem");
+checkMarkup([{ path: "doc.html", format: "html", text: "<div></div>" }], { contracts: [] });
+sourceStoryDocs({ packageName: "shop", subpaths: ["controls/"] });
+const suites: BrowserSuite[] = [];
+void [
+  runBrowserMatrix,
+  suites,
+  runShard,
+  compareInventories,
+  healthPlugin,
+  collectHealth,
+  ui,
+  options,
+];

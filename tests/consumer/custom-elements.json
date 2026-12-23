@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "1.0.0",
+  "modules": [
+    {
+      "kind": "javascript",
+      "path": "native.stories.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "OrderNote",
+          "tagName": "order-note",
+          "customElement": true
+        },
+        {
+          "kind": "class",
+          "name": "OrderQuantity",
+          "tagName": "order-quantity",
+          "customElement": true,
+          "slots": [{ "name": "help" }],
+          "attributes": [{ "name": "stale" }],
+          "events": [{ "name": "order-review", "type": { "text": "CustomEvent" } }]
+        }
+      ]
+    }
+  ]
+}

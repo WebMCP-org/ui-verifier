@@ -1,0 +1,182 @@
+import { type CommitTarget, validateCommits } from "../commit.ts";
+import type { SearchTarget } from "../search-dom.ts";
+import { checkService } from "../service.ts";
+import type { ShadowTarget } from "../shadow.ts";
+import { revision, policyInput } from "../provenance.ts";
+import { readFileSync } from "node:fs";
+import { relative, resolve, sep } from "node:path";
+import type { ActionTarget } from "../action.ts";
+import { checkMemo, type Scope } from "../react-memo.ts";
+import type { Preset, Policy } from "../policy.ts";
+import type { Finding } from "../report.ts";
+import { recommended } from "../recommended.ts";
+import { readManifests, type ElementContract } from "../manifest.ts";
+import { checkQuantityModel, type Transition } from "../quantity.ts";
+import type { QuantityTarget } from "../quantity-dom.ts";
+
+export interface Target {
+  service?: { contract: string; fixtures: string };
+  memo?: { file: string; scope?: Scope };
+  action?: ActionTarget;
+  search?: SearchTarget;
+  commits?: CommitTarget;
+  shadow?: ShadowTarget;
+  quantity?: QuantityTarget;
+  /** The transition function used by the fixture. No model is inferred from DOM behavior. */
+  model?: Transition;
+  /** Local sources or fixtures whose changes invalidate the rendered result. */
+  files?: string[];
+  policy?: Preset;
+}
+
+export interface Options {
+  manifests?: string[];
+  preset?: Preset;
+  targets?: Record<string, Target>;
+}
+
+export interface Inputs {
+  contracts: ElementContract[];
+  evidence: Finding[];
+  revision: string;
+  defaults: { policy: Policy; revision: string };
+  targets: Record<
+    string,
+    {
+      action?: ActionTarget;
+      search?: SearchTarget;
+      commits?: CommitTarget;
+      shadow?: ShadowTarget;
+      quantity?: QuantityTarget;
+      evidence: Finding[];
+      revision: string;
+      overrides?: Inputs["defaults"];
+    }
+  >;
+}
+
+/** Only the findings and reviewable policy cross into the preview, never the input module or its source. */
+export function collect(
+  { preset = recommended, targets = {}, manifests = [] }: Options,
+  root: string,
+  watch: (path: string) => void,
+): Inputs {
+  const missing: Finding[] = [];
+  const documents = manifests.flatMap((path) => {
+    const file = resolve(root, path);
+    watch(file);
+    try {
+      return [readFileSync(file, "utf8")];
+    } catch (error) {
+      const absent = error instanceof Error && "code" in error && error.code === "ENOENT";
+      missing.push({
+        ruleId: "manifest",
+        scope: "configured custom elements",
+        subject: relative(root, file).split(sep).join("/"),
+        method: "source",
+        outcome: absent ? "unknown" : "error",
+        summary: absent ? "Manifest unavailable." : "Manifest is unreadable or invalid.",
+        reason: "Regenerate the declared manifest before verifying this Storybook.",
+      });
+      return [];
+    }
+  });
+  let contracts: ElementContract[] = [];
+  try {
+    contracts = readManifests(documents);
+  } catch {
+    missing.push({
+      ruleId: "manifest",
+      method: "source",
+      scope: "configured custom elements",
+      subject: "manifests",
+      outcome: "error",
+      summary: "The configured manifests could not be linked.",
+      reason: "Check schema, duplicate declarations and superclass references.",
+    });
+  }
+  const inputs: Inputs = {
+    defaults: policyInput(preset),
+    targets: {},
+    contracts,
+    evidence: missing,
+    revision: revision(JSON.stringify({ contracts, missing })),
+  };
+  for (const [
+    storyId,
+    { memo, action, policy, quantity, model, files, shadow, search, service, commits },
+  ] of Object.entries(targets)) {
+    if (!storyId.trim() || Object.hasOwn(Object.prototype, storyId))
+      throw new Error("Invalid story target.");
+    if (commits) validateCommits(commits);
+    const sources = (files ?? []).map((path) => {
+      const file = resolve(root, path);
+      watch(file);
+      return revision(readFileSync(file, "utf8"));
+    });
+    const evidence: Finding[] = [];
+    let source = "";
+    if (memo) {
+      const file = resolve(root, memo.file);
+      watch(file);
+      const subject = relative(root, file).split(sep).join("/");
+      try {
+        source = readFileSync(file, "utf8");
+      } catch {
+        evidence.push({
+          ruleId: "RC01",
+          scope: memo.scope ?? "direct-bindings",
+          subject,
+          method: "formula",
+          outcome: "unknown",
+          summary: "Source unavailable.",
+          reason: "Check the configured component path.",
+        });
+      }
+      if (!evidence.length) {
+        const finding = checkMemo(source, subject, memo.scope);
+        const conflict = finding.outcome === "fail" && finding.witness.conflicts[0];
+        evidence.push({
+          ...finding,
+          ...(conflict && { source: { line: conflict.line, column: conflict.column } }),
+        });
+      }
+    }
+    if (service) {
+      const read = (path: string) => {
+        const file = resolve(root, path);
+        watch(file);
+        const json = readFileSync(file, "utf8");
+        sources.push(revision(json));
+        return JSON.parse(json);
+      };
+      evidence.push(...checkService(read(service.contract), read(service.fixtures)));
+    }
+    if (model) evidence.push(checkQuantityModel(model));
+    const overrides =
+      policy && policyInput({ ...policy, extends: [preset, ...(policy.extends ?? [])] });
+    inputs.targets[storyId] = {
+      action,
+      commits,
+      shadow,
+      search,
+      quantity,
+      evidence,
+      overrides,
+      revision: revision(
+        JSON.stringify({
+          action,
+          source,
+          memo,
+          quantity,
+          evidence,
+          sources,
+          shadow,
+          search,
+          commits,
+        }),
+      ),
+    };
+  }
+  return inputs;
+}

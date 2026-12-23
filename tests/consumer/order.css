@@ -1,0 +1,6 @@
+.order {
+  --step: 0.25rem;
+  display: grid;
+  color: var(--orders-text);
+  gap: var(--step);
+}

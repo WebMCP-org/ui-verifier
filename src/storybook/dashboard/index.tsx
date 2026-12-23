@@ -1,0 +1,281 @@
+import * as React from "react";
+import type { HealthReport as Health } from "../health/report.ts";
+import {
+  type DashboardOptions,
+  type DashboardExtras,
+  Configuration,
+  Extensions,
+  DefaultNavigation,
+  Button,
+  Glyph,
+  number,
+  date,
+  pct,
+  keyFor,
+  useSettings,
+} from "./common.tsx";
+import {
+  LocalDistribution,
+  Coverage,
+  PackageStyles,
+  Tokens,
+  Reuse,
+  Stories,
+} from "./inventory.tsx";
+import { Scans, Platform } from "./platform.tsx";
+import { Verification } from "./verification.tsx";
+export {
+  type DashboardOptions,
+  type DashboardExtras,
+  type ActionProps,
+  type FilterProps,
+  type NavigationProps,
+  Rows,
+  Source,
+  StoryRef,
+  Bar,
+  number,
+  pct,
+  date,
+  keyFor,
+  matches,
+  shortFile,
+  groupBy,
+} from "./common.tsx";
+
+const tabs = ["Overview", "Tokens", "Reuse", "Stories", "Verification"] as const;
+function Dashboard({ data, book }: { data: Health; book: string }) {
+  const { counterexample, books, Navigation = DefaultNavigation } = useSettings();
+  const extensions = React.useContext(Extensions);
+  const stories = data.inventory.stories;
+  const byId = React.useMemo(() => new Map(stories.map((s) => [keyFor(s), s])), [stories]);
+  const [tab, change] = React.useState<string>("Overview");
+  const { samples, platform, problems } = data.verification;
+  const { files, tokens } = data.styles;
+  const stale =
+    extensions.stale ||
+    samples.some((s) => s.revision !== data.revision) ||
+    platform.some((r) => Object.keys(books).some((id) => r.revisions?.[id] !== data.revision));
+  const played = stories.filter((s) => s.play).length;
+  const reachable = tokens.filter((t) => t.reachable).length;
+  const localCount = files.reduce((n, f) => n + f.custom.length, 0);
+  const current = samples.filter((s) => s.revision === data.revision);
+  const issueIds = new Set(
+    current.flatMap((s) =>
+      s.issues
+        .filter((i) => !counterexample(i) && (i.status === "fail" || i.status === "error"))
+        .map((i) => s.kind + "/" + i.id),
+    ),
+  );
+  const total = current.reduce((n, s) => n + s.summary.stories, 0);
+  const metrics = [
+    {
+      value: number(stories.length),
+      title: "Stories",
+      hint: pct(played, stories.length) + " with play functions",
+    },
+    {
+      value: number(tokens.length),
+      title: "Shared tokens",
+      hint: pct(reachable, tokens.length) + " used in CSS",
+    },
+    {
+      value: number(localCount),
+      title: "Local properties",
+      hint: number(files.length) + " stylesheets",
+    },
+    {
+      value: total ? number(issueIds.size) : "—",
+      title: "Stories to review",
+      hint: total
+        ? number(total) + " current scenarios"
+        : samples.length
+          ? "Earlier build only"
+          : "No scan attached",
+    },
+  ];
+  const props = { data, book, byId };
+  return (
+    <>
+      {problems.map((p) => (
+        <p role="alert" key={p}>
+          {p}
+        </p>
+      ))}
+      {data.inventory.unsupported.map((p) => (
+        <p role="alert" key={p}>
+          Unrecognized story file <code>{p}</code>
+        </p>
+      ))}
+      {stale && (
+        <p className="health-caution">
+          <Glyph name="warning" />
+          Some browser results predate this source or lack a matching build revision.
+        </p>
+      )}
+      <dl className="health-metrics">
+        {metrics.map((m) => (
+          <div key={m.title}>
+            <dt>{m.title}</dt>
+            <dd>{m.value}</dd>
+            <dd>{m.hint}</dd>
+          </div>
+        ))}
+      </dl>
+      <Navigation
+        value={tab}
+        select={change}
+        tabs={tabs}
+        panel={(selected) => {
+          switch (selected) {
+            case "Tokens":
+              return <Tokens data={data} />;
+            case "Reuse":
+              return <Reuse {...props} />;
+            case "Stories":
+              return <Stories {...props} />;
+            case "Verification":
+              return <Verification {...props} />;
+            default:
+              return (
+                <>
+                  <div className="health-grid">
+                    <Platform data={data} />
+                    <Scans data={data} />
+                  </div>
+                  <div className="health-grid">
+                    <LocalDistribution data={data} />
+                    <Coverage data={data} />
+                  </div>
+                  {extensions.overview}
+                  <PackageStyles data={data} />
+                  <section>
+                    <h2>Reuse candidates</h2>
+                    <p>
+                      {data.styles.repeated.length} identical declaration blocks in multiple files ·{" "}
+                      {data.inventory.duplicates.length} groups of matching story definitions ·{" "}
+                      {data.verification.matches.compared
+                        ? data.verification.matches.groups.length + " groups of matching viewports"
+                        : "No paired captures"}
+                    </p>
+                  </section>
+                </>
+              );
+          }
+        }}
+      />
+      <details className="health-methods">
+        <summary>How to read and refresh this page</summary>
+        <p>
+          Multiple affected stories can share one cause. A clean run only covers the checks that
+          ran.
+        </p>
+        <p>
+          Token usage follows CSS references through theme and preset aliases. CSS includes runtime
+          stylesheets and Lit CSS templates. Inline values, dynamic styles and consumer applications
+          are outside that count.
+        </p>
+        {extensions.help}
+        <p>
+          Source revision <code>{data.revision}</code>.
+        </p>
+      </details>
+    </>
+  );
+}
+
+/** Mount in a docs page, with optional host controls and project-specific checks. */
+export function HealthDashboard<T extends Health = Health>({
+  options,
+  book,
+  extend,
+  validate,
+}: {
+  options: DashboardOptions;
+  book: string;
+  extend?: (report: T) => DashboardExtras;
+  validate?: (report: T) => boolean;
+}) {
+  const [generation, refresh] = React.useReducer((n: number) => n + 1, 0);
+  const [data, setData] = React.useState<T>();
+  const [error, setError] = React.useState(false);
+  const [pending, setPending] = React.useState(true);
+  React.useEffect(() => {
+    const controller = new AbortController();
+    void fetch(new URL("./health.json", window.location.href), {
+      signal: controller.signal,
+      cache: "no-store",
+    })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Missing health data");
+        const report = (await response.json()) as T;
+        if (
+          report.schemaVersion !== 1 ||
+          !report.inventory?.stories ||
+          !report.behavior?.totals ||
+          !report.verification?.matches ||
+          (validate && !validate(report)) ||
+          !report.styles?.tokens ||
+          !report.verification?.samples
+        )
+          throw new Error("Unsupported health report");
+        if (!controller.signal.aborted) setData(report);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setError(true);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setPending(false);
+      });
+    return () => controller.abort();
+  }, [generation, validate]);
+  return (
+    <Configuration.Provider value={options}>
+      <div className="system-health">
+        <header>
+          <div>
+            <h1>Design system health</h1>
+            <p className="health-note">
+              {Object.values(options.books).join(" · ")}
+              {data && " · " + date(data.collectedAt)}
+            </p>
+          </div>
+          <div className="health-actions">
+            <Button
+              kind="refresh"
+              onClick={() => {
+                if (pending) return;
+                setPending(true);
+                setError(false);
+                refresh();
+              }}
+              aria-disabled={pending}
+            >
+              <Glyph name="refresh" />
+              {pending ? "Loading…" : "Refresh"}
+            </Button>
+            {data && (
+              <a href="./health.json" download="design-health.json">
+                <Glyph name="download" />
+                JSON
+              </a>
+            )}
+          </div>
+        </header>
+        {error && (
+          <p role="alert">
+            Couldn’t load the latest health snapshot.{" "}
+            {data
+              ? "Showing the last successful refresh."
+              : "Check that the preview was built with health data."}
+          </p>
+        )}
+        {data && (
+          <Extensions.Provider value={extend?.(data) ?? {}}>
+            <Dashboard data={data} book={book} />
+          </Extensions.Provider>
+        )}
+      </div>
+    </Configuration.Provider>
+  );
+}

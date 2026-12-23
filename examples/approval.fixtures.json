@@ -1,0 +1,37 @@
+{
+  "mapping": {
+    "approved": "approved",
+    "declined": "review"
+  },
+  "cases": [
+    {
+      "id": "confirm",
+      "transport": "callback",
+      "request": {
+        "invoiceId": "1043"
+      },
+      "response": {
+        "status": "approved",
+        "approvalId": "example"
+      }
+    },
+    {
+      "id": "decline",
+      "transport": "http",
+      "request": {
+        "invoiceId": "1042"
+      },
+      "response": {
+        "status": "declined"
+      }
+    }
+  ],
+  "fallbacks": [
+    {
+      "variants": ["payment_requires_action"],
+      "state": "review",
+      "owner": "Invoice review example",
+      "reason": "The local example keeps an unresolved payment in review."
+    }
+  ]
+}

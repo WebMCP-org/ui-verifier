@@ -1,0 +1,54 @@
+{
+  "id": "billing/approve",
+  "version": "1.0.0",
+  "request": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["invoiceId"],
+    "properties": {
+      "invoiceId": {
+        "type": "string",
+        "pattern": "^[1-9][0-9]+$"
+      }
+    }
+  },
+  "discriminator": "status",
+  "response": {
+    "oneOf": [
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["status", "approvalId"],
+        "properties": {
+          "status": {
+            "const": "approved"
+          },
+          "approvalId": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["status"],
+        "properties": {
+          "status": {
+            "const": "declined"
+          }
+        }
+      },
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["status"],
+        "properties": {
+          "status": {
+            "const": "payment_requires_action"
+          }
+        }
+      }
+    ]
+  }
+}

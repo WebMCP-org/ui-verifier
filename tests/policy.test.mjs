@@ -1,0 +1,135 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { resolvePolicy, report, sameRun, exitCode } from "../src/index.ts";
+import sigvelo from "../src/sigvelo.ts";
+
+function preset(overrides) {
+  return { name: "project", version: "1.0", extends: [sigvelo], ...overrides };
+}
+
+void test("strict budgets preserve the lock and each effective origin", () => {
+  const { rules } = resolvePolicy(preset({ rules: { LY01: { severity: "error", limit: 0 } } }));
+  assert.equal(rules.LY01.limit, 0);
+  assert.equal(rules.LY01.origins.limit, "project@1.0");
+  assert.equal(rules.LY01.origins.locked, "@mcp-b/ui-verifier/sigvelo@0.1.0");
+  assert.equal(rules.LY01.origins.definition, "ui-verifier@0.1.0");
+});
+
+void test("a later layer cannot bypass a lock through order, adapters, target selection or weaker minima", () => {
+  const minimum = {
+    ...sigvelo.extends[0].definitions.find((rule) => rule.id === "RC01"),
+    id: "contrast",
+    budget: "min",
+  };
+  const required = preset({
+    definitions: [minimum],
+    rules: { contrast: { limit: 4.5, targets: ["item"], locked: true } },
+  });
+  const app = (overrides) => resolvePolicy(preset({ extends: [required], ...overrides }));
+  for (const settings of [
+    { limit: 4 },
+    { targets: [] },
+    { targets: ["other"] },
+    { locked: false },
+    { severity: "off" },
+    { limit: NaN },
+  ])
+    assert.throws(() => app({ rules: { contrast: settings } }));
+  for (const layers of [
+    [required, preset({ disabledAdapters: ["react-source"] })],
+    [preset({ disabledAdapters: ["react-source"] }), required],
+  ]) {
+    assert.throws(() => resolvePolicy(preset({ extends: layers })), /locked/);
+  }
+  assert.equal(app({ rules: { contrast: { limit: 7 } } }).rules.contrast.limit, 7);
+  assert.throws(() => app({ rules: { LY01: { limit: 2 } } }), /locked/);
+  assert.throws(() => app({ rules: { ST08: "warn" } }), /locked/);
+});
+
+void test("ambiguous rules, cycles and missing requirements fail closed", () => {
+  const cycle = preset({});
+  cycle.extends.push(cycle);
+  assert.throws(() => resolvePolicy(cycle), /Cycle/);
+  const rule = sigvelo.extends[0].definitions.find((rule) => rule.id === "RC01");
+  assert.throws(
+    () => resolvePolicy(preset({ definitions: [{ ...rule, version: "2.0.0" }] })),
+    /Incompatible/,
+  );
+  assert.throws(
+    () => resolvePolicy(preset({ definitions: [{ ...rule, id: "extra", requires: ["missing"] }] })),
+    /Missing/,
+  );
+});
+
+const identity = { storyId: "row--default", inputRevision: "a", runId: "first" };
+void test("exceptions expire at midnight UTC, stay visible and never turn failures green", () => {
+  const exception = {
+    scope: identity.storyId,
+    owner: "billing",
+    reason: "Rework pending",
+    expires: "2027-01-02",
+    ruleId: "ST08",
+  };
+  const config = preset({ exceptions: [exception] });
+  const policy = resolvePolicy(config, "2027-01-01");
+  const observed = report(
+    identity,
+    policy,
+    "revision",
+    [{ ruleId: "ST08", outcome: "fail" }],
+    {},
+    { today: "2027-01-01" },
+  );
+  assert.equal(observed.findings[0].outcome, "fail");
+  assert.equal(observed.findings[0].exception.owner, "billing");
+  assert.equal(observed.exitCode, 0);
+  assert.throws(
+    () => report(identity, policy, "revision", [], {}, { today: "2027-01-02" }),
+    /Expired/,
+  );
+  assert.throws(() => resolvePolicy(config, "2027-01-02"), /Expired/);
+  assert.throws(() => resolvePolicy(preset({ exceptions: [{ ...exception, owner: "" }] })));
+});
+
+void test("missing required observations remain unknown, crashes outrank failures", () => {
+  const policy = resolvePolicy(preset({ rules: { RC01: { targets: [identity.storyId] } } }));
+  const run = report(identity, policy, "policy", [], {});
+  assert.equal(run.findings[0].outcome, "unknown");
+  assert.equal(run.exitCode, 2);
+  const cases = [...run.findings, { severity: "error", outcome: "fail" }];
+  assert.equal(exitCode(cases), 1);
+  assert.equal(exitCode([...cases, { severity: "warn", outcome: "error" }]), 3);
+});
+
+void test("a reply must identify this run, story and revision", () => {
+  for (const key of Object.keys(identity))
+    assert.equal(sameRun(identity, { ...identity, [key]: "old" }), false);
+  assert.equal(sameRun(identity, { ...identity }), true);
+});
+
+void test("the published preset cannot be bypassed by malformed policy, disabled dependencies or cycles between rules", () => {
+  const example = sigvelo.extends[0].definitions.find((rule) => rule.id === "RC01");
+  const a = { ...example, id: "a", requires: ["b"] };
+  const b = { ...example, id: "b", requires: ["a"] };
+  assert.throws(() => resolvePolicy(preset({ definitions: [a, b] })), /Cycle/);
+  assert.throws(() => resolvePolicy(preset({ rules: { RC01: { locked: "false" } } })), /Invalid/);
+  assert.throws(
+    () =>
+      resolvePolicy(
+        preset({ definitions: [a, { ...b, requires: undefined }], rules: { b: "off" } }),
+      ),
+    /Missing/,
+  );
+  assert.throws(() => resolvePolicy(preset({ rules: { LY03: { limit: -2 } } })), /Invalid/);
+  const { id, ...same } = example;
+  assert.doesNotThrow(() => resolvePolicy(preset({ definitions: [{ ...same, id }] })));
+});
+
+void test("only literal severity strings may control the CI decision", () => {
+  for (const invalid of [["error"], ["off"], 1, null]) {
+    assert.throws(
+      () => resolvePolicy(preset({ rules: { RC01: { severity: invalid } } })),
+      /Invalid severity/,
+    );
+  }
+});

@@ -1,0 +1,222 @@
+# UI Verifier
+
+Use the same checks from a Storybook panel, a Node process or CI. Point the kit at the implementation and declare what a particular story promises. The first useful question for an approval button is whether it approves the record currently on screen, even if its label stayed the same.
+
+This private workspace package has no published release. All public entry points are in [package.json](./package.json). Application components need no dependency on the verifier. The [Orders example](./tests/consumer/.storybook/main.ts) runs the same policy and health report on two independent Storybooks, one React and one native custom elements.
+
+## Try a packed install
+
+Use Node 24.11 or newer. In this workspace, run the following from the repository root after installing dependencies and the Playwright Chromium browser.
+
+```sh
+vp run test:ui-consumer
+pnpm -C tools/ui-verifier pack --pack-destination /tmp
+```
+
+The [consumer test](./tests/pack.mjs) builds and packs the kit, then installs the result in temporary projects outside this workspace. It checks an HTML consumer without React, Vite or Storybook, a strict TypeScript consumer and both Storybooks on stock Vite. A broken quantity field displays zero after reset but submits one. The test requires a failing browser trace for that version and a passing trace for its repair. It also checks the dashboard at 320px and runs a project-defined suite. Set `UI_VERIFIER_PNPM_STORE` to share a pnpm cache.
+
+In a second project, install the resulting tarball as a **development dependency**. The addon uses Storybook 11 with the Vite builder. For browser commands install Playwright and Vite, then the browsers you plan to use. The dashboard uses React inside Storybook Docs with either renderer. The core, markup and service APIs run independently.
+
+```sh
+pnpm add -D /tmp/mcp-b-ui-verifier-0.1.0.tgz
+pnpm exec verify-ui check src/ApproveButton.tsx --json
+```
+
+## Add to an existing Storybook
+
+Add one [preset](https://storybook.js.org/docs/addons/writing-presets) to the existing addons array. The preset installs a preview and a manager panel. It reads declared inputs, watches them during development and emits `ui-verifier.json` next to `index.json` during a static build.
+
+```ts
+// .storybook/main.ts
+addons: ["@mcp-b/ui-verifier/storybook"];
+```
+
+An organization can supply a single addon of its own. The [example policy](./src/sigvelo.ts) and [its preset](./src/storybook/sigvelo.ts) show how to prepend locked rules to a project policy. To use that policy here, choose `@mcp-b/ui-verifier/sigvelo/storybook` as the addon name and leave `recommended` out of the project's parents.
+
+To opt in to a source proof and browser replay, replace that entry with the configured form. All file paths are relative to the Vite project root. Match keys to the story IDs in the built index.
+
+```ts
+import { recommended } from "@mcp-b/ui-verifier";
+import type { Options } from "@mcp-b/ui-verifier/storybook";
+
+const options = {
+  preset: {
+    name: "billing",
+    version: "1.0.0",
+    extends: [recommended],
+    rules: {
+      RC01: { severity: "error", targets: ["billing-approval--review"] },
+      ST08: { severity: "error", targets: ["billing-approval--review"] },
+    },
+  },
+  targets: {
+    "billing-approval--review": {
+      memo: { file: "src/ApproveButton.tsx" },
+      action: {
+        first: "#first-invoice",
+        next: "#next-invoice",
+        selected: "#current-invoice",
+        invoke: "#approval button",
+        result: "#approved-invoice",
+        records: ["1042", "1043"],
+      },
+    },
+  },
+} satisfies Options;
+
+// One entry inside the existing addons array
+const verifier = { name: "@mcp-b/ui-verifier/storybook", options };
+```
+
+Use a safe fixture with one matching element per selector. The browser will click the control. Observe the selected and recorded identifiers separately. Missing or ambiguous observations are unknown. Run against a trusted static build.
+
+```sh
+pnpm exec storybook build
+pnpm exec verify-ui stories storybook-static --story billing-approval--review --json
+```
+
+Repeat `--story` or select a substring with `--filter`. The standalone defaults are a dark 320 × 780 viewport, reduced motion, four workers and a 15,000 ms timeout per wait. Use `--width`, `--height`, `--theme`, `--motion no-preference`, `--forced-colors`, `--workers` and `--timeout` to pin the run. A story can override its requested theme. `--initial` requests Storybook's embedded render without the play function. Independent configured actions can still run. A contract requiring events during play will report missing observations.
+
+The CLI serves a trusted static build on loopback. Every story gets a fresh Chromium context. External HTTP requests are blocked and counted, and service workers are disabled. Provide local assets and deterministic fixtures. A successful render alone does not exercise an interaction. The report distinguishes `rendered`, `initial`, `played` and `failed`. The runner checks the render phases as well as Storybook's final status. See [Storybook interaction tests](https://storybook.js.org/docs/writing-tests/interaction-testing).
+
+## Add a health page
+
+The project chooses the sources, ownership, book IDs and token prefix. Supply a `viteFinal` hook in the existing Storybook config. Keep `health.json` in the same directory as the preview. In development the plugin recomputes on request, sharing work across concurrent readers. A static build captures one snapshot.
+
+```ts
+import { readFileSync } from "node:fs";
+import { collectHealth, healthPlugin } from "@mcp-b/ui-verifier/storybook/health";
+import type { UserConfig } from "vite";
+
+function viteFinal(config: UserConfig): UserConfig {
+  const health = healthPlugin(() => {
+    const paths = ["src/Order.stories.ts", "src/tokens.css", "src/order.css"];
+    return collectHealth({
+      books: ["shop"],
+      files: paths.map((path) => ({ path, owner: "checkout", text: readFileSync(path, "utf8") })),
+      storyBook: (file) => (file.path.includes(".stories.") ? "shop" : undefined),
+      styles: {
+        tokenPrefix: "--orders-",
+        role: (file) =>
+          file.path.endsWith("tokens.css")
+            ? "tokens"
+            : file.path.endsWith(".css")
+              ? "component"
+              : undefined,
+      },
+    });
+  });
+  return { ...config, plugins: [...(config.plugins ?? []), health] };
+}
+```
+
+Include this MDX file in the `stories` glob with `@storybook/addon-docs` enabled.
+
+```mdx
+import { Meta } from "@storybook/addon-docs/blocks";
+import { HealthDashboard } from "@mcp-b/ui-verifier/storybook/dashboard";
+import "@mcp-b/ui-verifier/storybook/health.css";
+
+<Meta title="Health" />
+
+<HealthDashboard options={{ books: { shop: "Orders" } }} book="shop" />
+```
+
+The page links findings back to stories and source paths. Duplicate story bodies, repeated rules, local custom properties and tokens with no reachable use in the supplied files are review leads. Consumers outside those files can still use the tokens. A source inventory alone supplies no browser passes. To include runs, pass a browser plan and evidence paths to `collectHealth`. Include build configuration and dependencies in `sourceRevision(files, extra)` when they affect the output.
+
+## Add a browser suite
+
+Use the [matrix runner](./src/storybook/matrix.ts) for product-specific actions. It serves builds on loopback, creates a context for each suite and browser, and records a result for each check. Comparisons use strict deep equality. Pass only non-sensitive observations. The report can include labels, expected and observed values.
+
+```js
+import { runBrowserMatrix } from "@mcp-b/ui-verifier/storybook/testing";
+
+const { exitCode } = await runBrowserMatrix({
+  books: { shop: { directory: "storybook-static" } },
+  engines: ["chromium"],
+  out: "test-results/reset.json",
+  suites: {
+    reset: async ({ open, check, page }) => {
+      await open("shop", "order--repaired");
+      await page.getByRole("button", { name: "Increase" }).click();
+      const value = await page.locator("form").evaluate((form) => {
+        form.reset();
+        return new FormData(form).get("quantity");
+      });
+      check("Reset clears the submitted quantity", value, "0");
+    },
+  },
+});
+process.exitCode = exitCode;
+```
+
+Omit `engines` to run Chromium, Firefox and WebKit. The [packed example](./tests/consumer/check-health.mjs) also uses the standalone preview server, inventory and scorecard.
+
+## Reuse individual tools
+
+| Import under `@mcp-b/ui-verifier`                  | Responsibility                                                                                                                  |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| package root                                       | Browser-safe policies, rule definitions, reports and finite models                                                              |
+| `/react`, `/web`, `/html`, `/service`, `/examples` | Source adapters, DOM checks, markup checks, fixture validation and TypeScript examples                                          |
+| `/storybook/workbench`                             | Configure the manager and toolbar, reset theme and locale, constrain story widths, detect browser button chrome                 |
+| `/storybook/docs`                                  | Preserve public import paths, read Storybook 11 resources, compare inventories, merge element manifests, check literal examples |
+| `/storybook/shards`                                | Select CI shards, run bounded commands and retry interrupted workers                                                            |
+| `/storybook/testing`                               | Serve builds, scan stories, score observations, run Playwright suites                                                           |
+| `/storybook/health`                                | Collect inventory, fingerprint sources, match run evidence and serve a report                                                   |
+| `/storybook/dashboard`, `/storybook/health.css`    | Render the report, with optional controls and extra sections supplied by the host                                               |
+
+The host owns its framework configuration, file discovery, token rules, test scenarios, and CI decisions. No host alias or component import is needed by the kit. To move the directory out of this workspace, replace `catalog:` dependency versions with the selected workspace versions and install dependencies. Run `pnpm run build`, `pnpm test` and `pnpm run test:consumer` in that directory. The package's Vite development dependency can use the same stock Vite as the packed example.
+
+## What a result means
+
+| Observation                             | How to opt in                       | Limit of the evidence                                                                                                                                                         |
+| --------------------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| RC01 reuse                              | `memo.file` or `check`              | Exhaustive changed/unchanged patterns for supported strict equality comparators. Parent reachability and general behavior are outside this fragment.                          |
+| ST08 wrong target                       | `action`                            | One declared pair of records in an isolated, synchronous fixture. Only known identifiers are exported.                                                                        |
+| AS01 stale replies                      | `search`                            | Overlap two controlled requests. Deliver B then A. B must stay visible. ArrowDown and Enter must commit B once.                                                               |
+| FC01–03 and WR02                        | `quantity` and optionally `model`   | The named single-entry quantity fixture. The finite graph and browser are separate observations.                                                                              |
+| EV02, EV04, FC01                        | `commits`                           | One named edit per field during play. Counts, channel order and synchronous form entries are checked separately.                                                              |
+| registration, CE01, FC04, SH01 and EV01 | `manifests` and optionally `shadow` | Defined hosts, observed attributes, actual form association, named slots and a configured event. An unobserved conditional slot needs a variant-specific promise.             |
+| Layout and accessibility                | Automatic in Storybook              | One viewport, document overflow, visible space for configured kinds of content, reference targets, focused element and selected axe rules. Open shadow roots are inspectable. |
+| Requests, API02 and API03               | `service` or `contract`             | Declared schemas, mock data and variant mappings. The deployed service is outside this evidence.                                                                              |
+| HTML01, CS01 and Oxlint                 | `html`                              | Literal markup, declared elements, token references and imported diagnostics.                                                                                                 |
+| Public TypeScript examples              | `checkExamples` from `/examples`    | Type checking extracted examples with inferred public imports. No execution.                                                                                                  |
+| Performance                             | profiling adapter                   | Matched local production and profiling builds. Raw measurements stay separate from correctness checks.                                                                        |
+
+### Formula and model
+
+`check` reads TSX through TypeScript and resolves lexical bindings to an actual React import. It never executes the component. Use one top-level memo with inline synchronous functions, required flat props, direct native JSX bindings and strict comparisons between corresponding props. Comparators can combine `===` and `!==` with `&&` and `||`. The first supported fragment has a 16-prop ceiling. The witness minimizes changed props and uses declaration order to break ties. A comparator that never reuses has a vacuous implication. See [React's comparator caveat](https://react.dev/reference/react/memo#specifying-a-custom-comparison-function).
+
+`--inputs` requires all destructured inputs to be preserved and makes no claim about specific JSX uses. It is an explicit second scope. Unsupported syntax produces an unknown with a reason. Invalid TSX is an error. The single-rule output is deterministic. Full browser reports add run identity, rule versions, effective policy, input revision and environment.
+
+`quantity/single-0-2@1.0.0` starts enabled with quantity and stored value zero. A bounded increment or decrement, reset, disable and enable determine the graph. The model uses a supplied transition function, visits reachable states breadth first and records the shortest breaking action sequence. Completeness is scoped to the supplied state and transitions. The fixed example visits six states and 30 edges. The DOM driver uses a real fieldset, the visible input, disabled state and `FormData.getAll`. It tests the effect of re-enabling, entry multiplicity and resets independently. A passing graph cannot clear a browser failure. See [form-associated custom elements](https://html.spec.whatwg.org/multipage/custom-elements.html#form-associated-custom-elements).
+
+A `commits` target supplies a form selector, separate streams such as `[["input","change"],["shop-input","shop-change"]]` and `fields` keyed by control name. Each field has expected `entries` and may declare its own streams. Use unique named controls and one edit per field. The listener compares entries synchronously and again after play. It records the event name, count and match result. Actual submitted data and file names are discarded. The test does not simulate a backend.
+
+### Policy and CI
+
+Import `recommended` and `resolvePolicy` from `@mcp-b/ui-verifier`. A preset can extend other presets, supply versioned definitions and set severity, budgets and targets. The Sigvelo entry prepends its locked defaults to a project preset. A target can add another `policy`. Compose intermediate organization or component layers through `extends`. Registering a definition describes the requirement. Its adapter still has to supply evidence.
+
+Locks survive extension order. A smaller maximum or a larger minimum is stricter. The resolver rejects cycles, conflicting definitions, missing dependencies and attempts to drop required targets or disable a locked adapter. An exception needs `ruleId`, `owner`, `reason`, one exact `scope` and `expires` in YYYY-MM-DD format. Expiry is checked at resolution and when the report is created. Inspect `policy.layers`, `policy.rules[id].origins`, `exceptions` and `policyRevision`. Only trusted code may supply a preset module or a transition function.
+
+| Exit | Decision                                                       |
+| ---- | -------------------------------------------------------------- |
+| 3    | A run or input errored.                                        |
+| 1    | At least one required, unexcepted check failed.                |
+| 2    | Required evidence remains unknown.                             |
+| 0    | No blocking result. Advisory failures and unknowns may remain. |
+
+Errors take precedence, then failures, then unknowns. The detailed report retains every outcome. `not_applicable` and exceptions add no passing evidence. CV01 compares promised story IDs against the full built index, independently of an individual filtered replay. The panel matches story ID, input revision and run ID. It discards stale replies on edits, control changes and cancellation. The public `summarizeStories` function takes a single scenario and rejects duplicate IDs.
+
+### Static artifacts and service data
+
+```sh
+pnpm exec verify-ui html checkout.html --manifest custom-elements.json --tokens tokens.css --json
+pnpm exec verify-ui contract approval.contract.json --fixtures approval.fixtures.json --json
+```
+
+Repeat `--manifest` for inherited declarations and `--tokens` for additional local CSS. Reuse machine-readable lint output through `--oxlint report.json`. Pass `--preset` a trusted module exporting a default preset for local rules. Dynamic template expressions, unavailable interfaces and incomplete static inputs remain outside the validated scope. The [Custom Elements Manifest](https://github.com/webcomponents/custom-elements-manifest) is a declaration. Browser checks independently exercise registered elements.
+
+Use `checkService`, `captureHttp` and the fixture schema in `examples/` for local callbacks and controlled Request/Response exchanges. A newly legal unmapped variant produces a candidate fixture. Only an explicit mapping or approved fallback closes the gap. Storybook fixtures cannot verify deployed authorization.
+
+Automated accessibility checks leave manual review work. See [WAI guidance on evaluation tools](https://www.w3.org/WAI/test-evaluate/tools/selecting/).

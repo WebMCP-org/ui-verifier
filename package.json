@@ -1,0 +1,92 @@
+{
+  "name": "@mcp-b/ui-verifier",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local UI verification for Storybook, source files, HTML and CI.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/WebMCP-org/design-system.git",
+    "directory": "tools/ui-verifier"
+  },
+  "bin": {
+    "verify-ui": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "examples",
+    "assets"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./dist/index.js",
+    "./react": "./dist/react-memo.js",
+    "./web": "./dist/web.js",
+    "./sigvelo": "./dist/sigvelo.js",
+    "./storybook": "./dist/storybook/preset.js",
+    "./storybook/preset": "./dist/storybook/preset.js",
+    "./package.json": "./package.json",
+    "./sigvelo/storybook": "./dist/storybook/sigvelo.js",
+    "./sigvelo/storybook/preset": "./dist/storybook/sigvelo.js",
+    "./examples": "./dist/examples.js",
+    "./service": "./dist/service.js",
+    "./html": "./dist/html.js",
+    "./storybook/health": "./dist/storybook/health/index.js",
+    "./storybook/dashboard": "./dist/storybook/dashboard/index.js",
+    "./storybook/health.css": {
+      "types": "./assets/health.css.d.ts",
+      "default": "./assets/health.css"
+    },
+    "./storybook/testing": "./dist/storybook/testing.js",
+    "./storybook/workbench": "./dist/storybook/workbench.js",
+    "./storybook/docs": "./dist/storybook/docs/index.js",
+    "./storybook/shards": "./dist/storybook/shards.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.mjs",
+    "test:consumer": "pnpm run build && node tests/pack.mjs"
+  },
+  "dependencies": {
+    "@csstools/css-tokenizer": "4.0.0",
+    "ajv": "8.20.0",
+    "axe-core": "catalog:",
+    "parse5": "8.0.1",
+    "postcss": "catalog:",
+    "typescript": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "playwright": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "storybook": "catalog:",
+    "vite": "npm:@voidzero-dev/vite-plus-core@0.3.1"
+  },
+  "peerDependencies": {
+    "playwright": "^1.61.1",
+    "react": ">=18",
+    "storybook": "^11.0.7",
+    "vite": ">=7"
+  },
+  "peerDependenciesMeta": {
+    "playwright": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "storybook": {
+      "optional": true
+    },
+    "vite": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=24.11.0"
+  }
+}
