@@ -24,6 +24,7 @@
     "./web": "./dist/web.js",
     "./sigvelo": "./dist/sigvelo.js",
     "./storybook": "./dist/storybook/preset.js",
+    "./storybook/addon": "./dist/storybook/addon.js",
     "./storybook/preset": "./dist/storybook/preset.js",
     "./package.json": "./package.json",
     "./sigvelo/storybook": "./dist/storybook/sigvelo.js",
@@ -40,7 +41,8 @@
     "./storybook/testing": "./dist/storybook/testing.js",
     "./storybook/workbench": "./dist/storybook/workbench.js",
     "./storybook/docs": "./dist/storybook/docs/index.js",
-    "./storybook/shards": "./dist/storybook/shards.js"
+    "./storybook/shards": "./dist/storybook/shards.js",
+    "./storybook/rendered": "./dist/storybook/rendered.js"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

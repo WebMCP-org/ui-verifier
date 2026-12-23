@@ -31,6 +31,16 @@ Add one [preset](https://storybook.js.org/docs/addons/writing-presets) to the ex
 addons: ["@mcp-b/ui-verifier/storybook"];
 ```
 
+For [CSF 4](https://storybook.js.org/docs/addons/addon-migration-guide) also register the preview addon in the existing factory. A factory composes its own addons, so it skips legacy preset annotations. This applies equally to the generic and organization presets.
+
+```ts
+// .storybook/preview.ts
+import { definePreview } from "@storybook/react-vite";
+import uiVerifier from "@mcp-b/ui-verifier/storybook/addon";
+
+export default definePreview({ addons: [uiVerifier()] });
+```
+
 An organization can supply a single addon of its own. The [example policy](./src/sigvelo.ts) and [its preset](./src/storybook/sigvelo.ts) show how to prepend locked rules to a project policy. To use that policy here, choose `@mcp-b/ui-verifier/sigvelo/storybook` as the addon name and leave `recommended` out of the project's parents.
 
 To opt in to a source proof and browser replay, replace that entry with the configured form. All file paths are relative to the Vite project root. Match keys to the story IDs in the built index.
@@ -152,12 +162,31 @@ process.exitCode = exitCode;
 
 Omit `engines` to run Chromium, Firefox and WebKit. The [packed example](./tests/consumer/check-health.mjs) also uses the standalone preview server, inventory and scorecard.
 
+## Review an existing preview
+
+These geometry checks also work on a book that has no addon. The browser visits each initial frame without autoplay. Supply the host's BEM slots and known part pairs to distinguish expected component structure from candidates worth inspecting.
+
+```js
+import { reviewStories, summarizeRendered } from "@mcp-b/ui-verifier/storybook/testing";
+
+const reports = await reviewStories({
+  url: "http://localhost:6006",
+  filter: "Orders",
+  scan: { slots: ["list"], parts: ["toggle>thumb"] },
+});
+const { checked, skipped, anatomy, rows, boundaries } = summarizeRendered(reports);
+if (skipped.length) process.exitCode = 1;
+```
+
+The results include class ownership, row heights and padding, and repeated visual boundaries around one child. The scanner visits open shadow roots and reports unreadable stylesheets. Provide a `readySelector` for portal-only stories, a `context.viewport` to pin the display size, or use `page.evaluate(scanRendered, options)` on a page you already control. Treat differences as review leads. Two regions can legitimately have different spacing.
+
 ## Reuse individual tools
 
 | Import under `@mcp-b/ui-verifier`                  | Responsibility                                                                                                                  |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | package root                                       | Browser-safe policies, rule definitions, reports and finite models                                                              |
 | `/react`, `/web`, `/html`, `/service`, `/examples` | Source adapters, DOM checks, markup checks, fixture validation and TypeScript examples                                          |
+| `/storybook/rendered`                              | Inspect a rendered DOM tree and open shadows without connecting to Storybook                                                    |
 | `/storybook/workbench`                             | Configure the manager and toolbar, reset theme and locale, constrain story widths, detect browser button chrome                 |
 | `/storybook/docs`                                  | Preserve public import paths, read Storybook 11 resources, compare inventories, merge element manifests, check literal examples |
 | `/storybook/shards`                                | Select CI shards, run bounded commands and retry interrupted workers                                                            |

@@ -160,6 +160,19 @@ function fromTarball() {
   const reports = [];
   for (const renderer of ["native", "react"]) {
     env.RENDERER = renderer;
+    // Exercise both registration paths. Factory previews no longer compose
+    // the legacy annotations that the custom-element example uses.
+    if (renderer === "react") {
+      writeFileSync(
+        join(consumer, ".storybook/preview.ts"),
+        `
+        import { definePreview } from "@storybook/react-vite";
+        import addonDocs from "@storybook/addon-docs";
+        import uiVerifier from "@mcp-b/ui-verifier/storybook/addon";
+        export default definePreview({ addons: [addonDocs(), uiVerifier()] });
+      `,
+      );
+    }
     const dir = "build-" + renderer;
     run(consumer, "node_modules/.bin/storybook", ["build", "--quiet", "-o", dir]);
     console.log(run(consumer, "node", ["check-health.mjs", dir]).trim());

@@ -35,3 +35,7 @@ void [
   ui,
   options,
 ];
+
+import { scanRendered, type RenderedOptions } from "@mcp-b/ui-verifier/storybook/rendered";
+const review: RenderedOptions = { slots: ["list"] };
+void scanRendered(review);

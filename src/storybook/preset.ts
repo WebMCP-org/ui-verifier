@@ -54,12 +54,15 @@ export function viteFinal(config: UserConfig, options: Options): UserConfig {
           return "export default " + JSON.stringify(data);
         },
         generateBundle() {
-          if (constraints)
-            this.emitFile({
-              type: "asset",
-              fileName: "ui-verifier.json",
-              source: JSON.stringify({ schemaVersion: 1, ...constraints }),
-            });
+          if (!constraints)
+            throw new Error(
+              'UI Verifier has no preview. In a CSF 4 project import uiVerifier from "@mcp-b/ui-verifier/storybook/addon" and register uiVerifier() in definePreview({ addons }).',
+            );
+          this.emitFile({
+            type: "asset",
+            fileName: "ui-verifier.json",
+            source: JSON.stringify({ schemaVersion: 1, ...constraints }),
+          });
         },
         handleHotUpdate({ file, server }) {
           if (!files.has(file)) return;

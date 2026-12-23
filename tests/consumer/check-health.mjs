@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import {
   serveStorybook,
+  reviewStories,
+  summarizeRendered,
   runBrowserMatrix,
   scoreSample,
   scanStories,
@@ -10,6 +12,14 @@ import {
 
 const server = await serveStorybook(process.argv[2]);
 try {
+  const frames = await reviewStories({ url: server.base, settleMs: 0 });
+  const rendered = summarizeRendered(frames);
+  assert.deepEqual(rendered.skipped, []);
+  assert.equal(rendered.checked, 2);
+  assert.equal(
+    frames.every((frame) => frame.observation.roots >= (process.env.RENDERER === "native" ? 2 : 1)),
+    true,
+  );
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ viewport: { width: 320, height: 740 } });

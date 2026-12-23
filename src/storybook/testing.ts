@@ -10,3 +10,10 @@ export {
 } from "./matrix.ts";
 export { scanStories, type ScanOptions } from "../stories.ts";
 export { scoreSample, type Scenario } from "./score.ts";
+export {
+  reviewStories,
+  summarizeRendered,
+  type ReviewOptions,
+  type ReviewedStory,
+  type ReviewSummary,
+} from "./review.ts";

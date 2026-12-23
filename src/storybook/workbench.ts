@@ -9,15 +9,15 @@ export function managerConfig({
   collapsedRoots?: readonly string[];
 } = {}): Parameters<typeof addons.setConfig>[0] {
   return {
-    navSize: 300,
-    bottomPanelHeight: 300,
-    rightPanelWidth: 300,
-    panelPosition: "bottom",
-    enableShortcuts: true,
-    showToolbar: true,
-    theme: undefined,
-    selectedPanel: undefined,
-    initialActive: "sidebar",
+    layout: {
+      navSize: 300,
+      bottomPanelHeight: 300,
+      rightPanelWidth: 300,
+      panelPosition: "bottom",
+      showToolbar: true,
+      initialActive: "sidebar",
+    },
+    ui: { enableShortcuts: true },
     layoutCustomisations: {
       showSidebar(state: State, defaultValue: boolean) {
         return landing && state.storyId === landing ? false : defaultValue;
