@@ -1,0 +1,10 @@
+/* Centered stories use a shrink-to-fit flex item. Let the canvas and the
+   outer example shrink, respecting narrower limits from the story. */
+:where(.sb-main-centered #storybook-root) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+:where(.sb-main-centered #storybook-root > *, .sb-main-centered [data-story-frame]) {
+  max-inline-size: 100%;
+}

@@ -34,6 +34,10 @@
     "./html": "./dist/html.js",
     "./storybook/health": "./dist/storybook/health/index.js",
     "./storybook/dashboard": "./dist/storybook/dashboard/index.js",
+    "./storybook/canvas.css": {
+      "types": "./assets/canvas.css.d.ts",
+      "default": "./assets/canvas.css"
+    },
     "./storybook/health.css": {
       "types": "./assets/health.css.d.ts",
       "default": "./assets/health.css"

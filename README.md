@@ -157,6 +157,19 @@ The checker uses PostCSS, CSS tokens and the TypeScript syntax tree. It reads pl
 
 Choose which exact CSS dimensions share a role. The checker makes no assumption about root font size. A declaration can document an intentional value by naming its token in the immediately preceding comment. The `physical` callback receives the source, selector, property and the comment directly above that declaration. It falls back to a comment immediately above the owning rule so a coordinate pair can share a rationale. Return `review` to keep intentional offsets visible. Use `spacing` to suggest role-specific alternatives and `fillHost` to match class names to an explicit JSX recipe. These are source hints. A matching recipe in a file does not establish the runtime tree. Check wrapping, direction and input behavior in the browser.
 
+### Size a centered example
+
+Import the optional canvas rules once in the Storybook preview. They let the centered root and its direct children shrink inside a narrow host. A renderer may insert another element between the canvas and the example. Put `data-story-frame` on the example in that case.
+
+```ts
+import "@mcp-b/ui-verifier/storybook/canvas.css";
+import { storyWidth } from "@mcp-b/ui-verifier/storybook/workbench";
+
+const frame = { inlineSize: storyWidth("22rem") };
+```
+
+`storyWidth` caps the example at the viewport's inline size less the total padding. Its second argument defaults to `"2rem"` for Storybook's centered and padded layouts. Supply the combined padding when the preview has its own spacing. A fullscreen example can usually fill its parent with `inline-size: 100%`.
+
 ## Add a browser suite
 
 Use the [matrix runner](./src/storybook/matrix.ts) for product-specific actions. It serves builds on loopback, creates a context for each suite and browser, and records a result for each check. Comparisons use strict deep equality. Pass only non-sensitive observations. The report can include labels, expected and observed values.

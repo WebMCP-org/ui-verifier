@@ -2,6 +2,7 @@ import { pathToFileURL } from "node:url";
 import { readFileSync, writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { storyWidth } from "@mcp-b/ui-verifier/storybook/workbench";
 import { checkReachability } from "@mcp-b/ui-verifier/web";
 import {
   serveStorybook,
@@ -43,6 +44,27 @@ try {
     page.setDefaultTimeout(10000);
     const errors = [];
     page.on("pageerror", (err) => errors.push(err.message));
+    // Recreate the centered renderer wrapper in a parent narrower than
+    // the viewport. The concrete host geometry is the public contract.
+    await page.setContent(`<style>
+      body { margin:0; display:flex; inline-size:280px; }
+      #storybook-root { box-sizing:border-box; padding:16px; }
+    </style><body class="sb-main-centered"><div id="storybook-root"><div>
+      <form data-story-frame style="inline-size:${storyWidth("21rem")}"></form>
+    </div></div></body>`);
+    await page.addStyleTag({
+      content: readFileSync(
+        new URL(import.meta.resolve("@mcp-b/ui-verifier/storybook/canvas.css")),
+        "utf8",
+      ),
+    });
+    const example = page.locator("[data-story-frame]");
+    assert.equal(await example.evaluate((el) => el.offsetWidth), 248);
+    await page.setViewportSize({ width: 760, height: 740 });
+    await page.evaluate(() => (document.body.style.inlineSize = "760px"));
+    assert.equal(await example.evaluate((el) => el.offsetWidth), 336);
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.goto("about:blank");
     const css = await checkStyleSupport(page, [
       {
         path: "orders.css",

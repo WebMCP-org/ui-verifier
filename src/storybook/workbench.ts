@@ -40,19 +40,13 @@ export function managerConfig({
 }
 
 /**
- * The inline size of a story frame: `size` on a roomy screen, never wider than
- * the viewport.
- *
- * Storybook pads the story root by 1rem a side in both the `padded` and the
- * `centered` layout, so `100vw - 2rem` is the room a frame has. The cap is
- * viewport-relative rather than `100%` on purpose: under `layout: "centered"`
- * the root is a shrink-to-fit flex item, so a percentage resolves against the
- * frame's own content. `min(size, 100%)` then collapses a frame to its content
- * on desktop, and `max-inline-size: 100%` leaves the root's min-content at
- * `size`, so it still scrolls sideways on a phone.
+ * Cap a frame to the viewport less the canvas padding. In a centered
+ * Storybook the shrink-to-fit root makes percentage widths collapse to the
+ * content on wide screens. Pair this cap with `/storybook/canvas.css` so
+ * a frame can also shrink inside a narrow host or beside a scrollbar.
  */
 export function storyWidth(size: string, totalPadding = "2rem") {
-  return `min(${size}, calc(100vw - ${totalPadding}))`;
+  return `min(${size}, calc(100dvi - ${totalPadding}))`;
 }
 
 export function assertNoBrowserDefaultButtonChrome(scope: ParentNode = document) {
