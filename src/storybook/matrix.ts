@@ -4,6 +4,7 @@ import {
   webkit,
   type Browser,
   type BrowserContextOptions,
+  type LaunchOptions,
   type Page,
 } from "playwright";
 import { isDeepStrictEqual } from "node:util";
@@ -62,6 +63,8 @@ export interface MatrixOptions {
   suites: Record<string, BrowserSuite>;
   selected?: readonly string[];
   engines?: readonly Engine[];
+  /** Playwright process settings, for example headed Firefox under Xvfb. */
+  launchOptions?: (engine: Engine) => LaunchOptions;
   context?: (engine: Engine, suite: string) => BrowserContextOptions;
   /** Replace the default addon readiness check for a plain Storybook. */
   ready?: (page: Page, book: string, id: string) => Promise<void>;
@@ -229,8 +232,11 @@ export async function runBrowserMatrix(options: MatrixOptions) {
         if (home)
           for (const path of ["Library/Application Support", "Documents", "Downloads"])
             mkdirSync(resolve(home, path), { recursive: true });
+        const launch = options.launchOptions?.(name);
         browser = await browsers[name].launch(
-          home ? { env: { ...process.env, CFFIXED_USER_HOME: home } } : {},
+          home
+            ? { ...launch, env: { ...(launch?.env ?? process.env), CFFIXED_USER_HOME: home } }
+            : launch,
         );
         versions[name] = browser.version();
         for (const suite of selected) await exercise(name, browser, suite);

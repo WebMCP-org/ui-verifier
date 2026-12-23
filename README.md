@@ -160,7 +160,7 @@ const { exitCode } = await runBrowserMatrix({
 process.exitCode = exitCode;
 ```
 
-Omit `engines` to run Chromium, Firefox and WebKit. The [packed example](./tests/consumer/check-health.mjs) also uses the standalone preview server, inventory and scorecard.
+Omit `engines` to run Chromium, Firefox and WebKit. Use `launchOptions(engine)` for [Playwright launch settings](https://playwright.dev/docs/api/class-browsertype#browser-type-launch) shared by all suites on that engine. Use `context(engine, suite)` for page settings such as touch input or locale. The [packed example](./tests/consumer/check-health.mjs) also uses the standalone preview server, inventory and scorecard.
 
 ## Measure installed assets
 
