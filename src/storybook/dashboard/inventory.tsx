@@ -121,6 +121,67 @@ export function PackageStyles({ data }: { data: Health }) {
   );
 }
 
+export function LayoutRules({ report }: { report: NonNullable<Health["layout"]> }) {
+  const [query, set] = React.useState("");
+  const [view, choose] = React.useState("All");
+  const { findings, scope, files } = report;
+  const violations = findings.filter((f) => f.severity === "violation").length;
+  const rows = findings.filter(
+    (f) =>
+      (view === "All" ||
+        (view === "Violations" ? f.severity === "violation" : f.severity === "review")) &&
+      matches(query, [f.rule, f.message, f.excerpt, f.file].join(" ")),
+  );
+  const groups = [...groupBy(rows, (f) => f.rule)].sort(
+    (a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]),
+  );
+  return (
+    <section className="health-layout">
+      <h2>Layout rules</h2>
+      <p>
+        {scope && scope + " · "}
+        {number(files)} files · {number(violations)} violations ·{" "}
+        {number(findings.length - violations)} for review
+      </p>
+      {findings.length > 0 && (
+        <details>
+          <summary>Explore layout findings</summary>
+          <p className="health-note">
+            Violations break a configured rule. Review items need context, such as a pointer
+            position measured from the left edge.
+          </p>
+          <div className="health-controls">
+            <Filter label="Filter by rule, property or file" query={query} set={set} />
+            <Options choices={["All", "Violations", "Review"]} value={view} onChange={choose} />
+          </div>
+          <div className="health-rows">
+            <p role="status" className="health-note">
+              {number(rows.length)} of {number(findings.length)} findings
+            </p>
+            {groups.map(([rule, items]) => (
+              <details key={rule}>
+                <summary>
+                  <code>{rule}</code>
+                  <strong>{number(items.length)}</strong>
+                </summary>
+                {items.map((item, i) => (
+                  <div className="health-ref" key={i}>
+                    <span>
+                      {item.severity === "violation" ? "Violation" : "Review"} · {item.message}
+                    </span>
+                    <Source path={item.file} line={item.line} />
+                    <code>{item.excerpt}</code>
+                  </div>
+                ))}
+              </details>
+            ))}
+          </div>
+        </details>
+      )}
+    </section>
+  );
+}
+
 export function Tokens({ data }: { data: Health }) {
   const { owner } = useSettings();
   const [query, set] = React.useState("");

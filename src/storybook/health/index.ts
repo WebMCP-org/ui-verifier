@@ -1,3 +1,4 @@
+export { layoutInventory, type LayoutFinding, type LayoutOptions } from "./layout.ts";
 export type { Source } from "./source.ts";
 export { storyInventory, type Story } from "./inventory.ts";
 export { styleInventory, sheets, type StyleOptions } from "./styles.ts";

@@ -19,6 +19,7 @@ import {
   LocalDistribution,
   Coverage,
   PackageStyles,
+  LayoutRules,
   Tokens,
   Reuse,
   Stories,
@@ -151,6 +152,7 @@ function Dashboard({ data, book }: { data: Health; book: string }) {
                   </div>
                   {extensions.overview}
                   <PackageStyles data={data} />
+                  {data.layout && <LayoutRules report={data.layout} />}
                   <section>
                     <h2>Reuse candidates</h2>
                     <p>
@@ -213,6 +215,20 @@ function hasCollections(data: Health) {
       data.behavior?.suites,
       data.behavior?.totals,
     ].every(Array.isArray) &&
+    (data.layout === undefined ||
+      (Number.isSafeInteger(data.layout?.files) &&
+        data.layout.files >= 0 &&
+        (data.layout.scope === undefined || typeof data.layout.scope === "string") &&
+        Array.isArray(data.layout.findings) &&
+        data.layout.findings.every(
+          (f) =>
+            typeof f?.file === "string" &&
+            typeof f.rule === "string" &&
+            typeof f.message === "string" &&
+            typeof f.excerpt === "string" &&
+            Number.isInteger(f.line) &&
+            (f.severity === "violation" || f.severity === "review"),
+        ))) &&
     data.styles.files.every((file) => Array.isArray(file?.custom)) &&
     data.verification.samples.every((sample) => Array.isArray(sample?.issues)) &&
     data.verification.platform.every((run) => Array.isArray(run?.checks))

@@ -3,6 +3,7 @@ import { browserCoverage } from "./behavior.ts";
 import { readEvidence, type BrowserPlan, type Evidence, type EvidenceOptions } from "./evidence.ts";
 import { storyInventory, type Story } from "./inventory.ts";
 import { styleInventory, type StyleOptions } from "./styles.ts";
+import { layoutInventory, type LayoutOptions } from "./layout.ts";
 import type { Source } from "./source.ts";
 
 export interface HealthOptions<Book extends string> {
@@ -12,6 +13,7 @@ export interface HealthOptions<Book extends string> {
   /** Return undefined for files outside the story globs. */
   storyBook: (file: Source) => Book | undefined;
   styles: StyleOptions;
+  layout?: LayoutOptions;
   /** Include test harnesses, configuration and lockfiles in the build identity. */
   revision?: string;
   plan?: BrowserPlan;
@@ -24,6 +26,7 @@ export interface HealthReport<Book extends string = string> {
   revision: string;
   inventory: { stories: Story<Book>[]; duplicates: string[][]; unsupported: string[] };
   styles: ReturnType<typeof styleInventory>;
+  layout?: ReturnType<typeof layoutInventory>;
   verification: Evidence<Book>;
   behavior: ReturnType<typeof browserCoverage>;
 }
@@ -76,6 +79,7 @@ export function collectHealth<Book extends string>(
     revision,
     inventory: storyInventory([...assigned.keys()], (file) => assigned.get(file)!),
     styles: styleInventory(files, styles),
+    ...(options.layout && { layout: layoutInventory(files, options.layout) }),
     verification,
     behavior: browserCoverage(verification.platform, revision, books, plan),
   };

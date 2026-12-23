@@ -1,0 +1,110 @@
+import { strict as assert } from "node:assert";
+import test from "node:test";
+import { layoutInventory, collectHealth } from "../src/storybook/health/index.ts";
+
+const source = (path, text) => ({ path, text, owner: "shop" });
+const theme = source("theme.css", ":root { --shop-collapse: 42rem }");
+const policy = {
+  scope: "Storefront",
+  include: (f) => f.path !== "theme.css",
+  trackFill: "--shop-track",
+  breakpoint: { token: "--shop-collapse", value: "42rem", definitionPath: theme.path },
+  lengths: [{ token: "--shop-space", lengths: ["8px", ".5rem"], severity: "violation" }],
+  scriptSizes: new Map([[222, "--shop-panel"]]),
+  spacing: (selector, property, token) =>
+    selector.includes(".drawer") && property === "padding" && token === "--space-1"
+      ? "--shop-pad"
+      : undefined,
+  fillHost: {
+    attribute: "data-surface",
+    recipe: "expand",
+    className: (file) => (file.path.startsWith("cart.") ? "cart" : undefined),
+  },
+};
+
+await test("a consumer supplies its own CSS vocabulary, source scope and breakpoint", () => {
+  const lines = [
+    'import {css} from "lit";',
+    "export const rules=css`",
+    ".drawer {",
+    "  padding: var(--space-1);",
+    "  grid-template-rows: repeat(2, MINMAX(0, 1FR) 1fr);",
+    "  margin: .50REM;",
+    '  content: "100vw 8px minmax(0, 1fr)";',
+    "}",
+    "@container shop (inline-size <= 42rem) { .x { gap: 108px } }",
+    "`;",
+  ];
+  const file = source("checkout.styles.ts", lines.join("\n"));
+  const data = collectHealth({
+    books: ["shop"],
+    files: [theme, file],
+    storyBook: () => undefined,
+    styles: {
+      tokenPrefix: "--shop-",
+      recipePrefix: "--theme-",
+      role: (f) => (f === theme ? "tokens" : "component"),
+    },
+    layout: policy,
+  });
+  assert.equal(data.layout.files, 1);
+  assert.equal(data.layout.scope, "Storefront");
+  assert.deepEqual(
+    data.layout.findings.map((x) => [x.rule, x.line]),
+    [
+      ["spacing-as-plane", 4],
+      ["bare-1fr", 5],
+      ["track-fill", 5],
+      ["layout-literal", 6],
+    ],
+  );
+  assert.match(data.layout.findings[2].message, /--shop-track/);
+  assert.match(data.layout.findings[3].message, /--shop-space/);
+  assert.doesNotMatch(JSON.stringify(data.layout), /sigvelo/i);
+  const missing = layoutInventory([file], policy);
+  assert.deepEqual(
+    missing.findings.filter((x) => x.rule === "break-compact-lockstep").map((x) => x.file),
+    [file.path, theme.path],
+  );
+});
+
+await test("quoted recipe names and custom-property fragments cannot hide an owner gap", () => {
+  const css = source("cart.css", ".cart{inline-size:100%;block-size:100%}");
+  const owner = source(
+    "cart.tsx",
+    [
+      "const sample = 'data-surface=\"expand\"';",
+      "const userSize = 222;",
+      'const button = <div data-surface="expandable" style={{ width: "var(--w)", zIndex: 222 }} />;',
+    ].join("\n"),
+  );
+  const result = layoutInventory([theme, css, owner], policy);
+  assert.deepEqual(
+    result.findings.map((f) => f.rule),
+    ["fill-host-candidate", "js-layout-px"],
+  );
+  const clean = source(
+    "cart.tsx",
+    '// --shop-panel\nconst panelSize = 222;\nconst cart = <main data-surface={"paper expand"} />;',
+  );
+  assert.deepEqual(layoutInventory([theme, css, clean], policy).findings, []);
+});
+
+await test("layout checks work without a token library and reject ambiguous or invalid dimensions", () => {
+  const file = source("entry.css", ".x {left: 0; width: 100vw}");
+  assert.deepEqual(
+    layoutInventory([file]).findings.map((x) => x.rule),
+    ["physical-inset", "physical-size", "viewport-100vw"],
+  );
+  assert.throws(
+    () => layoutInventory([], { breakpoint: { token: "--size", value: "48" } }),
+    /CSS dimension/,
+  );
+  assert.throws(
+    () =>
+      layoutInventory([], {
+        lengths: [...policy.lengths, { token: "--other", lengths: [".50rem"], severity: "review" }],
+      }),
+    /Ambiguous layout dimension/,
+  );
+});

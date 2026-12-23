@@ -134,6 +134,29 @@ import "@mcp-b/ui-verifier/storybook/health.css";
 
 The page links findings back to stories and source paths. If a refresh fails, the JSON download still contains the last report shown on the page. Duplicate story bodies, repeated rules, local custom properties and tokens with no reachable use in the supplied files are review leads. Consumers outside those files can still use the tokens. A source inventory alone supplies no browser passes. To include runs, pass a browser plan and evidence paths to `collectHealth`. Include build configuration and dependencies in `sourceRevision(files, extra)` when they affect the output.
 
+### Audit layout in source
+
+Pass a `layout` policy to `collectHealth` to add **Overview → Layout rules**. The standalone API takes the same array of sources. Each finding carries its file, line, rule, severity and source excerpt.
+
+```ts
+import { layoutInventory, type Source } from "@mcp-b/ui-verifier/storybook/health";
+
+export function checkCheckout(files: Source[]) {
+  return layoutInventory(files, {
+    scope: "Checkout components",
+    include: (file) => file.owner === "checkout" && !file.path.endsWith("/tokens.css"),
+    trackFill: "--orders-flex-track",
+    breakpoint: { token: "--orders-compact", value: "42rem", definitionPath: "src/tokens.css" },
+    lengths: [{ token: "--orders-gutter", lengths: [".5rem", "8px"], severity: "review" }],
+    scriptSizes: new Map([[224, "--orders-sidebar"]]),
+  });
+}
+```
+
+The checker uses PostCSS, CSS tokens and the TypeScript syntax tree. It reads plain CSS, static `css` templates, JSX style objects and numeric size declarations. It keeps the original source lines in static templates. Include the token definition in `files` even if the component filter excludes it. A missing definition or a different value reports a violation at the source and at affected container conditions.
+
+Choose which exact CSS dimensions share a role. The checker makes no assumption about root font size. A declaration can document an intentional value by naming its token in the immediately preceding comment. Use `physical` to classify measured coordinates, `spacing` to suggest role-specific alternatives and `fillHost` to match class names to an explicit JSX recipe. These are source hints. A matching recipe in a file does not establish the runtime tree. Check wrapping, direction and input behavior in the browser.
+
 ## Add a browser suite
 
 Use the [matrix runner](./src/storybook/matrix.ts) for product-specific actions. It serves builds on loopback, creates a context for each suite and browser, and records a result for each check. Comparisons use strict deep equality. Pass only non-sensitive observations. The report can include labels, expected and observed values.

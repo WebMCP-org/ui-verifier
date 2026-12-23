@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import type { Options } from "@mcp-b/ui-verifier/storybook";
-import { collectHealth, healthPlugin } from "@mcp-b/ui-verifier/storybook/health";
+import { collectHealth, healthPlugin, layoutInventory } from "@mcp-b/ui-verifier/storybook/health";
 import { HealthDashboard } from "@mcp-b/ui-verifier/storybook/dashboard";
 import "@mcp-b/ui-verifier/storybook/health.css";
 import {
@@ -50,6 +50,7 @@ void [
   summarize,
   compareInventories,
   healthPlugin,
+  layoutInventory,
   collectHealth,
   ui,
   options,
