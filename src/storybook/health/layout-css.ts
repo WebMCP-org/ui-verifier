@@ -253,8 +253,11 @@ export function prepareLayoutCss(
       const parent = selector(node);
       const note = comment(node);
       if (inset.test(prop) || size.test(prop)) {
+        // Coordinate pairs often share one explanation above the rule. A
+        // declaration's own note takes precedence. Do not walk ancestors.
+        const rationale = note || (node.parent instanceof postcss.Rule ? comment(node.parent) : "");
         const severity =
-          options.physical?.(file, parent, prop, note) ??
+          options.physical?.(file, parent, prop, rationale) ??
           (size.test(prop) ? "review" : "violation");
         if (severity !== "skip")
           report(

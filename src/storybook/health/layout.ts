@@ -4,25 +4,28 @@ import { prepareLayoutCss } from "./layout-css.ts";
 import { auditLayoutScript } from "./layout-script.ts";
 
 type Severity = "violation" | "review";
+export const layoutRules = [
+  "track-fill",
+  "bare-1fr",
+  "physical-inset",
+  "physical-size",
+  "container-physical",
+  "local-breakpoint",
+  "viewport-media",
+  "viewport-100vw",
+  "layout-literal",
+  "spacing-as-plane",
+  "fill-host-duplicate",
+  "fill-host-candidate",
+  "inline-layout",
+  "js-layout-px",
+  "break-compact-lockstep",
+] as const;
+
 export interface LayoutFinding {
   file: string;
   line: number;
-  rule:
-    | "track-fill"
-    | "bare-1fr"
-    | "physical-inset"
-    | "physical-size"
-    | "container-physical"
-    | "local-breakpoint"
-    | "viewport-media"
-    | "viewport-100vw"
-    | "layout-literal"
-    | "spacing-as-plane"
-    | "fill-host-duplicate"
-    | "fill-host-candidate"
-    | "inline-layout"
-    | "js-layout-px"
-    | "break-compact-lockstep";
+  rule: (typeof layoutRules)[number];
   severity: Severity;
   message: string;
   excerpt: string;
@@ -42,7 +45,7 @@ export interface LayoutOptions {
   scriptSizes?: ReadonlyMap<number, string>;
   /** Return the preferred role for a spacing token in this selector, if any. */
   spacing?: (selector: string, property: string, token: string) => string | undefined;
-  /** Classify rules that use physical coordinates such as measured offsets. */
+  /** Receives the comment directly above the declaration or its owning rule. */
   physical?: (
     file: Source,
     selector: string,
