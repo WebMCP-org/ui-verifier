@@ -108,3 +108,35 @@ await test("layout checks work without a token library and reject ambiguous or i
     /Ambiguous layout dimension/,
   );
 });
+
+await test("literal JSX frames use the same track and viewport checks as stylesheets", () => {
+  const file = source(
+    "Cart.tsx",
+    [
+      'const frame = { width: "min(21rem,calc(100vw - 2rem))" } as const;',
+      'const sample = { width: "100vw" };',
+      'const text = "minmax(0,1fr)";',
+      "const first = <form style={frame}/>;",
+      "const second = <form style={frame}/>;",
+      "const grid = <div style={{",
+      '  gridTemplateRows: "auto repeat(2, minmax(0,1fr))",',
+      '  blockSize: "100%",',
+      "}}/>;",
+      'const safe = <div style={{ gridTemplateColumns: "var(--shop-track)", color:"red" }} />;',
+      'const demo = <div style={{ width: "1100vw" }} />;',
+    ].join("\n"),
+  );
+  const rows = layoutInventory([file, theme], policy).findings;
+  assert.deepEqual(
+    rows.filter((f) => f.severity === "violation").map((f) => [f.line, f.rule]),
+    [
+      [1, "viewport-100vw"],
+      [7, "track-fill"],
+    ],
+  );
+  assert.match(rows.find((f) => f.rule === "track-fill").message, /--shop-track/);
+  assert.deepEqual(
+    rows.filter((f) => f.rule === "inline-layout").map((f) => f.line),
+    [1, 6, 11],
+  );
+});

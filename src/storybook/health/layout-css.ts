@@ -176,6 +176,28 @@ function tracks(
   }
 }
 
+/** Parse a static value once, whether it came from a CSS declaration or
+ * a JSX style. CSS-only checks such as selector ownership stay separate. */
+export function layoutValue(
+  prop: string,
+  value: string,
+  track: string | undefined,
+  line: number,
+  report: ReportLayout,
+) {
+  const tokens = parts(value);
+  if (grid.test(prop)) tracks(tokens, track, line, value, report);
+  if (tokens.some((token) => dimension(token) === "100vw"))
+    report(
+      line,
+      "viewport-100vw",
+      "violation",
+      "100vw can exceed the available width when a scrollbar is present",
+      prop + ": " + value,
+    );
+  return tokens;
+}
+
 function fillRule(node: postcss.Rule, name: string, recipe: string, report: ReportLayout) {
   const values = new Map<string, string>();
   for (const d of node.nodes)
@@ -273,21 +295,12 @@ export function prepareLayoutCss(
           );
       }
       const raw = node.raws.value?.raw ?? node.value;
-      const tokens = parts(raw);
-      if (grid.test(prop)) tracks(tokens, options.trackFill, line, node.value, report);
+      const tokens = layoutValue(prop, raw, options.trackFill, line, report);
       const excerpt = prop + ": " + node.value;
       const layout = grid.test(prop) || length.test(prop) || size.test(prop) || inset.test(prop);
       for (const token of tokens) {
         const value = dimension(token);
         if (!value) continue;
-        if (value === "100vw")
-          report(
-            line,
-            "viewport-100vw",
-            "violation",
-            "100vw can exceed the available width when a scrollbar is present",
-            excerpt,
-          );
         if (!layout) continue;
         const spec = lengths.get(value);
         if (spec && !note.includes(spec.token))
