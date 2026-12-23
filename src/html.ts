@@ -1,6 +1,7 @@
 import { parse, parseFragment, type DefaultTreeAdapterTypes } from "parse5";
 import postcss from "postcss";
 import { tokenize, TokenType } from "@csstools/css-tokenizer";
+import { propertyName, variableReferences } from "./css-references.ts";
 import type { ElementContract } from "./manifest.ts";
 import type { Finding } from "./report.ts";
 
@@ -15,7 +16,8 @@ export interface HtmlOptions {
 export function tokenNames(css: string): string[] {
   const names = new Set<string>();
   postcss.parse(css).walkDecls((decl) => {
-    if (decl.prop.startsWith("--")) names.add(decl.prop);
+    const name = propertyName(decl.prop);
+    if (name.startsWith("--")) names.add(name);
   });
   return [...names].sort();
 }
@@ -164,28 +166,23 @@ export function checkHtml(
         unknown("CS01", "External CSS is outside this HTML observation.", offset);
       });
       root.walkDecls((decl) => {
-        if (decl.prop.startsWith("--")) local.add(decl.prop);
+        const property = propertyName(decl.prop);
+        if (property.startsWith("--")) local.add(property);
         if (!decl.value.includes("(")) return;
         const raw = decl.raws.value?.raw ?? decl.value;
-        const parts = tokenize({ css: raw }).filter(
-          (part) => part[0] !== TokenType.Whitespace && part[0] !== TokenType.Comment,
-        );
         const start =
           offset +
           (decl.source?.start?.offset ?? 0) +
           decl.prop.length +
           (decl.raws.between?.length ?? 1);
-        for (const [i, part] of parts.entries()) {
-          if (part[0] !== TokenType.Function || part[4].value.toLowerCase() !== "var") continue;
-          const key = parts[i + 1];
-          if (key?.[0] !== TokenType.Ident || !key[4].value.startsWith("--")) {
-            unknown("CS01", "Malformed or dynamic variable name.", start + part[2]);
+        for (const { name, offset: index, fallback } of variableReferences(raw)) {
+          if (!name) {
+            unknown("CS01", "Malformed or dynamic variable name.", start + index);
             continue;
           }
           // A CEM custom property belongs to its element. Match a literal host
           // or a nested rule below it, never an arbitrary selector containing
           // the tag name or a declaration in an unrelated component.
-          const name = key[4].value;
           let documented = inlineHost ? tags.get(inlineHost)?.cssProperties.includes(name) : false;
           for (
             let parent = decl.parent;
@@ -201,8 +198,8 @@ export function checkHtml(
           variables.push({
             name,
             documented: Boolean(documented),
-            offset: start + key[2],
-            fallback: parts[i + 2]?.[0] === TokenType.Comma,
+            offset: start + index,
+            fallback,
           });
         }
       });

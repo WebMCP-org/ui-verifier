@@ -3,7 +3,11 @@ import type { Options } from "@mcp-b/ui-verifier/storybook";
 import { collectHealth, healthPlugin } from "@mcp-b/ui-verifier/storybook/health";
 import { HealthDashboard } from "@mcp-b/ui-verifier/storybook/dashboard";
 import "@mcp-b/ui-verifier/storybook/health.css";
-import { runBrowserMatrix, type BrowserSuite } from "@mcp-b/ui-verifier/storybook/testing";
+import {
+  checkStyleSupport,
+  runBrowserMatrix,
+  type BrowserSuite,
+} from "@mcp-b/ui-verifier/storybook/testing";
 import {
   auditElements,
   auditStorybook,
@@ -37,6 +41,7 @@ void [
   auditElements,
   auditStorybook,
   runBrowserMatrix,
+  checkStyleSupport,
   suites,
   runShard,
   checkBaseline,

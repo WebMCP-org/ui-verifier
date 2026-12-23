@@ -40,6 +40,8 @@ export interface SuiteContext {
   page: Page;
   engine: Engine;
   tab: string;
+  /** Keys match the supplied books. A build without a revision is absent. */
+  revisions: Readonly<Record<string, string>>;
   open: (
     book: string,
     id: string,
@@ -104,6 +106,7 @@ export async function runBrowserMatrix(options: MatrixOptions) {
     if (revision) revisions[book] = revision;
     else if (existsSync(file)) revisions[book] = JSON.parse(readFileSync(file, "utf8")).revision;
   }
+  Object.freeze(revisions);
   const started = new Date().toISOString();
   const report = { schemaVersion: 1, started, selected, engines, versions, revisions, results };
   function save() {
@@ -155,8 +158,12 @@ export async function runBrowserMatrix(options: MatrixOptions) {
         if (name === "webkit" && origin)
           await page.waitForLoadState("networkidle", { timeout: 24000 });
         const config = books[kind]!;
-        if (!servers.has(kind)) servers.set(kind, await serveStorybook(config.directory, config));
-        origin = servers.get(kind)!.base;
+        let server = servers.get(kind);
+        if (!server) {
+          server = await serveStorybook(config.directory, config);
+          servers.set(kind, server);
+        }
+        origin = server.base;
         renderer = kind;
         storyId = id;
         const url = new URL("/iframe.html", origin);
@@ -195,7 +202,7 @@ export async function runBrowserMatrix(options: MatrixOptions) {
         await page.screenshot({ path, animations: "disabled" });
       }
       const tab = name === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
-      await suites[suite]!({ page, open, check, capture, engine: name, tab, error });
+      await suites[suite]!({ page, open, check, capture, engine: name, tab, error, revisions });
       options.review?.(suite, results.slice(before), error);
       if (results.length === before) log("unknown", { reason: "No comparisons completed." });
       for (const reason of errors) error(reason);

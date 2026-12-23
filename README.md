@@ -132,7 +132,7 @@ import "@mcp-b/ui-verifier/storybook/health.css";
 <HealthDashboard options={{ books: { shop: "Orders" } }} book="shop" />
 ```
 
-The page links findings back to stories and source paths. Duplicate story bodies, repeated rules, local custom properties and tokens with no reachable use in the supplied files are review leads. Consumers outside those files can still use the tokens. A source inventory alone supplies no browser passes. To include runs, pass a browser plan and evidence paths to `collectHealth`. Include build configuration and dependencies in `sourceRevision(files, extra)` when they affect the output.
+The page links findings back to stories and source paths. If a refresh fails, the JSON download still contains the last report shown on the page. Duplicate story bodies, repeated rules, local custom properties and tokens with no reachable use in the supplied files are review leads. Consumers outside those files can still use the tokens. A source inventory alone supplies no browser passes. To include runs, pass a browser plan and evidence paths to `collectHealth`. Include build configuration and dependencies in `sourceRevision(files, extra)` when they affect the output.
 
 ## Add a browser suite
 
@@ -161,6 +161,25 @@ process.exitCode = exitCode;
 ```
 
 Omit `engines` to run Chromium, Firefox and WebKit. Use `launchOptions(engine)` for [Playwright launch settings](https://playwright.dev/docs/api/class-browsertype#browser-type-launch) shared by all suites on that engine. Use `context(engine, suite)` for page settings such as touch input or locale. The [packed example](./tests/consumer/check-health.mjs) also uses the standalone preview server, inventory and scorecard.
+
+### Check which CSS a browser accepts
+
+For a suite that checks source alongside an installed preview, compare `revisions.shop` from the suite context with the source revision from your health report. Rebuild when they differ. Pass the same files to the [CSS probe](./src/storybook/css-support.ts).
+
+```js
+import { checkStyleSupport } from "@mcp-b/ui-verifier/storybook/testing";
+
+const { checked, rejected } = await checkStyleSupport(page, [
+  { owner: "shop", path: "cart.css", text: ".cart { margin-block: -var(--gap) }" },
+]);
+for (const { path, line, property, value } of rejected) {
+  console.log(path, line, property, value);
+}
+```
+
+The probe sends CSS property and value pairs to [`CSS.supports`](https://www.w3.org/TR/css-conditional-3/#dom-css-supports) in the current browser. It accepts stylesheets and literal Lit CSS templates. It skips custom property definitions and descriptors outside style rules. Each rejection includes the selector and whether the same block has an accepted declaration for that property. Media queries, feature queries, the cascade and variable substitution still need a rendered check.
+
+For example, all three engines reject `margin-block: -var(--gap)`. The valid expression is [`calc(-1 * var(--gap))`](https://www.w3.org/TR/css-values-4/#calc-func). After fixing it, compare the row with its neighbors and try activating both edges. A browser can also reject a feature that another browser uses. Keep those results for review and select the properties that your own suite requires.
 
 ## Measure installed assets
 
@@ -322,7 +341,7 @@ A failed product assertion can be compared. A failed verifier control, missing o
 | `/storybook/docs`                                   | Preserve public imports, verify Storybook and CLI inventories, merge and audit element manifests, check literal examples |
 | `/storybook/quality`, `/storybook/quality-reporter` | Collect Vitest completion data, verify a case matrix and compare complete runs                                           |
 | `/storybook/shards`                                 | Select CI shards, run bounded commands and retry interrupted workers                                                     |
-| `/storybook/testing`                                | Serve builds, scan stories, run Playwright suites, measure transfers and compare pixels                                  |
+| `/storybook/testing`                                | Serve builds, scan stories, probe CSS support, run Playwright suites, measure transfers and compare pixels               |
 | `/storybook/health`                                 | Collect inventory, fingerprint sources, match run evidence and serve a report                                            |
 | `/storybook/dashboard`, `/storybook/health.css`     | Render the report, with optional controls and extra sections supplied by the host                                        |
 

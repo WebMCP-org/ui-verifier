@@ -1,11 +1,17 @@
 import postcss from "postcss";
 import ts from "typescript";
+import { propertyName, variableReferences } from "../../css-references.ts";
 import type { Source } from "./source.ts";
 
 type Location = { path: string; line: number };
 type Definition = Location & { name: string; value: string };
 type Hit = Location & { selector: string };
-const names = (value: string) => Array.from(value.matchAll(/var\(\s*(--[\w-]+)/g), (m) => m[1]!);
+function names(declaration: postcss.Declaration) {
+  const raw = declaration.raws.value?.raw ?? declaration.value;
+  return Array.from(variableReferences(raw), ({ name }) => name).filter(
+    (name) => name !== undefined,
+  );
+}
 
 export function sheets(file: Source) {
   if (file.path.endsWith(".css")) return [{ css: file.text, offset: 0 }];
@@ -109,15 +115,17 @@ export function styleInventory(files: readonly Source[], options: StyleOptions) 
   for (const { file, root, role, offset } of all) {
     if (role === "component") continue;
     root.walkDecls((d) => {
-      if (!d.prop.startsWith(options.tokenPrefix ?? "--")) return;
-      if (!tokens.has(d.prop) && role === "tokens")
-        tokens.set(d.prop, {
-          name: d.prop,
+      const prop = propertyName(d.prop);
+      if (!prop.startsWith("--")) return;
+      // A public alias can pass through a private property or a theme override.
+      if (role === "tokens" && prop.startsWith(options.tokenPrefix ?? "--") && !tokens.has(prop))
+        tokens.set(prop, {
+          name: prop,
           path: file.path,
           line: d.source!.start!.line + offset,
           value: d.value,
         });
-      for (const name of names(d.value)) bump(tokenGraph, d.prop, name);
+      for (const name of names(d)) bump(tokenGraph, prop, name);
     });
   }
   for (const {
@@ -140,9 +148,9 @@ export function styleInventory(files: readonly Source[], options: StyleOptions) 
     };
     root.walkDecls((d) => {
       const line = d.source!.start!.line + offset;
-      const prop = d.prop;
+      const prop = propertyName(d.prop);
       unit.declarations++;
-      const refs = names(d.value);
+      const refs = names(d);
       if (refs.some((name) => tokens.has(name))) unit.direct++;
       if (refs.some(recipe)) unit.recipes++;
       for (const name of refs) {
@@ -206,7 +214,7 @@ export function styleInventory(files: readonly Source[], options: StyleOptions) 
     }
   }
 
-  const reachable = new Set([...tokens.keys()].filter((n) => consumers.has(n)));
+  const reachable = new Set(consumers.keys());
   for (const token of reachable) {
     for (const child of tokenGraph.get(token) ?? []) reachable.add(child);
   }

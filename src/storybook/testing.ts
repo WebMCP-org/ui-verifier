@@ -5,6 +5,7 @@ export {
   type DeliveryAsset,
   type AssetRequest,
 } from "./delivery.ts";
+export { checkStyleSupport, type RejectedDeclaration } from "./css-support.ts";
 export { focusDestination, observeKeyboard, type KeyboardProbe } from "./keyboard.ts";
 export { serveStorybook, verifyStory, type PreviewOptions } from "./preview-server.ts";
 export {

@@ -114,6 +114,45 @@ void test("CSS health follows aliases and scopes, retaining the source of litera
   );
 });
 
+void test("CSS health reads var functions and follows private aliases without publishing them", () => {
+  const palette = file(
+    "tokens",
+    "colors.css",
+    `
+    :root {
+      --order-text: black;
+      --order-unused: red;
+      --order-fg: var(--internal);
+      --internal: var(--order-text);
+      --order-文字: green;
+      --order-space: 8px;
+      --order-border: silver;
+    }
+  `,
+  );
+  const component = file(
+    "cart",
+    "card.css",
+    String.raw`
+    .card {
+      content: "var(--order-unused)";
+      color: VAR(/* foreground */ --order-fg, var(--order-文字));
+      padding: var(--order-\73 pace);
+      border: var(--order-border) 1px solid;
+    }
+  `,
+  );
+  const { tokens } = styleInventory([palette, component]);
+  assert.deepEqual(Object.fromEntries(tokens.map((t) => [t.name, [t.uses, t.reachable]])), {
+    "--order-text": [0, true],
+    "--order-unused": [0, false],
+    "--order-fg": [1, true],
+    "--order-文字": [1, true],
+    "--order-space": [1, true],
+    "--order-border": [1, true],
+  });
+});
+
 void test("CSF groupings preserve args, local inheritance, IDs and deliberate play overrides", () => {
   const source = file(
     "cart",

@@ -6,6 +6,7 @@ import {
   serveStorybook,
   serveAssets,
   changedPixels,
+  checkStyleSupport,
   measureAssets,
   reviewBuild,
   reviewStories,
@@ -41,6 +42,26 @@ try {
     page.setDefaultTimeout(10000);
     const errors = [];
     page.on("pageerror", (err) => errors.push(err.message));
+    const css = await checkStyleSupport(page, [
+      {
+        path: "orders.css",
+        owner: "orders",
+        text: ".order{--space:2px;margin:-var(--space)}\n.order{margin:0;margin:-var(--space)}",
+      },
+      {
+        path: "element.ts",
+        owner: "orders",
+        text: "const style = css`\n:host{margin:calc(-1 * var(--space))}`;",
+      },
+    ]);
+    assert.equal(css.checked, 4);
+    assert.deepEqual(
+      css.rejected.map(({ line, alternative }) => [line, alternative]),
+      [
+        [1, false],
+        [2, true],
+      ],
+    );
     // A plain production route must work without a Storybook runtime.
     const style = { path: "/theme.css", body: "@layer orders { body { background: white } }" };
     await assert.rejects(serveAssets([style, { ...style, body: "" }]), /Conflicting/);
