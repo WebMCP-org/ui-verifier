@@ -187,6 +187,56 @@ function Dashboard({ data, book }: { data: Health; book: string }) {
   );
 }
 
+/** Reject partial builds before replacing the last usable snapshot. */
+function hasCollections(data: Health) {
+  return (
+    data?.schemaVersion === 1 &&
+    typeof data.revision === "string" &&
+    data.revision.length > 0 &&
+    Number.isFinite(Date.parse(data.collectedAt)) &&
+    [
+      data.inventory?.stories,
+      data.inventory?.duplicates,
+      data.inventory?.unsupported,
+      data.styles?.tokens,
+      data.styles?.files,
+      data.styles?.packages,
+      data.styles?.literals,
+      data.styles?.repeated,
+      data.styles?.recipeProperties,
+      data.styles?.sharedProperties,
+      data.verification?.matches?.groups,
+      data.verification?.structure,
+      data.verification?.samples,
+      data.verification?.platform,
+      data.verification?.problems,
+      data.behavior?.suites,
+      data.behavior?.totals,
+    ].every(Array.isArray) &&
+    data.styles.files.every((file) => Array.isArray(file?.custom)) &&
+    data.verification.samples.every((sample) => Array.isArray(sample?.issues)) &&
+    data.verification.platform.every((run) => Array.isArray(run?.checks))
+  );
+}
+
+function SnapshotLink({ file }: { file: Blob }) {
+  const anchor = React.useRef<HTMLAnchorElement>(null);
+  React.useLayoutEffect(() => {
+    const link = anchor.current;
+    if (!link) return;
+    // A second request for health.json can return another revision or fail.
+    const url = URL.createObjectURL(file);
+    link.href = url;
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  return (
+    <a ref={anchor} download="design-health.json">
+      <Glyph name="download" />
+      JSON
+    </a>
+  );
+}
+
 /** Mount in a docs page, with optional host controls and project-specific checks. */
 export function HealthDashboard<T extends Health = Health>({
   options,
@@ -200,7 +250,8 @@ export function HealthDashboard<T extends Health = Health>({
   validate?: (report: T) => boolean;
 }) {
   const [generation, refresh] = React.useReducer((n: number) => n + 1, 0);
-  const [data, setData] = React.useState<T>();
+  const [snapshot, setSnapshot] = React.useState<{ data: T; file: Blob }>();
+  const data = snapshot?.data;
   const [error, setError] = React.useState(false);
   const [pending, setPending] = React.useState(true);
   React.useEffect(() => {
@@ -211,19 +262,11 @@ export function HealthDashboard<T extends Health = Health>({
     })
       .then(async (response) => {
         if (!response.ok) throw new Error("Missing health data");
-        const report = (await response.json()) as T;
-        if (
-          report.schemaVersion !== 1 ||
-          !report.inventory?.stories ||
-          !report.behavior?.totals ||
-          !report.verification?.matches ||
-          !Array.isArray(report.verification?.structure) ||
-          (validate && !validate(report)) ||
-          !report.styles?.tokens ||
-          !report.verification?.samples
-        )
+        const file = await response.blob();
+        const report = JSON.parse(await file.text()) as T;
+        if (!hasCollections(report) || (validate && !validate(report)))
           throw new Error("Unsupported health report");
-        if (!controller.signal.aborted) setData(report);
+        if (!controller.signal.aborted) setSnapshot({ data: report, file });
       })
       .catch(() => {
         if (!controller.signal.aborted) setError(true);
@@ -258,12 +301,7 @@ export function HealthDashboard<T extends Health = Health>({
               <Glyph name="refresh" />
               {pending ? "Loading…" : "Refresh"}
             </Button>
-            {data && (
-              <a href="./health.json" download="design-health.json">
-                <Glyph name="download" />
-                JSON
-              </a>
-            )}
+            {snapshot && <SnapshotLink file={snapshot.file} />}
           </div>
         </header>
         {error && (

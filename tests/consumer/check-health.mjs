@@ -119,8 +119,33 @@ try {
       await panel.locator("summary").first().click();
       assert.equal(await panel.getByRole("link", { name: /Repaired/ }).count(), 1);
       assert.equal(await panel.getByRole("link", { name: /Original/ }).count(), 0);
+      // Simulate a partial rebuild between reading and exporting the page.
+      const partial = structuredClone(health);
+      delete partial.styles.files;
+      await page.route("**/health.json", (route) => route.fulfill({ json: partial }));
+      await button("Refresh").click();
+      await panel
+        .getByRole("alert")
+        .filter({ hasText: /last successful refresh/ })
+        .waitFor();
+      assert.equal(await panel.getByRole("link", { name: /Repaired/ }).count(), 1);
+      const downloadReport = async () => {
+        const [file] = await Promise.all([
+          page.waitForEvent("download"),
+          panel.getByRole("link", { name: "JSON" }).click(),
+        ]);
+        assert.equal(file.suggestedFilename(), "design-health.json");
+        return JSON.parse(readFileSync(await file.path(), "utf8"));
+      };
+      assert.deepEqual(await downloadReport(), health);
+      await page.unroute("**/health.json");
+      const next = { ...health, revision: "new-source" };
+      await page.route("**/health.json", (route) => route.fulfill({ json: next }));
       await button("Refresh").click();
       await button("Refresh").waitFor();
+      assert.equal(await panel.getByRole("alert").count(), 0);
+      assert.deepEqual(await downloadReport(), next);
+      await page.unroute("**/health.json");
     } catch (error) {
       console.error(errors, (await page.locator("body").innerText()).slice(0, 1000));
       throw error;

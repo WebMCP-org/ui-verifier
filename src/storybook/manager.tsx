@@ -62,8 +62,9 @@ const PanelBody = styled.section(({ theme }) => ({
 
 function useVerification(storyId: string) {
   const channel = addons.getChannel();
-  const [report, setReport] = useState<Report>();
-  const [message, setMessage] = useState("Waiting for the preview…");
+  const [display, setDisplay] = useState<{ report?: Report; message: string }>({
+    message: "Waiting for the preview…",
+  });
   const replay = useRef<() => void>(() => {});
   const cancelCheck = useRef<() => void>(() => {});
   const [checking, setChecking] = useState(false);
@@ -78,11 +79,12 @@ function useVerification(storyId: string) {
     }
     function reset(label = "Waiting for the preview…") {
       cancel();
-      setReport(undefined);
-      setMessage(label);
+      setDisplay({ message: label });
       timer = window.setTimeout(() => {
         cancel();
-        setMessage("Unknown · No reply within 30 seconds. Check the preview and replay.");
+        setDisplay({
+          message: "Unknown · No reply within 30 seconds. Check the preview and replay.",
+        });
       }, 30000);
     }
     function request(key: Ready) {
@@ -97,14 +99,14 @@ function useVerification(storyId: string) {
       pending = undefined;
       clearTimeout(timer);
       setChecking(false);
-      setReport(result);
-      setMessage("");
+      setDisplay({ report: result, message: "" });
     }
     function failed(id?: Identity) {
       if (id && (!pending || !sameRun(pending, id))) return;
       cancel();
-      setReport(undefined);
-      setMessage("Error · The preview could not finish verification. Check the story and replay.");
+      setDisplay({
+        message: "Error · The preview could not finish verification. Check the story and replay.",
+      });
     }
     const listeners = {
       [events.ready]: request,
@@ -123,7 +125,7 @@ function useVerification(storyId: string) {
     for (const [event, listener] of Object.entries(listeners)) channel.on(event, listener);
     cancelCheck.current = () => {
       cancel();
-      setMessage("Cancelled. Replay to run the checks again.");
+      setDisplay({ message: "Cancelled. Replay to run the checks again." });
     };
     replay.current = () => {
       reset("Replaying the story…");
@@ -137,8 +139,11 @@ function useVerification(storyId: string) {
     };
   }, [storyId, channel]);
   return {
-    report,
-    message,
+    ...display,
+    // Clipboard permission can settle after Replay or a preview update.
+    notify: (result: Report, message: string) => {
+      setDisplay((current) => (current.report === result ? { report: result, message } : current));
+    },
     checking,
     cancel: () => cancelCheck.current(),
     replay: () => replay.current(),
@@ -327,8 +332,7 @@ function Results({ run }: { run: Report }) {
 }
 
 function Panel({ storyId }: { storyId: string }) {
-  const { report: run, message, replay, checking, cancel } = useVerification(storyId);
-  const [copied, setCopied] = useState("");
+  const { report: run, message, replay, checking, cancel, notify } = useVerification(storyId);
   async function copy(result: Report) {
     try {
       const problems = result.findings.filter((item) =>
@@ -338,14 +342,11 @@ function Panel({ storyId }: { storyId: string }) {
         ? problems
         : result.findings.filter((item) => item.outcome === "pass");
       await navigator.clipboard.writeText([result.storyId, ...items.map(diagnostic)].join("\n"));
-      setCopied("Copied");
+      notify(result, "Copied");
     } catch {
-      setCopied("Clipboard unavailable");
+      notify(result, "Clipboard unavailable");
     }
   }
-  useEffect(() => {
-    setCopied("");
-  }, [run]);
   return (
     <PanelBody aria-label="UI Verifier">
       <header>
@@ -368,7 +369,7 @@ function Panel({ storyId }: { storyId: string }) {
           </Button>
         </nav>
       </header>
-      <div role="status">{message || copied}</div>
+      <div role="status">{message}</div>
       {run && <Results key={run.runId} run={run} />}
     </PanelBody>
   );
