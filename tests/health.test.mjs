@@ -464,6 +464,12 @@ void test("layout reviews retain story links and skipped IDs without publishing 
     checked: 2,
     unreadableStylesheets: 1,
     skipped: [{ id: "debts--error", reason: "private error trace" }],
+    engine: "webkit",
+    errors: [
+      { id: "orders--small", source: "page", message: "private exception" },
+      { id: "orders--small", source: "page", message: "other input" },
+      { id: "orders--large", source: "bootstrap", message: "private trace" },
+    ],
     rows: [
       {
         label: "header",
@@ -489,7 +495,7 @@ void test("layout reviews retain story links and skipped IDs without publishing 
     anatomy: [{ host: "list", part: "order__item", tag: "li", stories: ["orders--large"] }],
   };
   const save = (samples) =>
-    writeFileSync(join(dir, "structure.json"), JSON.stringify({ schemaVersion: 1, samples }));
+    writeFileSync(join(dir, "structure.json"), JSON.stringify({ schemaVersion: 2, samples }));
   save([sample]);
   const {
     structure: [report],
@@ -498,7 +504,18 @@ void test("layout reviews retain story links and skipped IDs without publishing 
   assert.deepEqual(problems, []);
   assert.equal(report.known, 1);
   assert.deepEqual(report.skipped, ["debts--error"]);
-  assert.doesNotMatch(JSON.stringify(report), /private error trace|thumb|stable/);
+  assert.equal(report.engine, "WebKit");
+  assert.deepEqual(report.pageErrors, ["orders--small"]);
+  assert.deepEqual(report.setupErrors, ["orders--large"]);
+  assert.doesNotMatch(JSON.stringify(report), /private|other input|thumb|stable/);
+  save([sample, { ...sample, engine: "firefox", errors: [] }]);
+  assert.deepEqual(
+    evidence(dir).structure.map((s) => [s.engine, s.pageErrors]),
+    [
+      ["WebKit", ["orders--small"]],
+      ["Firefox", []],
+    ],
+  );
   assert.deepEqual(
     report.groups.map((g) => g.variants.flatMap((v) => v.stories)),
     [["orders--small", "orders--large"], ["orders--small"], ["orders--large"]],
@@ -507,6 +524,9 @@ void test("layout reviews retain story links and skipped IDs without publishing 
     [sample, sample],
     [{ ...sample, book: "other" }],
     [{ ...sample, rows: undefined }],
+    [{ ...sample, engine: "unknown" }],
+    [{ ...sample, errors: undefined }],
+    [{ ...sample, errors: [{ id: "orders--large", source: "dropped" }] }],
   ]) {
     save(bad);
     assert.deepEqual(evidence(dir).structure, []);

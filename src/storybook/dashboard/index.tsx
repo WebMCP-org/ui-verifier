@@ -1,4 +1,4 @@
-import { StructureSummary } from "./structure.tsx";
+import { Startup, StructureSummary } from "./structure.tsx";
 import * as React from "react";
 import type { HealthReport as Health } from "../health/report.ts";
 import {
@@ -150,6 +150,7 @@ function Dashboard({ data, book }: { data: Health; book: string }) {
                     <LocalDistribution data={data} />
                     <Coverage data={data} />
                   </div>
+                  <Startup data={data} />
                   {extensions.overview}
                   <PackageStyles data={data} />
                   {data.layout && <LayoutRules report={data.layout} />}
@@ -247,6 +248,22 @@ function hasCollections(data: Health) {
         ))) &&
     data.styles.files.every((file) => Array.isArray(file?.custom)) &&
     data.verification.samples.every((sample) => Array.isArray(sample?.issues)) &&
+    data.verification.structure.every(
+      (sample) =>
+        typeof sample?.engine === "string" &&
+        Number.isSafeInteger(sample.checked) &&
+        Number.isSafeInteger(sample.viewport?.width) &&
+        Number.isSafeInteger(sample.viewport.height) &&
+        [sample.skipped, sample.pageErrors, sample.setupErrors].every(
+          (ids) => Array.isArray(ids) && ids.every((id) => typeof id === "string"),
+        ) &&
+        Array.isArray(sample.groups) &&
+        sample.groups.every(
+          (group) =>
+            Array.isArray(group?.variants) &&
+            group.variants.every((v) => Array.isArray(v?.stories)),
+        ),
+    ) &&
     data.verification.platform.every((run) => Array.isArray(run?.checks))
   );
 }

@@ -305,7 +305,9 @@ export function prepareLayoutCss(
         const spec = lengths.get(value);
         if (spec && !note.includes(spec.token))
           report(
-            line,
+            // Two tracks can use the same length on different lines of a declaration.
+            node.positionInside(node.prop.length + (node.raws.between ?? ":").length + token[2])
+              .line,
             "layout-literal",
             spec.severity,
             prop + " uses " + value + " instead of var(" + spec.token + ")",

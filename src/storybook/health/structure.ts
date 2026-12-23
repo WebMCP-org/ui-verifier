@@ -1,5 +1,11 @@
 import { existsSync, readFileSync } from "node:fs";
 import type { BuildReview } from "../review.ts";
+import type { Engine } from "../browser.ts";
+
+const engineNames = { chromium: "Chromium", firefox: "Firefox", webkit: "WebKit" } satisfies Record<
+  Engine,
+  string
+>;
 
 /** Project just the measurements needed by the dashboard. Raw browser errors,
  * repeated matches within a story and known component pairs stay local. */
@@ -20,6 +26,14 @@ function count(value: number) {
 
 function project<Book extends string>(sample: BuildReview & { book: Book }) {
   const { book, revision, capturedAt, viewport, checked, skipped, unreadableStylesheets } = sample;
+  if (!Object.hasOwn(engineNames, sample.engine)) throw new Error("Unknown browser.");
+  const pages = new Set<string>();
+  const setup = new Set<string>();
+  for (const { id, source } of sample.errors) {
+    if (source === "page") pages.add(label(id));
+    else if (source === "bootstrap") setup.add(label(id));
+    else throw new Error("Unknown error source.");
+  }
   const groups: Group[] = [];
   const variant = (detail: string, ids: string[]) => ({
     detail: label(detail),
@@ -59,6 +73,9 @@ function project<Book extends string>(sample: BuildReview & { book: Book }) {
     });
   return {
     book,
+    engine: engineNames[sample.engine],
+    pageErrors: [...pages],
+    setupErrors: [...setup],
     revision: label(revision),
     capturedAt: label(capturedAt),
     viewport: { width: count(viewport.width), height: count(viewport.height) },
@@ -83,12 +100,12 @@ export function readStructure<Book extends string>(
       schemaVersion: number;
       samples: (BuildReview & { book: Book })[];
     };
-    const ids = samples.map((s) => s.book);
+    const ids = samples.map((s) => JSON.stringify([s.book, s.engine]));
     if (
-      schemaVersion !== 1 ||
+      schemaVersion !== 2 ||
       !ids.length ||
       new Set(ids).size !== ids.length ||
-      ids.some((id) => !books.includes(id))
+      samples.some(({ book }) => !books.includes(book))
     )
       throw new Error("Invalid storybook sample.");
     return samples.map(project<Book>);

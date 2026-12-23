@@ -318,12 +318,17 @@ import { reviewStories, summarizeRendered } from "@mcp-b/ui-verifier/storybook/t
 
 const reports = await reviewStories({
   url: "http://localhost:6006",
+  engine: "webkit",
   filter: "Orders",
   scan: { slots: ["list"], parts: ["toggle>thumb"] },
 });
-const { checked, skipped, anatomy, rows, boundaries } = summarizeRendered(reports);
-if (skipped.length) process.exitCode = 1;
+const { checked, skipped, errors, anatomy, rows, boundaries } = summarizeRendered(reports);
+if (skipped.length || errors.some((error) => error.source === "page")) process.exitCode = 1;
 ```
+
+Choose `chromium` (default), `firefox` or `webkit` and install the corresponding [Playwright browser](https://playwright.dev/docs/browsers). Each entry gets a fresh browser context. Long WebKit scans restart the browser every 32 stories. Use `launchOptions` for a headed run. The scanner keeps index order even with several workers.
+
+A failed render goes into `skipped` with the first line of the diagnostic. An uncaught exception can happen even when a story paints. The [page error](https://playwright.dev/docs/api/class-page#page-event-page-error) stays with the story and appears in `errors` with its source. In a sandboxed iframe the browser can reject Playwright’s service worker check before page code runs. While blocking workers the scanner also opens one synthetic page per browser process. Only an exact match to the security exception stack from its script-free iframe gets a `bootstrap` entry. The same message from application code still counts as a page error. Leave service workers blocked for local-only reviews. These observations cover the initial frame and settle interval, so use a browser suite for subsequent actions.
 
 The results include class ownership, row heights and padding, and repeated visual boundaries around one child. The scanner visits open shadow roots and reports unreadable stylesheets. Provide a `readySelector` for portal-only stories, a `context.viewport` to pin the display size, or use `page.evaluate(scanRendered, options)` on a page you already control. Treat differences as review leads. Two regions can legitimately have different spacing.
 
@@ -339,13 +344,13 @@ const sample = await reviewBuild("storybook-static", {
 await writeFile(
   "structure.json",
   JSON.stringify({
-    schemaVersion: 1,
+    schemaVersion: 2,
     samples: [{ book: "shop", ...sample }],
   }),
 );
 ```
 
-Set `evidence: { folder: "." }` in `collectHealth` to read this file. **Reuse → Layout** shows varying row sizes, nested surfaces and parts inside a different component. Skipped IDs appear separately. Each sample keeps the build revision it came from. This initial-frame review blocks external requests and runs in Chromium with light colors and reduced motion. Its labels can include DOM IDs and classes, so use synthetic stories and inspect the output before sharing.
+Set `evidence: { folder: "." }` in `collectHealth` to read this file. Include one sample per book and browser. **Overview → Story startup** counts inspected and skipped stories, page errors and setup errors on the current build. **Reuse → Layout** links to the affected stories by browser and shows varying row sizes, nested surfaces and parts inside a different component. Each sample keeps its own build revision. This review blocks external requests and uses light colors and reduced motion. Keep `structure.json` local because it contains error messages. The dashboard projection excludes those messages. Its labels can include DOM IDs and classes, so use synthetic stories and inspect the output before sharing.
 
 ## Compare published stories and documentation
 

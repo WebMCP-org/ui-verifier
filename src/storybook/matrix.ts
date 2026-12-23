@@ -1,28 +1,10 @@
-import {
-  chromium,
-  firefox,
-  webkit,
-  type Browser,
-  type BrowserContextOptions,
-  type LaunchOptions,
-  type Page,
-} from "playwright";
+import type { Browser, BrowserContextOptions, LaunchOptions, Page } from "playwright";
 import { isDeepStrictEqual } from "node:util";
-import { tmpdir } from "node:os";
-import {
-  mkdtempSync,
-  renameSync,
-  rmSync,
-  mkdirSync,
-  writeFileSync,
-  existsSync,
-  readFileSync,
-} from "node:fs";
+import { renameSync, mkdirSync, writeFileSync, existsSync, readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { isPreviewRequest, serveStorybook, type PreviewOptions } from "./preview-server.ts";
+import { browsers, withBrowser, type Engine } from "./browser.ts";
 
-const browsers = { chromium, firefox, webkit };
-export type Engine = keyof typeof browsers;
 export type Outcome = "pass" | "fail" | "unknown" | "error";
 export type Check = {
   browser: Engine;
@@ -137,11 +119,19 @@ export async function runBrowserMatrix(options: MatrixOptions) {
     }
     const error: SuiteContext["error"] = (reason, location) =>
       log("error", { reason: reason.slice(0, 350), ...location });
+    // One suite can navigate through several stories. Keep the first
+    // occurrence per story, even when a later action throws.
+    const errors = new Set<string>();
     try {
       const page = await context.newPage();
       page.setDefaultTimeout(8000);
-      const errors = new Set<string>();
-      page.on("pageerror", (event) => errors.add(message(event)));
+      page.on("pageerror", (event) => {
+        const reason = message(event);
+        const key = JSON.stringify([renderer, storyId, reason]);
+        if (errors.has(key)) return;
+        errors.add(key);
+        error(reason);
+      });
       await context.route("**/*", (route) => {
         if (isPreviewRequest(route.request().url(), origin)) return route.continue();
         return route.abort();
@@ -205,7 +195,6 @@ export async function runBrowserMatrix(options: MatrixOptions) {
       await suites[suite]!({ page, open, check, capture, engine: name, tab, error, revisions });
       options.review?.(suite, results.slice(before), error);
       if (results.length === before) log("unknown", { reason: "No comparisons completed." });
-      for (const reason of errors) error(reason);
     } catch (cause) {
       error(message(cause));
     } finally {
@@ -226,37 +215,21 @@ export async function runBrowserMatrix(options: MatrixOptions) {
   }
   try {
     for (const name of engines) {
-      let browser: Browser | undefined;
-      // A separate profile still reads macOS's shared Firefox app data.
-      // Isolate the test home too. https://github.com/microsoft/playwright/issues/42768
-      const home =
-        name === "firefox" && process.platform === "darwin"
-          ? mkdtempSync(resolve(tmpdir(), "verifier-firefox-"))
-          : undefined;
       try {
-        // Create the standard directories up front. macOS gives folders it creates
-        // on first use a deny-delete ACL, which prevents temporary home cleanup.
-        if (home)
-          for (const path of ["Library/Application Support", "Documents", "Downloads"])
-            mkdirSync(resolve(home, path), { recursive: true });
-        const launch = options.launchOptions?.(name);
-        browser = await browsers[name].launch(
-          home
-            ? { ...launch, env: { ...(launch?.env ?? process.env), CFFIXED_USER_HOME: home } }
-            : launch,
-        );
-        versions[name] = browser.version();
-        for (const suite of selected) await exercise(name, browser, suite);
+        await withBrowser(name, options.launchOptions?.(name), async (browser) => {
+          versions[name] = browser.version();
+          for (const suite of selected) await exercise(name, browser, suite);
+        });
       } catch (error) {
         const reason = message(error).split("\n")[0];
         write(name + " " + reason);
-        for (const suite of selected)
-          if (!results.some((r) => r.browser === name && r.suite === suite)) {
-            results.push({ browser: name, suite, outcome: "error", reason });
-          }
+        const missing = selected.filter(
+          (suite) => !results.some((r) => r.browser === name && r.suite === suite),
+        );
+        // Closing the browser can also fail after the last comparison.
+        for (const suite of missing.length ? missing : [selected.at(-1)!])
+          results.push({ browser: name, suite, outcome: "error", reason });
       } finally {
-        await browser?.close();
-        if (home) rmSync(home, { recursive: true, force: true, maxRetries: 6 });
         save();
       }
     }

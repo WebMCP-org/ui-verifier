@@ -126,6 +126,15 @@ export function LayoutRules({ report }: { report: NonNullable<Health["layout"]> 
   const [view, choose] = React.useState("All");
   const { findings, scope, files } = report;
   const violations = findings.filter((f) => f.severity === "violation").length;
+  // Number the occurrences on each source line before filtering. A
+  // declaration may have two dimensions with the same message.
+  const keys = new Map<(typeof findings)[number], string>();
+  for (const [location, entries] of groupBy(
+    findings,
+    (f) => f.file + ":" + f.line + ":" + f.rule,
+  )) {
+    entries.forEach((entry, i) => keys.set(entry, location + ":" + i));
+  }
   const rows = findings.filter(
     (f) =>
       (view === "All" ||
@@ -164,8 +173,8 @@ export function LayoutRules({ report }: { report: NonNullable<Health["layout"]> 
                   <code>{rule}</code>
                   <strong>{number(items.length)}</strong>
                 </summary>
-                {items.map((item, i) => (
-                  <div className="health-ref" key={i}>
+                {items.map((item) => (
+                  <div className="health-ref" key={keys.get(item)}>
                     <span>
                       {item.severity === "violation" ? "Violation" : "Review"} · {item.message}
                     </span>

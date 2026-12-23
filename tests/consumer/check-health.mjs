@@ -1,5 +1,7 @@
 import { pathToFileURL } from "node:url";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { storyWidth } from "@mcp-b/ui-verifier/storybook/workbench";
@@ -23,6 +25,70 @@ import {
 
 import { auditStorybook } from "@mcp-b/ui-verifier/storybook/docs";
 
+// A painted story can still throw. A failure before paint uses Storybook's
+// error display rather than a rejected navigation or an uncaught exception.
+if (process.env.RENDERER === "native") {
+  const fixture = mkdtempSync(join(tmpdir(), "orders-startup-"));
+  try {
+    const ids = ["receipt", "checkout", "saved", "empty-frame", "script-frame"];
+    const entries = Object.fromEntries(ids.map((id) => [id, { type: "story", id }]));
+    writeFileSync(join(fixture, "index.json"), JSON.stringify({ entries }));
+    writeFileSync(
+      join(fixture, "iframe.html"),
+      `<!doctype html>
+      <div id="storybook-root"><p>Saved</p></div>
+      <script>
+        const id = new URL(location.href).searchParams.get("id");
+        if (id === "receipt") {
+          reportError(new Error("Receipt failed"));
+          reportError(new Error("Receipt failed"));
+        }
+        if (id.endsWith("-frame")) {
+          const root = document.querySelector("#storybook-root");
+          root.replaceChildren();
+          const frame = document.createElement("iframe");
+          frame.sandbox = "allow-scripts";
+          frame.onload = () => root.append(document.createElement("p"));
+          // The same forbidden property read can come from the driver and
+          // from the page. Only the latter belongs to the example.
+          frame.srcdoc = id === "empty-frame" ? "<p>Preview</p>" : "<script>void navigator.serviceWorker</" + "script>";
+          document.body.append(frame);
+        }
+        if (id === "checkout") {
+          document.body.className = "sb-show-errordisplay";
+          document.body.innerHTML = '<div class="sb-errordisplay"><h1 id="error-message">Missing order</h1></div>';
+        }
+      </script>`,
+    );
+    const preview = await serveStorybook(fixture);
+    try {
+      const reports = await reviewStories({
+        url: preview.base,
+        engine: "chromium",
+        localOnly: true,
+        settleMs: 0,
+      });
+      assert.deepEqual(
+        reports.map((r) => r.id),
+        ids,
+      );
+      const summary = summarizeRendered(reports);
+      assert.equal(summary.checked, 4);
+      assert.deepEqual(summary.skipped, [{ id: "checkout", reason: "Error: Missing order" }]);
+      const pageErrors = summary.errors.filter((e) => e.source === "page");
+      assert.deepEqual(
+        pageErrors.map((e) => e.id),
+        ["receipt", "script-frame"],
+      );
+      assert.equal(pageErrors[0].message, "Receipt failed");
+      assert.match(pageErrors[1].message, /serviceWorker/i);
+    } finally {
+      await preview.close();
+    }
+  } finally {
+    rmSync(fixture, { recursive: true, force: true });
+  }
+}
 const inventory = auditStorybook(process.argv[2], { stories: "all" });
 assert.deepEqual(inventory.failures, []);
 assert.equal(inventory.stories.length, 2);
@@ -131,6 +197,8 @@ try {
       viewport: { width: 320, height: 740 },
     });
     assert.equal(measured.revision, health.revision);
+    assert.equal(measured.engine, "chromium");
+    assert.deepEqual(measured.errors, []);
     assert.equal(measured.checked, 2);
     assert.deepEqual(measured.skipped, []);
     assert.deepEqual(
@@ -286,6 +354,17 @@ const { report, exitCode } = await runBrowserMatrix({
       await page.locator("form").evaluate((el) => el.reset());
       check("Reset", await submitted(), "0");
     },
+    attribution: async ({ page, open }) => {
+      for (const id of ["order--original", "order--repaired"]) {
+        await open("shop", id);
+        const reported = page.waitForEvent("pageerror");
+        await page.evaluate(() => {
+          for (let i = 0; i < 2; i++) window.reportError(new Error("Same startup error"));
+        });
+        await reported;
+      }
+      throw new Error("Interrupted after both stories");
+    },
     incomplete: async () => {},
     mismatch: async ({ check }) => check("Intentional difference", 1, 0),
     broken: async () => {
@@ -295,10 +374,20 @@ const { report, exitCode } = await runBrowserMatrix({
 });
 assert.deepEqual(
   report.results.map((r) => r.outcome),
-  ["pass", "pass", "pass", "pass", "unknown", "fail", "error"],
+  ["pass", "pass", "pass", "pass", "error", "error", "error", "unknown", "fail", "error"],
 );
 assert.equal(exitCode, 3);
 assert.equal(report.results[0].storyId, "order--repaired");
+assert.deepEqual(
+  report.results
+    .filter((r) => r.suite === "attribution")
+    .map((r) => [r.renderer, r.storyId, r.reason]),
+  [
+    ["shop", "order--original", "Same startup error"],
+    ["shop", "order--repaired", "Same startup error"],
+    ["shop", "order--repaired", "Interrupted after both stories"],
+  ],
+);
 assert.ok(report.revisions.shop);
 const scan = await scanStories(directory, { width: 480, height: 700, theme: "light" });
 const entries = JSON.parse(readFileSync(directory + "/index.json", "utf8")).entries;

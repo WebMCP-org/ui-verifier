@@ -140,3 +140,22 @@ await test("literal JSX frames use the same track and viewport checks as stylesh
     [1, 6, 11],
   );
 });
+
+await test("the same length on separate grid tracks points at each source line", () => {
+  const css = [
+    ".cart {",
+    "  grid-template-columns:",
+    "    var(--list, minmax(8px, 19rem))",
+    "    var(--shop-track)",
+    "    minmax(8px, 0.8fr);",
+    "}",
+  ].join("\r\n");
+  const { findings } = layoutInventory([theme, source("split.css", css)], policy);
+  assert.deepEqual(
+    findings.map(({ rule, line }) => [rule, line]),
+    [
+      ["layout-literal", 3],
+      ["layout-literal", 5],
+    ],
+  );
+});

@@ -8,11 +8,11 @@ export {
 export { checkStyleSupport, type RejectedDeclaration } from "./css-support.ts";
 export { focusDestination, observeKeyboard, type KeyboardProbe } from "./keyboard.ts";
 export { serveStorybook, verifyStory, type PreviewOptions } from "./preview-server.ts";
+export type { Engine } from "./browser.ts";
 export {
   runBrowserMatrix,
   type Check,
   type BrowserSuite,
-  type Engine,
   type MatrixOptions,
   type SuiteContext,
   type Outcome,
