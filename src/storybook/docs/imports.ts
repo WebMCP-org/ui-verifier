@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Options, StoryDocsProvider } from "storybook/internal/types";
+import type { Options, StoryDocsProvider, StoryDocsPayload } from "storybook/internal/types";
 import ts from "typescript";
 
 function imports(path: string, source: string) {
@@ -30,34 +30,43 @@ export function sourceStoryDocs({ packageName, subpaths, include }: StoryImportO
     { configDir }: Options,
   ): StoryDocsProvider {
     if (!provider) throw new Error("Expected a story docs provider.");
+    async function rewrite(docs: StoryDocsPayload | undefined) {
+      if (
+        !docs?.path.startsWith("./") ||
+        docs.path.split(/[\\/]/).includes("..") ||
+        (include && !include(docs.path))
+      )
+        return docs;
+
+      const source = await readFile(join(configDir, "..", docs.path), "utf8");
+      const components = imports(docs.path, source).filter(({ specifier }) =>
+        subpaths.some((prefix) => specifier.startsWith(packageName + "/" + prefix)),
+      );
+      // Keep unrelated stories, including those that use the package root,
+      // intact when no public source import can replace it.
+      if (!components.length) return docs;
+      // Some helpers keep their leaf specifier in Storybook's output. Prefer
+      // the complete source declaration even if Storybook reformatted it.
+      const restored = new Set(components.map(({ specifier }) => specifier));
+      const external = imports("imports.tsx", docs.import ?? "").filter(
+        ({ specifier }) => specifier !== packageName && !restored.has(specifier),
+      );
+      return {
+        ...docs,
+        import: [...new Set([...components, ...external].map(({ text }) => text))].join("\n"),
+      };
+    }
     return {
       ...provider,
-      async extract(input) {
-        const docs = await provider.extract(input);
-        if (
-          !docs?.path.startsWith("./") ||
-          docs.path.split(/[\\/]/).includes("..") ||
-          (include && !include(docs.path))
-        )
-          return docs;
-
-        const source = await readFile(join(configDir, "..", docs.path), "utf8");
-        const components = imports(docs.path, source).filter(({ specifier }) =>
-          subpaths.some((prefix) => specifier.startsWith(packageName + "/" + prefix)),
+      async extract(inputs) {
+        const results = await provider.extract(inputs);
+        // The provider batches files that share the same barrel. A read failure
+        // belongs to that file alone. Preserve the order and all upstream errors.
+        return Promise.allSettled(
+          results.map((result) =>
+            result.status === "fulfilled" ? rewrite(result.value) : Promise.reject(result.reason),
+          ),
         );
-        // Keep unrelated stories, including those that use the package root,
-        // intact when no public source import can replace it.
-        if (!components.length) return docs;
-        // Some helpers keep their leaf specifier in Storybook's output. Prefer
-        // the complete source declaration even if Storybook reformatted it.
-        const restored = new Set(components.map(({ specifier }) => specifier));
-        const external = imports("imports.tsx", docs.import ?? "").filter(
-          ({ specifier }) => specifier !== packageName && !restored.has(specifier),
-        );
-        return {
-          ...docs,
-          import: [...new Set([...components, ...external].map(({ text }) => text))].join("\n"),
-        };
       },
     };
   };

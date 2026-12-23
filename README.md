@@ -15,7 +15,7 @@ pnpm -C tools/ui-verifier pack --pack-destination /tmp
 
 The [consumer test](./tests/pack.mjs) builds and packs the kit, then installs the result in temporary projects outside this workspace. It checks an HTML consumer without React, Vite or Storybook, a strict TypeScript consumer and both Storybooks on stock Vite. A broken quantity field displays zero after reset but submits one. The test requires a failing browser trace for that version and a passing trace for its repair. It also checks the dashboard at 320px and runs a project-defined suite. Set `UI_VERIFIER_PNPM_STORE` to share a pnpm cache.
 
-In a second project, install the resulting tarball as a **development dependency**. The addon uses Storybook 11 with the Vite builder. For browser commands install Playwright and Vite, then the browsers you plan to use. The dashboard uses React inside Storybook Docs with either renderer. The core, markup and service APIs run independently.
+In a second project, install the resulting tarball as a **development dependency**. The addon uses Storybook 11.1 with the Vite builder. For browser commands install Playwright and Vite, then the browsers you plan to use. The dashboard uses React inside Storybook Docs with either renderer. The core, markup and service APIs run independently.
 
 ```sh
 pnpm add -D /tmp/mcp-b-ui-verifier-0.1.0.tgz
@@ -223,8 +223,6 @@ await writeFile(
 ```
 
 Set `evidence: { folder: "." }` in `collectHealth` to read this file. **Reuse → Layout** shows varying row sizes, nested surfaces and parts inside a different component. Skipped IDs appear separately. Each sample keeps the build revision it came from. This initial-frame review blocks external requests and runs in Chromium with light colors and reduced motion. Its labels can include DOM IDs and classes, so use synthetic stories and inspect the output before sharing.
-
-The optional `sourceStoryDocs()` adapter in this checkout targets Storybook 11.0's single-file documentation provider. Storybook 11.1 batches files and requires a corresponding change to this adapter. The standalone React and custom-element consumers exercise the addon, runner and dashboard on 11.1 without installing this adapter.
 
 ## Reuse individual tools
 
