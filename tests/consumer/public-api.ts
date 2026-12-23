@@ -16,6 +16,12 @@ import {
   managerConfig,
   storyWidth,
 } from "@mcp-b/ui-verifier/storybook/workbench";
+import {
+  checkBaseline,
+  compareBaseline,
+  requiredCases,
+  summarize,
+} from "@mcp-b/ui-verifier/storybook/quality";
 import { runShard } from "@mcp-b/ui-verifier/storybook/shards";
 
 const options = { manifests: ["custom-elements.json"] } satisfies Options;
@@ -33,6 +39,10 @@ void [
   runBrowserMatrix,
   suites,
   runShard,
+  checkBaseline,
+  compareBaseline,
+  requiredCases,
+  summarize,
   compareInventories,
   healthPlugin,
   collectHealth,

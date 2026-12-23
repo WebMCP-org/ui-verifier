@@ -13,7 +13,7 @@ vp run test:ui-consumer
 pnpm -C tools/ui-verifier pack --pack-destination /tmp
 ```
 
-The [consumer test](./tests/pack.mjs) builds and packs the kit, then installs the result in temporary projects outside this workspace. It checks an HTML consumer without React, Vite or Storybook, a strict TypeScript consumer and both Storybooks on stock Vite. A broken quantity field displays zero after reset but submits one. The test requires a failing browser trace for that version and a passing trace for its repair. It also checks the dashboard at 320px and runs a project-defined suite. Set `UI_VERIFIER_PNPM_STORE` to share a pnpm cache.
+The [consumer test](./tests/pack.mjs) builds and packs the kit, then installs the result in temporary projects outside this workspace. It checks an HTML consumer without React, Vite, Storybook or Vitest, a strict TypeScript consumer, a Vitest quality report and both Storybooks on stock Vite. A broken quantity field displays zero after reset but submits one. The test requires a failing browser trace for that version and a passing trace for its repair. It also checks the dashboard at 320px and runs a project-defined suite. Set `UI_VERIFIER_PNPM_STORE` to share a pnpm cache.
 
 In a second project, install the resulting tarball as a **development dependency**. The addon uses Storybook 11.1 with the Vite builder. For browser commands install Playwright and Vite, then the browsers you plan to use. The dashboard uses React inside Storybook Docs with either renderer. The core, markup and service APIs run independently.
 
@@ -278,19 +278,53 @@ The audit checks the index against component resources and standalone MDX pages 
 
 For web components, use `auditElements(packageManifest, servedManifest, report.components)`. It compares full element declarations, checks for conflicting names and verifies the metadata behind Controls. A primary element must refer to a declaration from the package. Composite stories can cover several elements without a primary tag. Use `combineElements` for a single Storybook that serves more than one package.
 
+## Compare Vitest runs
+
+The optional [Vitest 4.1 reporter](https://vitest.dev/api/advanced/reporters.html#ontestrunend) records the completion reason and any unhandled errors alongside Vitest's JSON results. Install Vitest in the host project to use it. A project owns its test files, browser setup and case names. For example, a cart can promise that reset clears the submitted quantity. A control can check that the same assertion detects a deliberately stale entry.
+
+```sh
+pnpm exec vitest run cart.test.ts --reporter=@mcp-b/ui-verifier/storybook/quality-reporter --outputFile=cases.json
+```
+
+```ts
+import {
+  requiredCases,
+  summarize,
+  checkBaseline,
+  compareBaseline,
+} from "@mcp-b/ui-verifier/storybook/quality";
+
+const cases = requiredCases({
+  surfaces: ["cart"],
+  environments: [{ id: "reset" }],
+  controls: ["stale entry"],
+});
+// Vitest full names are "cart / reset" and "verifier / stale entry".
+checkBaseline(previous, context, cases); // Before starting the browser.
+// After running Vitest, read the new report and the process outcome.
+const result = summarize(jsonReport, processResult, cases);
+const current = { ...context, result };
+const { resolved, regressed } = compareBaseline(previous, current, cases);
+```
+
+Use a fresh output file for every run. Pass the JSON and the process outcome (`code`, `signal` and `timedOut` from `runCommand` in `/storybook/shards`). Store the result alongside `schemaVersion: 1`, a `verifier` map of file names to content hashes, and an `environment` map with browser, platform and runtime details. Keep product sources outside the verifier hash so fixes can be compared. See the [packed example](./tests/pack.mjs) for a passing, failing and skipped run.
+
+A failed product assertion can be compared. A failed verifier control, missing or skipped case, unexpected assertion, duplicate, timeout or unhandled error makes a run incomplete. Comparison rejects either incomplete run and requires matching verifier and environment data. Review a changed test contract before recording a new baseline.
+
 ## Reuse individual tools
 
-| Import under `@mcp-b/ui-verifier`                  | Responsibility                                                                                                                  |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| package root                                       | Browser-safe policies, rule definitions, reports and finite models                                                              |
-| `/react`, `/web`, `/html`, `/service`, `/examples` | Source adapters, DOM checks, markup checks, fixture validation and TypeScript examples                                          |
-| `/storybook/rendered`                              | Inspect a rendered DOM tree and open shadows without connecting to Storybook                                                    |
-| `/storybook/workbench`                             | Configure the manager and toolbar, reset theme and locale, constrain story widths, detect browser button chrome                 |
-| `/storybook/docs`                                  | Preserve public imports, verify Storybook and CLI inventories, merge and audit element manifests, check literal examples |
-| `/storybook/shards`                                | Select CI shards, run bounded commands and retry interrupted workers                                                            |
-| `/storybook/testing`                               | Serve builds, scan stories, run Playwright suites, measure transfers and compare pixels                                         |
-| `/storybook/health`                                | Collect inventory, fingerprint sources, match run evidence and serve a report                                                   |
-| `/storybook/dashboard`, `/storybook/health.css`    | Render the report, with optional controls and extra sections supplied by the host                                               |
+| Import under `@mcp-b/ui-verifier`                   | Responsibility                                                                                                           |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| package root                                        | Browser-safe policies, rule definitions, reports and finite models                                                       |
+| `/react`, `/web`, `/html`, `/service`, `/examples`  | Source adapters, DOM checks, markup checks, fixture validation and TypeScript examples                                   |
+| `/storybook/rendered`                               | Inspect a rendered DOM tree and open shadows without connecting to Storybook                                             |
+| `/storybook/workbench`                              | Configure the manager and toolbar, reset theme and locale, constrain story widths, detect browser button chrome          |
+| `/storybook/docs`                                   | Preserve public imports, verify Storybook and CLI inventories, merge and audit element manifests, check literal examples |
+| `/storybook/quality`, `/storybook/quality-reporter` | Collect Vitest completion data, verify a case matrix and compare complete runs                                           |
+| `/storybook/shards`                                 | Select CI shards, run bounded commands and retry interrupted workers                                                     |
+| `/storybook/testing`                                | Serve builds, scan stories, run Playwright suites, measure transfers and compare pixels                                  |
+| `/storybook/health`                                 | Collect inventory, fingerprint sources, match run evidence and serve a report                                            |
+| `/storybook/dashboard`, `/storybook/health.css`     | Render the report, with optional controls and extra sections supplied by the host                                        |
 
 The host owns its framework configuration, file discovery, token rules, test scenarios, and CI decisions. No host alias or component import is needed by the kit. To move the directory out of this workspace, replace `catalog:` dependency versions with the selected workspace versions and install dependencies. Run `pnpm run build`, `pnpm test` and `pnpm run test:consumer` in that directory. The package's Vite development dependency can use the same stock Vite as the packed example.
 

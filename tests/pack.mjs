@@ -60,6 +60,59 @@ function install(name, dependencies = {}) {
   return dir;
 }
 
+function verifyQuality(consumer) {
+  // A skipped assertion exits zero, just like the fixed version.
+  for (const [name, call, actual] of [
+    ["stale", "test", 1],
+    ["skipped", "test.skip", 1],
+    ["fixed", "test", 0],
+  ]) {
+    writeFileSync(
+      join(consumer, "cart.test.mjs"),
+      `
+      import { test, expect } from "vitest";
+      ${call}("cart / reset", () => expect(${actual}).toBe(0));
+      test("verifier / stale entry", () => expect(1).not.toBe(0));
+    `,
+    );
+    run(
+      consumer,
+      "node_modules/.bin/vitest",
+      [
+        "run",
+        "cart.test.mjs",
+        "--reporter=@mcp-b/ui-verifier/storybook/quality-reporter",
+        "--outputFile=" + name + ".json",
+      ],
+      name === "stale" ? 1 : 0,
+    );
+  }
+  run(consumer, "node", [
+    "--input-type=module",
+    "-e",
+    `
+    import assert from "node:assert/strict";
+    import { readFileSync } from "node:fs";
+    import { compareBaseline, requiredCases, summarize } from "@mcp-b/ui-verifier/storybook/quality";
+    const cases=requiredCases({surfaces:["cart"],environments:[{id:"reset"}],controls:["stale entry"]});
+    function report(name,code) {
+      const raw=JSON.parse(readFileSync(name+".json","utf8"));
+      const result=summarize(raw,{code,timedOut:false,signal:null},cases);
+      return {schemaVersion:1, verifier:{contract:"reset"}, environment:{node:process.version}, result};
+    }
+    const stale=report("stale",1), fixed=report("fixed",0), skipped=report("skipped",0);
+    assert.equal(stale.result.status,"failed");
+    assert.equal(fixed.result.status,"passed");
+    assert.equal(skipped.result.status,"incomplete");
+    assert.throws(()=>compareBaseline(stale,skipped,cases),/incomplete run/);
+    assert.deepEqual(compareBaseline(stale,fixed,cases),{resolved:["cart / reset"],regressed:[]});
+  `,
+  ]);
+  console.log(
+    "Packed Vitest reporter distinguishes a product failure, a skipped check and its repair.",
+  );
+}
+
 function fromTarball() {
   run(pkg, "pnpm", ["pack", "--pack-destination", temp]);
   const html = install("html");
@@ -70,7 +123,8 @@ function fromTarball() {
     import assert from "node:assert/strict";
     import { resolvePolicy } from "@mcp-b/ui-verifier";
     import preset from "@mcp-b/ui-verifier/sigvelo";
-    assert.throws(() => import.meta.resolve("react"),{code:"ERR_MODULE_NOT_FOUND"});
+    for (const peer of ["react","vite","storybook","vitest"])
+    assert.throws(() => import.meta.resolve(peer),{code:"ERR_MODULE_NOT_FOUND"});
     const policy=resolvePolicy(preset);
     assert.ok(policy.rules.RC01.locked);
     assert.equal(policy.rules.RC01.origins.definition, "ui-verifier@"+policy.engineVersion);
@@ -127,13 +181,14 @@ function fromTarball() {
     "--orders-text",
   );
   assert.equal(markup.findings.find((f) => f.ruleId === "HTML01").witness.correction, "help");
-  console.log("Packed HTML and policy checks run without React, Vite or Storybook.");
+  console.log("Packed HTML and policy checks run without React, Vite, Storybook or Vitest.");
   const consumer = install("orders", {
     "@storybook/addon-docs": "11.1.0",
     "@storybook/react-vite": "11.1.0",
     "@storybook/web-components-vite": "11.1.0",
     storybook: "11.1.0",
     vite: "8.4.5",
+    vitest: "4.1.11",
     "@types/node": "26.6.4",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
@@ -143,6 +198,7 @@ function fromTarball() {
     playwright: "1.61.1",
   });
   cpSync(fixtures, consumer, { recursive: true });
+  verifyQuality(consumer);
   run(consumer, "node", [
     join(pkg, "node_modules/typescript/bin/tsc"),
     "--strict",
