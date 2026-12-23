@@ -1,0 +1,15 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "declaration": false,
+    "rootDir": "..",
+    "jsx": "react-jsx",
+    "paths": {
+      "@mcp-b/ui-verifier": ["../src/index.ts"],
+      "@mcp-b/ui-verifier/storybook": ["../src/storybook/preset.ts"],
+      "@mcp-b/ui-verifier/storybook/*": ["../src/storybook/*"]
+    }
+  },
+  "include": ["consumer", "consumer/.storybook/*.ts", "performance", "../src"]
+}
