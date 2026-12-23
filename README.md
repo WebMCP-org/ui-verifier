@@ -162,6 +162,30 @@ process.exitCode = exitCode;
 
 Omit `engines` to run Chromium, Firefox and WebKit. The [packed example](./tests/consumer/check-health.mjs) also uses the standalone preview server, inventory and scorecard.
 
+## Save a searchable report
+
+A full scan writes a raw JSON file for each viewport and book. Open `current-scorecard.html` in the output folder to filter failures, unknowns and errors, inspect the witness or copy a replay command.
+
+```js
+import { runScorecard } from "@mcp-b/ui-verifier/storybook/testing";
+
+const plan = {
+  folder: "test-results/quality",
+  books: { shop: { label: "Orders", directory: "storybook-static" } },
+  scenarios: {
+    narrow: { theme: "dark", width: 320, height: 780 },
+    wide: { theme: "light", width: 1280, height: 900 },
+  },
+  log: console.log,
+};
+const report = await runScorecard(plan);
+process.exitCode = report.exitCode;
+```
+
+Set `read: true` on the same plan to rebuild the viewer from one complete capture. Reuse that folder in the health collector to see the results in Docs. Keep raw reports local. Witnesses may contain page text and identifiers. The HTML works offline with system colors. Optional `brand`, `note` and trusted `css` let a host supply its title, explain intentional failures and map its own tokens to the `--health-*` variables.
+
+For one targeted input, call `observeKeyboard(page, { storyId, key: "Shift+Tab" })` on a mounted addon story inside a browser suite. The result separates hidden transitions from the final AX06 observation. Use `focusDestination(page)` to read a settled role or tag, including inside open shadow roots, without the addon. See the [Orders assertions](./tests/consumer/check-health.mjs).
+
 ## Review an existing preview
 
 These geometry checks also work on a book that has no addon. The browser visits each initial frame without autoplay. Supply the host's BEM slots and known part pairs to distinguish expected component structure from candidates worth inspecting.
@@ -179,6 +203,28 @@ if (skipped.length) process.exitCode = 1;
 ```
 
 The results include class ownership, row heights and padding, and repeated visual boundaries around one child. The scanner visits open shadow roots and reports unreadable stylesheets. Provide a `readySelector` for portal-only stories, a `context.viewport` to pin the display size, or use `page.evaluate(scanRendered, options)` on a page you already control. Treat differences as review leads. Two regions can legitimately have different spacing.
+
+For a build that includes the health page, save a layout review alongside the other evidence. Use the same book ID that you supplied to `collectHealth`.
+
+```js
+import { writeFile } from "node:fs/promises";
+import { reviewBuild } from "@mcp-b/ui-verifier/storybook/testing";
+
+const sample = await reviewBuild("storybook-static", {
+  scan: { slots: ["list"], parts: ["toggle>thumb"] },
+});
+await writeFile(
+  "structure.json",
+  JSON.stringify({
+    schemaVersion: 1,
+    samples: [{ book: "shop", ...sample }],
+  }),
+);
+```
+
+Set `evidence: { folder: "." }` in `collectHealth` to read this file. **Reuse → Layout** shows varying row sizes, nested surfaces and parts inside a different component. Skipped IDs appear separately. Each sample keeps the build revision it came from. This initial-frame review blocks external requests and runs in Chromium with light colors and reduced motion. Its labels can include DOM IDs and classes, so use synthetic stories and inspect the output before sharing.
+
+The optional `sourceStoryDocs()` adapter in this checkout targets Storybook 11.0's single-file documentation provider. Storybook 11.1 batches files and requires a corresponding change to this adapter. The standalone React and custom-element consumers exercise the addon, runner and dashboard on 11.1 without installing this adapter.
 
 ## Reuse individual tools
 
@@ -236,6 +282,12 @@ Locks survive extension order. A smaller maximum or a larger minimum is stricter
 | 0    | No blocking result. Advisory failures and unknowns may remain. |
 
 Errors take precedence, then failures, then unknowns. The detailed report retains every outcome. `not_applicable` and exceptions add no passing evidence. CV01 compares promised story IDs against the full built index, independently of an individual filtered replay. The panel matches story ID, input revision and run ID. It discards stale replies on edits, control changes and cancellation. The public `summarizeStories` function takes a single scenario and rejects duplicate IDs.
+
+### Check a proposed repair
+
+Use [`createRepairReview`](./src/repair.ts) from the package root to evaluate changes against fixed observations and independent negative controls. Supply the baseline, the names of every deliberately broken variant that must be caught and a callback that checks for a stop request. Call `review.guard()` before an edit and `review.record(observed)` after the checks. The [tests](./tests/repair.test.mjs) show accepted, stalled and rejected changes.
+
+The host supplies the protected revision, executes trusted checks and controls which edits are allowed. The reviewer closes on a changed revision, lost evidence, a missing negative control, an inconclusive result, a regression or an operator stop. Two stalled attempts or three unsuccessful attempts end the trial. An accepted result means the specified checks passed. It grants no authority to merge or publish.
 
 ### Static artifacts and service data
 

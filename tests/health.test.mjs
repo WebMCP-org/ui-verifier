@@ -413,3 +413,64 @@ void test("refreshing two static sites never attaches results to a stale or inco
   updateHealthBuilds(data, dirs);
   for (const dir of Object.values(dirs)) assert.equal(load(dir).inventory.stories.length, 2);
 });
+
+void test("layout reviews retain story links and skipped IDs without publishing browser traces or intentional anatomy", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "layout-review-"));
+  t.after(() => rmSync(dir, { force: true, recursive: true }));
+  const sample = {
+    book: "web",
+    revision: "v1",
+    viewport: { width: 420, height: 720 },
+    capturedAt: new Date(0).toISOString(),
+    checked: 2,
+    unreadableStylesheets: 1,
+    skipped: [{ id: "debts--error", reason: "private error trace" }],
+    rows: [
+      {
+        label: "header",
+        variants: [
+          { shape: "28px", stories: ["orders--small"] },
+          { shape: "32px", stories: ["orders--large"] },
+        ],
+      },
+      { label: "stable", variants: [{ shape: "16px", stories: ["orders--large"] }] },
+    ],
+    boundaries: [
+      { classification: "component-anatomy", outer: "track", inner: "thumb" },
+      {
+        classification: "review",
+        outer: "frame",
+        inner: "group",
+        outerEffects: ["border"],
+        innerEffects: ["shadow"],
+        emptySpacing: 8,
+        stories: ["orders--small"],
+      },
+    ],
+    anatomy: [{ host: "list", part: "order__item", tag: "li", stories: ["orders--large"] }],
+  };
+  const save = (samples) =>
+    writeFileSync(join(dir, "structure.json"), JSON.stringify({ schemaVersion: 1, samples }));
+  save([sample]);
+  const {
+    structure: [report],
+    problems,
+  } = evidence(dir);
+  assert.deepEqual(problems, []);
+  assert.equal(report.known, 1);
+  assert.deepEqual(report.skipped, ["debts--error"]);
+  assert.doesNotMatch(JSON.stringify(report), /private error trace|thumb|stable/);
+  assert.deepEqual(
+    report.groups.map((g) => g.variants.flatMap((v) => v.stories)),
+    [["orders--small", "orders--large"], ["orders--small"], ["orders--large"]],
+  );
+  for (const bad of [
+    [sample, sample],
+    [{ ...sample, book: "other" }],
+    [{ ...sample, rows: undefined }],
+  ]) {
+    save(bad);
+    assert.deepEqual(evidence(dir).structure, []);
+    assert.equal(evidence(dir).problems.length, 1);
+  }
+});

@@ -14,6 +14,7 @@ export {
   type BrowserPlan,
 } from "./evidence.ts";
 export { browserCoverage } from "./behavior.ts";
+export type { Structure } from "./structure.ts";
 export { contextNames } from "./accessibility.ts";
 export { sourceRevision, collectHealth, type HealthReport, type HealthOptions } from "./report.ts";
 export { healthPlugin } from "./plugin.ts";

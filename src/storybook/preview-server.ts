@@ -53,6 +53,11 @@ export async function serveStorybook(directory: string, options: PreviewOptions 
   return { base: "http://127.0.0.1:" + address.port, close: () => server.close() };
 }
 
+/** WebKit also routes local blobs created in sandboxed editor frames. */
+export function isPreviewRequest(url: string, origin: string | undefined) {
+  return new URL(url).origin === origin || url.startsWith("blob:null/");
+}
+
 export function unavailable(storyId: string, runId: string, reason: string, error = false): Report {
   const policy = resolvePolicy(recommended);
   return report(
@@ -82,7 +87,6 @@ export async function verifyStory(
   timeout: number,
   initial = false,
 ): Promise<Report> {
-  const runId = crypto.randomUUID();
   const url = new URL("/iframe.html", base);
   url.search = new URLSearchParams({
     viewMode: "story",
@@ -91,9 +95,20 @@ export async function verifyStory(
     id: storyId,
     globals: "theme:" + theme,
   }).toString();
+  return verifyMountedStory(page, storyId, timeout, url);
+}
+
+/** Optionally navigate first. Sample an existing story in place for keyboard probes. */
+export async function verifyMountedStory(
+  page: Page,
+  storyId: string,
+  timeout: number,
+  url?: URL,
+): Promise<Report> {
+  const runId = crypto.randomUUID();
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    await page.goto(url.href, { waitUntil: "domcontentloaded", timeout });
+    if (url) await page.goto(url.href, { waitUntil: "domcontentloaded", timeout });
     await page.waitForFunction(
       (id) =>
         document.body?.classList.contains("sb-show-errordisplay") ||

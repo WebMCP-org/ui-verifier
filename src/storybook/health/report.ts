@@ -15,7 +15,7 @@ export interface HealthOptions<Book extends string> {
   /** Include test harnesses, configuration and lockfiles in the build identity. */
   revision?: string;
   plan?: BrowserPlan;
-  evidence?: Pick<EvidenceOptions<Book>, "scorecard" | "runs"> & { folder: string };
+  evidence?: Pick<EvidenceOptions<Book>, "scorecard" | "runs" | "structure"> & { folder: string };
 }
 
 export interface HealthReport<Book extends string = string> {
@@ -62,8 +62,14 @@ export function collectHealth<Book extends string>(
   }
   const revision = options.revision ?? sourceRevision(files);
   const verification: Evidence<Book> = evidence
-    ? readEvidence(evidence.folder, { books, plan, ...evidence })
-    : { samples: [], matches: { compared: 0, groups: [] }, platform: [], problems: [] };
+    ? readEvidence(evidence.folder, { books, plan, ...evidence, revision })
+    : {
+        samples: [],
+        structure: [],
+        matches: { compared: 0, groups: [] },
+        platform: [],
+        problems: [],
+      };
   return {
     schemaVersion: 1,
     collectedAt: new Date().toISOString(),

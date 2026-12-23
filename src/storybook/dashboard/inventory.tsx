@@ -1,3 +1,4 @@
+import { Structure } from "./structure.tsx";
 import * as React from "react";
 import type { HealthReport as Health } from "../health/report.ts";
 import type { Story } from "../health/inventory.ts";
@@ -273,9 +274,20 @@ export function Reuse({ data, book, byId }: Inspect) {
       </p>
       <div className="health-controls">
         <Filter label="Filter by story, selector or file" query={query} set={set} />
-        <Options choices={["Rendered", "Source", "CSS"]} value={view} onChange={choose} />
+        <Options
+          choices={[
+            "Rendered",
+            "Source",
+            "CSS",
+            ...(data.verification.structure.length ? ["Layout"] : []),
+          ]}
+          value={view}
+          onChange={choose}
+        />
       </div>
-      {view === "CSS" ? (
+      {view === "Layout" ? (
+        <Structure data={data} book={book} byId={byId} query={query} />
+      ) : view === "CSS" ? (
         <>
           <p className="health-note">
             Three or more identical declarations in the same order across multiple files. Check the

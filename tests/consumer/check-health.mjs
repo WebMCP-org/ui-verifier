@@ -1,11 +1,16 @@
-import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+import { readFileSync, writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import {
   serveStorybook,
+  reviewBuild,
   reviewStories,
   summarizeRendered,
   runBrowserMatrix,
+  runScorecard,
+  observeKeyboard,
+  focusDestination,
   scoreSample,
   scanStories,
 } from "@mcp-b/ui-verifier/storybook/testing";
@@ -28,6 +33,13 @@ try {
     page.on("pageerror", (err) => errors.push(err.message));
     const json = async (path) => (await page.request.get(server.base + path)).json();
     const health = await json("/health.json");
+    const measured = await reviewBuild(process.argv[2], {
+      settleMs: 0,
+      viewport: { width: 320, height: 740 },
+    });
+    assert.equal(measured.revision, health.revision);
+    assert.equal(measured.checked, 2);
+    assert.deepEqual(measured.skipped, []);
     assert.deepEqual(
       health.inventory.stories.map((s) => s.id),
       ["order--original", "order--repaired"],
@@ -68,6 +80,54 @@ try {
     console.log(
       "Packed dashboard reads the Orders inventory and supports all five views at 320px.",
     );
+    const folder = process.argv[2] + "-review";
+    const options = {
+      folder,
+      books: { shop: { directory: process.argv[2], label: "Orders" } },
+      scenarios: {
+        phone: { width: 320, height: 740, theme: "light" },
+        laptop: { width: 1280, height: 800, theme: "light" },
+      },
+      note: "</script><p>See the sample</p>",
+    };
+    const scored = await runScorecard(options);
+    assert.equal(scored.exitCode, 1);
+    assert.deepEqual(
+      scored.samples.map((s) => s.summary.failed),
+      [1, 1],
+    );
+    assert.deepEqual(
+      scored.samples.map((s) => s.revision),
+      [health.revision, health.revision],
+    );
+    const rebuilt = await runScorecard({ ...options, read: true });
+    assert.deepEqual(JSON.parse(JSON.stringify(scored)), JSON.parse(JSON.stringify(rebuilt)));
+    await page.goto(pathToFileURL(folder + "/current-scorecard.html").href);
+    assert.equal(await page.locator("#note").textContent(), options.note);
+    assert.match(
+      await page.locator("#overview").textContent(),
+      /2 stories across 1 library · 4 browser runs/,
+    );
+    assert.match(await page.locator("#compact").innerText(), /Orders · 320 × 740 · light/);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    await page.locator("#sample").selectOption({ index: 1 });
+    await page.getByRole("searchbox").fill("FC01");
+    // The native fixture supplies a model and a browser witness for the same rule.
+    const details = page.locator("#results details");
+    const methods = process.env.RENDERER === "native" ? ["browser", "model"] : ["browser"];
+    assert.equal(await details.count(), methods.length);
+    for (const item of await details.all()) await item.locator("summary").click();
+    const evidence = await page.locator("#results").innerText();
+    for (const method of methods) assert.ok(evidence.includes("FC01 · " + method), method);
+    assert.match(evidence, /--story order--original/);
+    assert.deepEqual(errors, []);
+    const sampleFile = folder + "/" + scored.samples[0].name;
+    const other = JSON.parse(readFileSync(sampleFile, "utf8"));
+    writeFileSync(sampleFile, JSON.stringify({ ...other, captureId: "another-run" }));
+    await assert.rejects(runScorecard({ ...options, read: true }), /single complete capture/);
+    console.log(
+      "Packed scorecard works offline, retains the broken sample and rejects mixed captures.",
+    );
   } finally {
     await browser.close();
   }
@@ -83,7 +143,16 @@ const { report, exitCode } = await runBrowserMatrix({
   suites: {
     reset: async ({ open, check, page }) => {
       await open("shop", "order--repaired");
-      await page.getByRole("button", { name: "Increase" }).click();
+      const increase = page.getByRole("button", { name: "Increase" });
+      await increase.focus();
+      check("Control in an open root", await focusDestination(page), "button");
+      const probe = await observeKeyboard(page, {
+        storyId: "order--repaired",
+        key: "Shift+Tab",
+        settleMs: 50,
+      });
+      check("Focus landed outside hidden content", probe.focus.outcome, "pass");
+      await increase.click();
       const submitted = () =>
         page.locator("form").evaluate((el) => new FormData(el).get("quantity"));
       check("Increment", await submitted(), "1");
@@ -99,7 +168,7 @@ const { report, exitCode } = await runBrowserMatrix({
 });
 assert.deepEqual(
   report.results.map((r) => r.outcome),
-  ["pass", "pass", "unknown", "fail", "error"],
+  ["pass", "pass", "pass", "pass", "unknown", "fail", "error"],
 );
 assert.equal(exitCode, 3);
 assert.equal(report.results[0].storyId, "order--repaired");

@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Storybook verification</title>
+    <style>
+      /* tokens */
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--health-color-canvas, Canvas);
+        color: var(--health-color-text, CanvasText);
+        font: 0.9375rem/1.5 var(--health-font-ui, system-ui, sans-serif);
+        font-variant-numeric: tabular-nums;
+        --line: 1px solid
+          var(--health-color-neutral-border-muted, color-mix(in srgb, CanvasText 22%, Canvas));
+      }
+      main {
+        max-width: 72rem;
+        margin: auto;
+        padding: clamp(1rem, 4vw, 3rem);
+      }
+      header,
+      .row,
+      .toolbar {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem 1.25rem;
+        flex-wrap: wrap;
+      }
+      header {
+        justify-content: space-between;
+        border-bottom: var(--line);
+        padding-bottom: 0.75rem;
+        margin-bottom: 2rem;
+      }
+      h1,
+      h2,
+      p,
+      dl {
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(1.75rem, 4vw, 2.375rem);
+        letter-spacing: -0.035em;
+        line-height: 1.25;
+      }
+      h2 {
+        font-size: 1.25rem;
+        letter-spacing: -0.02em;
+        margin-top: 2.25rem;
+      }
+      p,
+      header,
+      dt,
+      small,
+      th {
+        color: var(--health-color-text-muted, color-mix(in srgb, CanvasText 74%, Canvas));
+      }
+      p {
+        max-width: 80ch;
+        margin-top: 0.5rem;
+      }
+      header,
+      .meta,
+      .toolbar,
+      small,
+      table,
+      dt,
+      footer {
+        font-size: 0.8375rem;
+      }
+      a {
+        color: var(--health-color-primary-text, LinkText);
+        text-underline-offset: 0.2em;
+      }
+      :focus-visible {
+        outline: 2px solid var(--health-color-primary-text, LinkText);
+        outline-offset: 3px;
+      }
+      input,
+      select,
+      button {
+        font: inherit;
+        color: inherit;
+        background: var(--health-color-surface-raised, Canvas);
+        border: 1px solid
+          var(--health-color-neutral-border, color-mix(in srgb, CanvasText 55%, Canvas));
+        border-radius: var(--health-radius-md, 0.375rem);
+        padding: 0.45rem 0.55rem;
+        min-height: 2.25rem;
+        max-width: 100%;
+      }
+      input {
+        width: 100%;
+      }
+      button,
+      select,
+      summary {
+        cursor: pointer;
+      }
+      .toolbar {
+        margin: 1rem 0;
+        align-items: end;
+        gap: 0.75rem;
+      }
+      .toolbar label {
+        display: grid;
+        gap: 0.25rem;
+        min-width: 0;
+      }
+      .toolbar label:first-child {
+        flex: 1 1 18rem;
+      }
+      .toolbar label:not(:first-child) {
+        flex: 1 1 9rem;
+      }
+      .scroller {
+        overflow: auto;
+        margin: 0.85rem 0;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        white-space: nowrap;
+      }
+      th,
+      td {
+        padding: 0.58rem 0.55rem;
+        text-align: right;
+        border-bottom: var(--line);
+      }
+      th:first-child,
+      td:first-child {
+        text-align: left;
+      }
+      th {
+        font-weight: 500;
+      }
+      tbody th {
+        color: inherit;
+      }
+      thead {
+        background: var(--health-color-surface-under, color-mix(in srgb, CanvasText 6%, Canvas));
+      }
+      [data-outcome="error"],
+      [data-outcome="fail"] {
+        color: var(--health-color-danger-text, light-dark(#a51b27, #ffada8));
+        font-weight: 600;
+      }
+      [data-outcome="unknown"] {
+        color: var(--health-color-text-muted, color-mix(in srgb, CanvasText 74%, Canvas));
+      }
+      summary {
+        padding: 0.85rem 0.1rem;
+      }
+      summary:hover,
+      button:hover,
+      tbody tr:hover {
+        background: var(--health-color-surface-under, color-mix(in srgb, CanvasText 6%, Canvas));
+      }
+      details {
+        border-top: var(--line);
+        overflow-wrap: anywhere;
+      }
+      summary strong {
+        margin: 0 0.6rem 0 0.2rem;
+        font-size: 0.8125rem;
+      }
+      summary small {
+        display: block;
+        margin: 0.15rem 0 0 1.1rem;
+      }
+      dl {
+        display: grid;
+        grid-template-columns: minmax(5rem, 7rem) 1fr;
+        gap: 0.4rem;
+        margin: 0.2rem 0 1.2rem 1.1rem;
+        font-size: 0.875rem;
+      }
+      dd {
+        min-width: 0;
+        margin: 0;
+      }
+      code,
+      pre {
+        font: 0.8125rem/1.5 var(--health-font-mono, ui-monospace, monospace);
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      pre {
+        max-height: 15rem;
+        overflow: auto;
+        margin: 0;
+      }
+      #results {
+        margin-top: 0.7rem;
+      }
+      #more {
+        margin: 1rem 0;
+      }
+      footer {
+        margin-top: 1.5rem;
+        padding-top: 1rem;
+        border-top: var(--line);
+      }
+      #compact {
+        display: none;
+      }
+      @media (max-width: 49rem) {
+        #wide {
+          display: none;
+        }
+        #compact {
+          display: block;
+          padding: 0;
+          margin-block: 1rem;
+          list-style: none;
+          font-size: 0.8375rem;
+        }
+        #compact li {
+          border-block-end: var(--line);
+          padding-block: 0.625rem;
+        }
+        #compact span {
+          display: block;
+          color: var(--health-color-text-muted, color-mix(in srgb, CanvasText 74%, Canvas));
+        }
+      }
+      @media (max-width: 36rem) {
+        dl {
+          display: block;
+          margin-left: 0;
+        }
+        dt {
+          margin-top: 0.6rem;
+          font-weight: 600;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <b id="brand">UI Verifier</b>
+        <nav class="row" aria-label="Report">
+          <a href="#review">Review findings</a><a href="#coverage">Coverage</a>
+        </nav>
+      </header>
+      <h1>Storybook verification</h1>
+      <p id="overview"></p>
+      <ul id="compact" aria-label="Counts by scenario"></ul>
+      <div id="wide" tabindex="0" role="region" aria-label="Counts by scenario" class="scroller">
+        <table>
+          <thead>
+            <tr>
+              <th>Library and viewport</th>
+              <th>Stories</th>
+              <th>Played</th>
+              <th>With failures</th>
+              <th>With unknowns</th>
+              <th>With errors</th>
+              <th>Blocked</th>
+            </tr>
+          </thead>
+          <tbody id="totals"></tbody>
+        </table>
+      </div>
+      <p class="meta">
+        Each row counts stories once per column. A single story can have several outcomes. Blocked
+        includes errors and required failures or unknowns. <span id="note"></span>
+      </p>
+      <section aria-labelledby="review">
+        <h2 id="review">Review findings</h2>
+        <div class="toolbar">
+          <label
+            >Search stories and findings<input
+              id="query"
+              type="search"
+              placeholder="Story, rule, component or diagnostic"
+          /></label>
+          <label
+            >Sample<select id="sample">
+              <option value="">All samples</option>
+            </select></label
+          >
+          <label
+            >Outcome<select id="outcome">
+              <option value="attention">Failed or errored</option>
+              <option value="error">Error</option>
+              <option value="fail">Failed</option>
+              <option value="unknown">Unknown</option>
+              <option value="all">All findings</option>
+            </select></label
+          >
+          <label
+            >Rule<select id="rule">
+              <option value="">All rules</option>
+            </select></label
+          >
+        </div>
+        <p id="count" class="meta" role="status"></p>
+        <div id="results"></div>
+        <button id="more" type="button" hidden>Show more</button>
+      </section>
+      <section aria-labelledby="coverage">
+        <h2 id="coverage">Coverage by rule</h2>
+        <p>
+          Eligible counts stories with applicable evidence. Checked requires a pass or a failure. A
+          full pass for a rule requires no failure, error or unknown for that rule. Missing
+          observations remain visible.
+        </p>
+        <div id="samples"></div>
+      </section>
+      <footer>
+        Local Chromium runs with reduced motion and external requests blocked. Median time covers a
+        fresh browser context, render, optional interactions and verification. Automatic checks
+        cover only the exercised states.
+      </footer>
+    </main>
+    <script id="evidence" type="application/octet-stream">
+      <!-- data -->
+    </script>
+    <script>
+      const byId = (id) => document.getElementById(id);
+      const { samples, labels, brand, note } = JSON.parse(byId("evidence").textContent);
+      if (brand) {
+        byId("brand").textContent = brand;
+        document.title += " · " + brand;
+      }
+      if (note) byId("note").textContent = note;
+      const sampleName = (s) =>
+        (labels[s.kind] || s.kind) + " · " + s.width + " × " + s.height + " · " + s.theme;
+      const ui = (tag, text) => {
+        const el = document.createElement(tag);
+        if (text !== undefined) el.textContent = text;
+        return el;
+      };
+      function row(parent, entries) {
+        const tr = ui("tr");
+        const head = parent.tagName === "THEAD";
+        entries.forEach((value, i) => {
+          const cell = ui(!i || head ? "th" : "td", value);
+          if (head || !i) cell.scope = head ? "col" : "row";
+          tr.append(cell);
+        });
+        parent.append(tr);
+      }
+      const groups = new Map(samples.map((s) => [s.kind, s.summary.stories]));
+      byId("overview").textContent =
+        [...groups.values()].reduce((a, b) => a + b, 0).toLocaleString() +
+        " stories across " +
+        groups.size +
+        (groups.size === 1 ? " library · " : " libraries · ") +
+        samples.reduce((n, s) => n + s.summary.stories, 0).toLocaleString() +
+        " browser runs";
+      const quote = (arg) =>
+        /^[a-zA-Z0-9._/-]+$/.test(arg) ? arg : "'" + arg.replaceAll("'", "'\\''") + "'";
+      const queue = [];
+      for (const s of samples) {
+        const label = sampleName(s);
+        byId("sample").add(new Option(label, s.name));
+        const { summary, stages } = s;
+        row(byId("totals"), [
+          label,
+          summary.stories,
+          stages.played ?? 0,
+          summary.failed,
+          summary.unknown,
+          summary.errors,
+          summary.blocked,
+        ]);
+        const item = ui("li");
+        item.append(
+          ui("b", label + " · " + summary.blocked + " blocked"),
+          ui("span", summary.stories + " stories · " + (stages.played ?? 0) + " played"),
+          ui(
+            "span",
+            summary.failed +
+              " failed · " +
+              summary.unknown +
+              " unknown · " +
+              summary.errors +
+              " errored",
+          ),
+        );
+        byId("compact").append(item);
+        const article = ui("article");
+        const scroller = ui("div");
+        scroller.className = "scroller";
+        scroller.tabIndex = 0;
+        scroller.setAttribute("role", "region");
+        scroller.setAttribute("aria-label", label);
+        const table = ui("table");
+        row(table.createTHead(), [
+          "Rule",
+          "Method",
+          "Eligible",
+          "Checked",
+          "Passed",
+          "Failed",
+          "Unknown",
+          "Errors",
+          "Excluded",
+        ]);
+        const body = table.createTBody();
+        for (const r of summary.rules)
+          row(body, [
+            r.ruleId,
+            r.method,
+            r.eligible,
+            r.checked,
+            r.passed,
+            r.failed,
+            r.unknown,
+            r.errors,
+            r.excluded,
+          ]);
+        scroller.append(table);
+        const link = ui("a", "Raw results");
+        link.href = s.name;
+        const info = ui("p");
+        info.className = "meta";
+        info.append(
+          [
+            s.browser,
+            s.preset?.at(-1),
+            s.themeOverrides.length + " theme overrides",
+            s.blockedRequests + " external requests blocked",
+            s.medianMs === null ? "Time unavailable" : s.medianMs + " ms median",
+          ].join(" · ") + " · ",
+          link,
+        );
+        const index = ui(
+          "p",
+          s.index?.map((i) => i.summary).join(" ") || "No declared story list.",
+        );
+        index.className = "meta";
+        article.append(ui("h3", label), info, index);
+        if (summary.elements) {
+          const { declared, observed, unobserved, failed } = summary.elements;
+          const inventory = ui(
+            "p",
+            observed +
+              " of " +
+              declared +
+              " declared tags mounted · " +
+              failed.length +
+              " with undefined hosts · " +
+              summary.slots.observed +
+              " of " +
+              summary.slots.declared +
+              " named slots seen across variants",
+          );
+          inventory.className = "meta";
+          article.append(inventory);
+          if (summary.slots.unobserved.length)
+            article.append(
+              ui("p", "No slot observation for " + summary.slots.unobserved.join(", ")),
+            );
+          if (unobserved.length)
+            article.append(ui("p", "No registration observation for " + unobserved.join(", ")));
+          if (failed.length) article.append(ui("p", "Check imports for " + failed.join(", ")));
+        }
+        if (s.themeOverrides.length) {
+          const overrides = ui("details");
+          overrides.append(ui("summary", "Stories that changed theme"));
+          for (const item of s.themeOverrides)
+            overrides.append(ui("p", item.storyId + " · " + item.observed));
+          article.append(overrides);
+        }
+        article.append(scroller);
+        byId("samples").append(article);
+        for (const f of s.issues)
+          queue.push({
+            f,
+            label,
+            name: s.name,
+            command: f.id === "index" ? s.command : s.command + " --story " + quote(f.id),
+          });
+      }
+      const order = { error: 0, fail: 1, unknown: 2 };
+      queue.sort(
+        (a, b) =>
+          order[a.f.status] - order[b.f.status] ||
+          (a.f.severity === "error" ? 0 : 1) - (b.f.severity === "error" ? 0 : 1) ||
+          a.f.id.localeCompare(b.f.id),
+      );
+      for (const rule of [...new Set(queue.map(({ f }) => f.rule))].sort())
+        byId("rule").add(new Option(rule, rule));
+      function finding({ f, label, command }) {
+        const details = ui("details");
+        const caption = ui("summary");
+        const status = ui("strong", f.status.toUpperCase());
+        status.dataset.outcome = f.status;
+        caption.append(
+          status,
+          ui("code", f.check ?? f.rule),
+          " · ",
+          f.summary,
+          ui("small", label + " · " + (f.title ? f.title + " / " + f.name : f.id)),
+        );
+        const info = ui("dl");
+        const field = (heading, value, tag = "span") => {
+          if (value === undefined || value === null || value === "") return;
+          const dd = ui("dd");
+          dd.append(ui(tag, value));
+          info.append(ui("dt", heading), dd);
+        };
+        field("Story", f.id, "code");
+        field(
+          "Evidence",
+          [f.rule, f.method, f.scope, f.experimental ? "experimental" : undefined]
+            .filter(Boolean)
+            .join(" · "),
+        );
+        field("Policy", [f.severity, f.owner + " owner"].join(" · "));
+        field(
+          "Target",
+          f.target + (f.source ? ":" + f.source.line + ":" + f.source.column : ""),
+          "code",
+        );
+        field("Expected", f.expected);
+        field("Observed", f.observed);
+        field("Reason", f.reason);
+        field("Steps", f.steps?.join(" → "));
+        field("Next check", f.remedy);
+        field("Exception", JSON.stringify(f.exception, null, 2), "pre");
+        field("Witness", JSON.stringify(f.witness, null, 2), "pre");
+        field("Replay", command, "code");
+        details.append(caption, info);
+        return details;
+      }
+      const more = byId("more");
+      let matches = [],
+        shown = 0;
+      function next() {
+        const slice = matches.slice(shown, shown + 40);
+        byId("results").append(...slice.map(finding));
+        shown += slice.length;
+        more.hidden = shown === matches.length;
+        const stories = new Set(matches.map(({ f, name }) => name + "/" + f.id)).size;
+        byId("count").textContent =
+          shown + " of " + matches.length + " findings · " + stories + " affected story runs";
+      }
+      function render() {
+        const query = byId("query").value.trim().toLowerCase(),
+          outcome = byId("outcome").value;
+        matches = queue.filter(
+          ({ f, name }) =>
+            (!byId("sample").value || byId("sample").value === name) &&
+            (!byId("rule").value || byId("rule").value === f.rule) &&
+            (outcome === "all" ||
+              (outcome === "attention" ? f.status !== "unknown" : outcome === f.status)) &&
+            (!query ||
+              [f.id, f.title, f.name, f.check, f.summary, f.reason, f.observed, f.rule, f.target]
+                .join(" ")
+                .toLowerCase()
+                .includes(query)),
+        );
+        shown = 0;
+        byId("results").replaceChildren();
+        next();
+      }
+      for (const el of document.querySelectorAll(".toolbar input, .toolbar select"))
+        el.addEventListener("input", render);
+      more.addEventListener("click", () => {
+        const prev = shown;
+        next();
+        byId("results").children[prev]?.querySelector("summary").focus();
+      });
+      render();
+    </script>
+  </body>
+</html>

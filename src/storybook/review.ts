@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { isPreviewRequest, serveStorybook, type PreviewOptions } from "./preview-server.ts";
 import { chromium, type BrowserContextOptions } from "playwright";
 import { scanRendered, type RenderedOptions, type RenderedReview } from "./rendered.ts";
 
@@ -9,6 +12,8 @@ export interface ReviewOptions {
   settleMs?: number;
   timeout?: number;
   context?: BrowserContextOptions;
+  /** Restrict browser requests to the preview's origin. */
+  localOnly?: boolean;
   /** A positive signal that a portal-only story has painted. */
   readySelector?: string;
   scan?: RenderedOptions;
@@ -32,6 +37,7 @@ export async function reviewStories({
   settleMs = 400,
   timeout = 30_000,
   context,
+  localOnly,
   readySelector = "#storybook-root > *",
   scan,
 }: ReviewOptions): Promise<ReviewedStory[]> {
@@ -64,15 +70,30 @@ export async function reviewStories({
       const { id } = stories[index]!;
       const frame = new URL("iframe.html", base);
       frame.search = new URLSearchParams({ id, viewMode: "story", embed: "true" }).toString();
-      const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, ...context });
+      const page = await browser.newPage({
+        viewport: { width: 1440, height: 900 },
+        ...context,
+        ...(localOnly && { serviceWorkers: "block" as const }),
+      });
       try {
+        if (localOnly)
+          await page
+            .context()
+            .route("**/*", (route) =>
+              isPreviewRequest(route.request().url(), base.origin)
+                ? route.continue()
+                : route.abort(),
+            );
         const response = await page.goto(frame.href, { waitUntil: "domcontentloaded", timeout });
         if (!response?.ok()) throw new Error("Story request failed, HTTP " + response?.status());
-        await page.locator(readySelector).first().waitFor({ state: "attached", timeout });
+        const error = page.locator("body.sb-show-errordisplay");
+        await page.locator(readySelector).or(error).first().waitFor({ state: "attached", timeout });
+        if (await error.count()) throw new Error("Storybook could not render this story.");
         await page.waitForFunction(() => document.fonts.status === "loaded", undefined, {
           timeout,
         });
         if (settleMs) await page.waitForTimeout(settleMs);
+        if (await error.count()) throw new Error("Storybook reported an error after rendering.");
         const observation = await page.evaluate(scanRendered, scan ?? {});
         reports[index] = { id, status: "rendered", observation };
       } catch (error) {
@@ -151,3 +172,43 @@ export function summarizeRendered(reports: readonly ReviewedStory[]) {
   };
 }
 export type ReviewSummary = ReturnType<typeof summarizeRendered>;
+
+export type BuildReviewOptions = Pick<
+  ReviewOptions,
+  "concurrency" | "timeout" | "settleMs" | "readySelector" | "scan"
+> &
+  PreviewOptions & { viewport?: { width: number; height: number } };
+
+/** Measure a whole static build for the health page. Its identity comes from the build,
+ * even when newer sources already exist on disk. */
+export async function reviewBuild(directory: string, options: BuildReviewOptions = {}) {
+  const { sandboxAssets, viewport = { width: 1440, height: 900 }, ...scan } = options;
+  const revision = () => {
+    const stored = JSON.parse(readFileSync(join(directory, "health.json"), "utf8")) as {
+      revision?: string;
+    };
+    if (typeof stored.revision !== "string" || !stored.revision)
+      throw new Error("Missing health revision in " + directory);
+    return stored.revision;
+  };
+  const before = revision();
+  const server = await serveStorybook(directory, { sandboxAssets });
+  try {
+    const reports = await reviewStories({
+      ...scan,
+      url: server.base,
+      localOnly: true,
+      context: { viewport, reducedMotion: "reduce", colorScheme: "light" },
+    });
+    if (revision() !== before) throw new Error("The build changed during review.");
+    return {
+      revision: before,
+      capturedAt: new Date().toISOString(),
+      viewport,
+      ...summarizeRendered(reports),
+    };
+  } finally {
+    await server.close();
+  }
+}
+export type BuildReview = Awaited<ReturnType<typeof reviewBuild>>;

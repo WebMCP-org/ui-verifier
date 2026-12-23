@@ -3,7 +3,12 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { chromium } from "playwright";
-import { serveStorybook, verifyStory, unavailable } from "./storybook/preview-server.ts";
+import {
+  isPreviewRequest,
+  serveStorybook,
+  verifyStory,
+  unavailable,
+} from "./storybook/preview-server.ts";
 import { report, exitCode, diagnostic, type Report } from "./report.ts";
 import { engineVersion, type Policy } from "./policy.ts";
 
@@ -132,11 +137,7 @@ export async function scanStories(dir: string, values: ScanOptions = {}) {
           try {
             let blocked = 0;
             await page.context().route("**/*", (route) => {
-              if (
-                new URL(route.request().url()).origin === server.base ||
-                route.request().url().startsWith("blob:null/")
-              )
-                return route.continue();
+              if (isPreviewRequest(route.request().url(), server.base)) return route.continue();
               ++blocked;
               return route.abort();
             });

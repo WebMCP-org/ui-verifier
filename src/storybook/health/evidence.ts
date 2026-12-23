@@ -1,3 +1,4 @@
+import { readStructure } from "./structure.ts";
 import { readContexts } from "./accessibility.ts";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -111,6 +112,9 @@ export interface EvidenceOptions<Book extends string> {
   books: readonly Book[];
   plan: BrowserPlan;
   scorecard?: string;
+  structure?: string;
+  /** Only pair captures from this build when supplied. */
+  revision?: string;
   runs?: readonly string[];
 }
 
@@ -269,13 +273,21 @@ export function readEvidence<Book extends string>(folder: string, options: Evide
       problems.push("Could not read " + name + ". Regenerate the browser report.");
     }
   }
-  const matches = sameViewport(samples);
+  const matches = sameViewport(
+    options.revision ? samples.filter((s) => s.revision === options.revision) : samples,
+  );
+  const structure = readStructure(
+    join(folder, options.structure ?? "structure.json"),
+    options.books,
+    problems,
+  );
   return {
     samples: samples.map(({ views, ...sample }) => ({
       ...sample,
       played: views?.filter((v) => v.stage === "played").map((v) => v.id),
     })),
     matches,
+    structure,
     platform: [...platform.values()],
     problems,
   };

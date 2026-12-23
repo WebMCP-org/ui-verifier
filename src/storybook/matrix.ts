@@ -18,7 +18,7 @@ import {
   readFileSync,
 } from "node:fs";
 import { resolve, dirname } from "node:path";
-import { serveStorybook, type PreviewOptions } from "./preview-server.ts";
+import { isPreviewRequest, serveStorybook, type PreviewOptions } from "./preview-server.ts";
 
 const browsers = { chromium, firefox, webkit };
 export type Engine = keyof typeof browsers;
@@ -137,9 +137,7 @@ export async function runBrowserMatrix(options: MatrixOptions) {
       const errors = new Set<string>();
       page.on("pageerror", (event) => errors.add(message(event)));
       await context.route("**/*", (route) => {
-        const url = route.request().url();
-        // WebKit also routes local blobs created in sandboxed editor frames.
-        if (new URL(url).origin === origin || url.startsWith("blob:null/")) return route.continue();
+        if (isPreviewRequest(route.request().url(), origin)) return route.continue();
         return route.abort();
       });
       const open: SuiteContext["open"] = async (

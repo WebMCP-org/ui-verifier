@@ -1,3 +1,4 @@
+import { StructureSummary } from "./structure.tsx";
 import * as React from "react";
 import type { HealthReport as Health } from "../health/report.ts";
 import {
@@ -54,6 +55,7 @@ function Dashboard({ data, book }: { data: Health; book: string }) {
   const { files, tokens } = data.styles;
   const stale =
     extensions.stale ||
+    data.verification.structure.some((s) => s.revision !== data.revision) ||
     samples.some((s) => s.revision !== data.revision) ||
     platform.some((r) => Object.keys(books).some((id) => r.revisions?.[id] !== data.revision));
   const played = stories.filter((s) => s.play).length;
@@ -158,6 +160,7 @@ function Dashboard({ data, book }: { data: Health; book: string }) {
                         ? data.verification.matches.groups.length + " groups of matching viewports"
                         : "No paired captures"}
                     </p>
+                    <StructureSummary data={data} />
                   </section>
                 </>
               );
@@ -214,6 +217,7 @@ export function HealthDashboard<T extends Health = Health>({
           !report.inventory?.stories ||
           !report.behavior?.totals ||
           !report.verification?.matches ||
+          !Array.isArray(report.verification?.structure) ||
           (validate && !validate(report)) ||
           !report.styles?.tokens ||
           !report.verification?.samples
