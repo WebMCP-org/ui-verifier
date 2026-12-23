@@ -1,3 +1,10 @@
+export {
+  changedPixels,
+  measureAssets,
+  serveAssets,
+  type DeliveryAsset,
+  type AssetRequest,
+} from "./delivery.ts";
 export { focusDestination, observeKeyboard, type KeyboardProbe } from "./keyboard.ts";
 export { serveStorybook, verifyStory, type PreviewOptions } from "./preview-server.ts";
 export {

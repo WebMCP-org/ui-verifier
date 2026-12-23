@@ -162,6 +162,44 @@ process.exitCode = exitCode;
 
 Omit `engines` to run Chromium, Firefox and WebKit. The [packed example](./tests/consumer/check-health.mjs) also uses the standalone preview server, inventory and scorecard.
 
+## Measure installed assets
+
+Use the same browser context for a cold visit and a return visit. Supply the actual built files and wait for an outcome that matters to the user. This example assumes an Orders build with immutable JS and CSS filenames in a flat output directory.
+
+```js
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { chromium } from "playwright";
+import { serveAssets, measureAssets, changedPixels } from "@mcp-b/ui-verifier/storybook/testing";
+
+const dir = "./dist";
+const files = readdirSync(dir).map((name) => ({
+  path: "/" + name,
+  body: readFileSync(join(dir, name)),
+}));
+const browser = await chromium.launch();
+const server = await serveAssets(files);
+try {
+  const page = await browser.newPage({ reducedMotion: "reduce", serviceWorkers: "block" });
+  async function visit() {
+    const start = server.requests.length;
+    await page.goto(server.base + "/index.html");
+    await page.getByRole("button", { name: "Review order" }).waitFor();
+    const metrics = await measureAssets(page, server.requests, start);
+    return { metrics, image: await page.screenshot({ animations: "disabled" }) };
+  }
+  const cold = await visit();
+  await page.goto("about:blank");
+  const warm = await visit();
+  console.log(cold.metrics, warm.metrics, await changedPixels(page, cold.image, warm.image));
+} finally {
+  await server.close();
+  await browser.close();
+}
+```
+
+The loopback server gzips responses and caches assets with immutable URLs. HTML always reloads. Give concurrent trials separate servers. `js` and `css` count compressed body bytes that the server sent. `transfer` comes from browser resource timing and includes headers. The result also includes cache hits, linked stylesheets, layer names and horizontal overflow. Compare screenshots at equal dimensions. A different size needs its own review. The [independent consumer](./tests/consumer/check-health.mjs) covers both paths.
+
 ## Save a searchable report
 
 A full scan writes a raw JSON file for each viewport and book. Open `current-scorecard.html` in the output folder to filter failures, unknowns and errors, inspect the witness or copy a replay command.
@@ -234,7 +272,7 @@ Set `evidence: { folder: "." }` in `collectHealth` to read this file. **Reuse â†
 | `/storybook/workbench`                             | Configure the manager and toolbar, reset theme and locale, constrain story widths, detect browser button chrome                 |
 | `/storybook/docs`                                  | Preserve public import paths, read Storybook 11 resources, compare inventories, merge element manifests, check literal examples |
 | `/storybook/shards`                                | Select CI shards, run bounded commands and retry interrupted workers                                                            |
-| `/storybook/testing`                               | Serve builds, scan stories, score observations, run Playwright suites                                                           |
+| `/storybook/testing`                               | Serve builds, scan stories, run Playwright suites, measure transfers and compare pixels                                         |
 | `/storybook/health`                                | Collect inventory, fingerprint sources, match run evidence and serve a report                                                   |
 | `/storybook/dashboard`, `/storybook/health.css`    | Render the report, with optional controls and extra sections supplied by the host                                               |
 

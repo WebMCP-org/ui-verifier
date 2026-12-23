@@ -4,6 +4,9 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import {
   serveStorybook,
+  serveAssets,
+  changedPixels,
+  measureAssets,
   reviewBuild,
   reviewStories,
   summarizeRendered,
@@ -31,6 +34,45 @@ try {
     page.setDefaultTimeout(10000);
     const errors = [];
     page.on("pageerror", (err) => errors.push(err.message));
+    // A plain production route must work without a Storybook runtime.
+    const style = { path: "/theme.css", body: "@layer orders { body { background: white } }" };
+    await assert.rejects(serveAssets([style, { ...style, body: "" }]), /Conflicting/);
+    const assets = await serveAssets([
+      style,
+      { path: "/app.js", body: 'document.body.textContent = "Order 1042";' },
+      {
+        path: "/order.html",
+        body: '<!doctype html><link rel="stylesheet" href="/theme.css?v=1"><body><script src="/app.js"></script>',
+      },
+      { path: "/blank.html", body: "<!doctype html>" },
+    ]);
+    try {
+      const visit = async () => {
+        const start = assets.requests.length;
+        await page.goto(assets.base + "/order.html");
+        await page.getByText("Order 1042").waitFor();
+        return measureAssets(page, assets.requests, start);
+      };
+      const cold = await visit();
+      assert.deepEqual(cold.layers, ["orders"]);
+      assert.deepEqual(cold.cssNames, ["/theme.css"]);
+      assert.ok(cold.js > 0 && cold.css > 0);
+      await page.goto(assets.base + "/blank.html");
+      const warm = await visit();
+      assert.deepEqual([warm.js, warm.css, warm.cached], [0, 0, 2]);
+      const crop = (width, height) => page.screenshot({ clip: { x: 0, y: 0, width, height } });
+      const white = await crop(1, 2);
+      await assert.rejects(changedPixels(page, white, await crop(2, 1)), /dimensions/);
+      await page.evaluate(() => {
+        document.body.style.background = "black";
+      });
+      assert.equal(await changedPixels(page, white, await crop(1, 2)), 2);
+      console.log(
+        "Packed delivery checks distinguish cache hits, changed pixels and resized screenshots.",
+      );
+    } finally {
+      await assets.close();
+    }
     const json = async (path) => (await page.request.get(server.base + path)).json();
     const health = await json("/health.json");
     const measured = await reviewBuild(process.argv[2], {
