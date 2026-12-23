@@ -162,6 +162,34 @@ process.exitCode = exitCode;
 
 Omit `engines` to run Chromium, Firefox and WebKit. Use `launchOptions(engine)` for [Playwright launch settings](https://playwright.dev/docs/api/class-browsertype#browser-type-launch) shared by all suites on that engine. Use `context(engine, suite)` for page settings such as touch input or locale. The [packed example](./tests/consumer/check-health.mjs) also uses the standalone preview server, inventory and scorecard.
 
+### Check a required control before input
+
+An automated tap can scroll a clipped control into view. In a Playwright suite, sample its position first. This also works on a page without the addon.
+
+```js
+import { checkReachability } from "@mcp-b/ui-verifier/web";
+
+const save = page.getByRole("button", { name: "Save" });
+const result = await save.evaluate(checkReachability);
+if (result.outcome !== "pass") throw new Error(result.reason);
+await save.click();
+```
+
+In a story's play function, call `await checkReachability(button, panel)` with the actual elements to require containment in a particular panel. The check allows one CSS pixel of rounding, includes ancestor clipping and follows center hits through slots and shadow hosts. It returns `unknown` if a shadow host could intercept the press through generated content and the browser omits that host from its inner hit stack. Check the actual action result separately.
+
+For controls that use a single CSS outline, capture the resting control or wrapper just before moving keyboard focus to it.
+
+```js
+import { captureOutline, checkKeyboardOutline } from "@mcp-b/ui-verifier/web";
+
+const before = captureOutline(wrapper);
+await userEvent.tab();
+const focus = checkKeyboardOutline(input, before, wrapper);
+if (focus.outcome !== "pass") throw new Error(focus.reason);
+```
+
+Omit the third argument when the control paints its own outline. These checks measure focus, outline style, width and color. Use visual review for contrast against the surrounding pixels.
+
 ### Check which CSS a browser accepts
 
 For a suite that checks source alongside an installed preview, compare `revisions.shop` from the suite context with the source revision from your health report. Rebuild when they differ. Pass the same files to the [CSS probe](./src/storybook/css-support.ts).

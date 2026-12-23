@@ -1,3 +1,9 @@
+export {
+  checkReachability,
+  checkKeyboardOutline,
+  captureOutline,
+  type ControlCheck,
+} from "./control.ts";
 export { commitEvidence, observeCommits, type CommitTarget } from "./commit.ts";
 import { axeContexts } from "./axe-context.ts";
 import type { Finding } from "./report.ts";

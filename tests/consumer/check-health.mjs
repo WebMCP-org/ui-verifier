@@ -2,6 +2,7 @@ import { pathToFileURL } from "node:url";
 import { readFileSync, writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { checkReachability } from "@mcp-b/ui-verifier/web";
 import {
   serveStorybook,
   serveAssets,
@@ -239,6 +240,15 @@ const { report, exitCode } = await runBrowserMatrix({
     reset: async ({ open, check, page }) => {
       await open("shop", "order--repaired");
       const increase = page.getByRole("button", { name: "Increase" });
+      assert.equal((await increase.evaluate(checkReachability)).outcome, "pass");
+      await increase.evaluate((el) => {
+        const cover = el.ownerDocument.createElement("div");
+        cover.id = "sheet";
+        cover.style.cssText = "position:fixed;inset:0;z-index:9999";
+        document.body.append(cover);
+      });
+      assert.equal((await increase.evaluate(checkReachability)).outcome, "fail");
+      await page.locator("#sheet").evaluate((sheet) => sheet.remove());
       await increase.focus();
       check("Control in an open root", await focusDestination(page), "button");
       const probe = await observeKeyboard(page, {
