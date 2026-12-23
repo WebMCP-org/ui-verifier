@@ -1,4 +1,5 @@
 import ts from "typescript";
+import { inlineLayouts } from "./inline-layouts.ts";
 import { storyNameFromExport, toId } from "storybook/internal/csf";
 import type { Source } from "./source.ts";
 
@@ -53,9 +54,11 @@ export function storyInventory<Book extends string>(
   const stories: Story<Book>[] = [];
   const unsupported: string[] = [];
   const duplicates: string[][] = [];
+  const inline = inlineLayouts();
   const printer = ts.createPrinter({ removeComments: true });
   for (const file of files) {
     const sf = ts.createSourceFile(file.path, file.text, ts.ScriptTarget.Latest);
+    inline.scan(sf);
     const bindings = new Map<string, ts.Expression>();
     const exports = new Map<string, ts.Expression>();
     let meta: ts.Expression | undefined;
@@ -259,5 +262,5 @@ export function storyInventory<Book extends string>(
     }
     duplicates.push(...[...signatures.values()].filter((d) => d.length > 1));
   }
-  return { stories, duplicates, unsupported };
+  return { stories, duplicates, unsupported, inline: inline.report() };
 }

@@ -513,3 +513,46 @@ void test("layout reviews retain story links and skipped IDs without publishing 
     assert.equal(evidence(dir).problems.length, 1);
   }
 });
+
+void test("reuse counts static layouts in JSX and Lit once per source location", () => {
+  const { inline } = storyInventory([
+    {
+      owner: "cart",
+      path: "Card.stories.tsx",
+      text: [
+        "export default {title:'Card'};",
+        'export const Card = {render: () => <div style={{display:"flex", gap:"1rem",}}/>};',
+        'export const Example = {render: () => <div style={ { display: "flex", gap: "1rem" } }/>};',
+        'const sample = { display: "flex", gap: "1rem" };',
+        'const dynamic=<div style={{display:"flex",gap:measure()}}/>;',
+        'const mixed=<div style={{display:"flex",gap:"1rem",...more}}/>;',
+        'const single=<div style={{display:"flex"}}/>;',
+        'const opposite=<div style={{gap:"1rem",display:"flex"}}/>;',
+      ].join("\n"),
+    },
+    {
+      owner: "lit",
+      path: "Cart.stories.ts",
+      text: [
+        'export default {title:"Shop"};',
+        "export const List={render:()=>html`",
+        '<section style="display:flex; gap: 1rem;"></section>',
+        '<!-- <div style="display:flex;gap:1rem"></div> -->',
+        "`};",
+        'const image=html`<div style="display:flex; gap:${space}"></div>`;',
+      ].join("\n"),
+    },
+  ]);
+  assert.equal(inline.checked, 4);
+  assert.equal(inline.repeated.length, 1);
+  const [row] = inline.repeated;
+  assert.equal(row.value, "display: flex; gap: 1rem");
+  assert.deepEqual(
+    row.hits.map((h) => [h.path, h.selector, h.line]),
+    [
+      ["Card.stories.tsx", "div", 2],
+      ["Card.stories.tsx", "div", 3],
+      ["Cart.stories.ts", "section", 3],
+    ],
+  );
+});

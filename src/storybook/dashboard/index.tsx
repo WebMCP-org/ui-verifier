@@ -157,6 +157,7 @@ function Dashboard({ data, book }: { data: Health; book: string }) {
                     <h2>Reuse candidates</h2>
                     <p>
                       {data.styles.repeated.length} identical declaration blocks in multiple files ·{" "}
+                      {data.inventory.inline.repeated.length} repeated inline layouts ·{" "}
                       {data.inventory.duplicates.length} groups of matching story definitions ·{" "}
                       {data.verification.matches.compared
                         ? data.verification.matches.groups.length + " groups of matching viewports"
@@ -215,6 +216,21 @@ function hasCollections(data: Health) {
       data.behavior?.suites,
       data.behavior?.totals,
     ].every(Array.isArray) &&
+    Number.isSafeInteger(data.inventory.inline?.checked) &&
+    data.inventory.inline.checked >= 0 &&
+    Array.isArray(data.inventory.inline.repeated) &&
+    data.inventory.inline.repeated.every(
+      (row) =>
+        typeof row?.value === "string" &&
+        Array.isArray(row.hits) &&
+        row.hits.length >= 2 &&
+        row.hits.every(
+          (hit) =>
+            typeof hit?.path === "string" &&
+            typeof hit.selector === "string" &&
+            Number.isSafeInteger(hit.line),
+        ),
+    ) &&
     (data.layout === undefined ||
       (Number.isSafeInteger(data.layout?.files) &&
         data.layout.files >= 0 &&

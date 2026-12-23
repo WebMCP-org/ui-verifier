@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { browserCoverage } from "./behavior.ts";
 import { readEvidence, type BrowserPlan, type Evidence, type EvidenceOptions } from "./evidence.ts";
-import { storyInventory, type Story } from "./inventory.ts";
+import { storyInventory } from "./inventory.ts";
 import { styleInventory, type StyleOptions } from "./styles.ts";
 import { layoutInventory, type LayoutOptions } from "./layout.ts";
 import type { Source } from "./source.ts";
@@ -24,7 +24,7 @@ export interface HealthReport<Book extends string = string> {
   schemaVersion: 1;
   collectedAt: string;
   revision: string;
-  inventory: { stories: Story<Book>[]; duplicates: string[][]; unsupported: string[] };
+  inventory: ReturnType<typeof storyInventory<Book>>;
   styles: ReturnType<typeof styleInventory>;
   layout?: ReturnType<typeof layoutInventory>;
   verification: Evidence<Book>;

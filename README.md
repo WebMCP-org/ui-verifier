@@ -157,6 +157,8 @@ The checker uses PostCSS, CSS tokens and the TypeScript syntax tree. It reads pl
 
 Choose which exact CSS dimensions share a role. The checker makes no assumption about root font size. A declaration can document an intentional value by naming its token in the immediately preceding comment. The `physical` callback receives the source, selector, property and the comment directly above that declaration. It falls back to a comment immediately above the owning rule so a coordinate pair can share a rationale. Return `review` to keep intentional offsets visible. Use `spacing` to suggest role-specific alternatives and `fillHost` to match class names to an explicit JSX recipe. These are source hints. A matching recipe in a file does not establish the runtime tree. Check wrapping, direction and input behavior in the browser.
 
+**Reuse → Inline** compares complete sequences of two or more layout declarations in story files. It reads inline JSX objects with string values and literal `html` templates. Shared bindings, computed values, mixed visual styles and interpolated templates are outside the count. Use `storyInventory(files, bookFor).inline` for the same numbers and source lines without the UI. Review behavior at narrow widths before consolidating a row into a wrapping utility.
+
 ### Size a centered example
 
 Import the optional canvas rules once in the Storybook preview. They let the centered root and its direct children shrink inside a narrow host. A renderer may insert another element between the canvas and the example. Put `data-story-frame` on the example in that case.
