@@ -323,12 +323,32 @@ try {
 
 // The same library can drive bespoke behavior in a project with one book.
 const directory = process.argv[2];
+// Neither suite can finish opening the shared preview until both are
+// running. A serial implementation fails here rather than silently passing.
+const origins = new Set();
+const opened = Promise.withResolvers();
+let arrivals = 0;
+async function meet(page) {
+  origins.add(new URL(page.url()).origin);
+  if (++arrivals === 2) opened.resolve();
+  const timeout = setTimeout(() => opened.reject(new Error("Expected concurrent suites")), 25000);
+  try {
+    await opened.promise;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
 const { report, exitCode } = await runBrowserMatrix({
   books: { shop: { directory } },
   engines: ["chromium"],
+  concurrency: 2,
+  review(suite, rows) {
+    assert.ok(rows.every((row) => row.suite === suite));
+  },
   suites: {
     reset: async ({ open, check, page }) => {
       await open("shop", "order--repaired");
+      await meet(page);
       const increase = page.getByRole("button", { name: "Increase" });
       assert.equal((await increase.evaluate(checkReachability)).outcome, "pass");
       await increase.evaluate((el) => {
@@ -357,6 +377,7 @@ const { report, exitCode } = await runBrowserMatrix({
     attribution: async ({ page, open }) => {
       for (const id of ["order--original", "order--repaired"]) {
         await open("shop", id);
+        if (id === "order--original") await meet(page);
         const reported = page.waitForEvent("pageerror");
         await page.evaluate(() => {
           for (let i = 0; i < 2; i++) window.reportError(new Error("Same startup error"));
@@ -377,6 +398,7 @@ assert.deepEqual(
   ["pass", "pass", "pass", "pass", "error", "error", "error", "unknown", "fail", "error"],
 );
 assert.equal(exitCode, 3);
+assert.equal(origins.size, 1);
 assert.equal(report.results[0].storyId, "order--repaired");
 assert.deepEqual(
   report.results
