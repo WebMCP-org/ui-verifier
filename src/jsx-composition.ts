@@ -96,14 +96,19 @@ function project({ source, declaration }: Body, contract: JsxComposition) {
   // Unsupported expressions must also account for aliases. For example,
   // rows.map(() => item) can repeat a single locally declared element.
   const inspected = new Map<ts.Node, boolean>();
-  function hasPart(node: ts.Node): boolean {
+  function mayContainPart(node: ts.Node): boolean {
     if (inspected.has(node)) return inspected.get(node)!;
     inspected.set(node, false);
     if (ts.isIdentifier(node)) {
       const ref = declaration(node);
-      if (ref && ts.isVariableDeclaration(ref) && ref.initializer && hasPart(ref.initializer)) {
-        inspected.set(node, true);
-        return true;
+      if (ref && ts.isVariableDeclaration(ref)) {
+        // A later assignment can put a selected element in an empty binding.
+        const fixed =
+          ts.isVariableDeclarationList(ref.parent) && ref.parent.flags & ts.NodeFlags.Const;
+        if (!fixed || (ref.initializer && mayContainPart(ref.initializer))) {
+          inspected.set(node, true);
+          return true;
+        }
       }
     }
     if (
@@ -113,7 +118,7 @@ function project({ source, declaration }: Body, contract: JsxComposition) {
       inspected.set(node, true);
       return true;
     }
-    const found = Boolean(ts.forEachChild(node, hasPart));
+    const found = Boolean(ts.forEachChild(node, mayContainPart));
     inspected.set(node, found);
     return found;
   }
@@ -124,7 +129,11 @@ function project({ source, declaration }: Body, contract: JsxComposition) {
     if (!facts || ts.isJsxText(input)) return;
     requireSyntax(++visits <= 10000, "JSX expansion exceeded 10,000 visits.");
     if (ts.isJsxExpression(input)) {
-      if (input.expression) visit(input.expression, parent, facts);
+      // Data props and opaque siblings in a fragment cannot change the
+      // placement of an explicitly declared tag. Only split on a guard
+      // when its expression contains a part or a possible alias.
+      if (input.expression && mayContainPart(input.expression))
+        visit(input.expression, parent, facts);
       return;
     }
     const node = unwrap(input);
@@ -144,7 +153,7 @@ function project({ source, declaration }: Body, contract: JsxComposition) {
       const attributes = open.attributes.properties;
       for (const [i, attr] of attributes.entries()) {
         if (ts.isJsxSpreadAttribute(attr)) {
-          requireSyntax(!hasPart(attr), "Make JSX inside a spread an explicit named slot.");
+          requireSyntax(!mayContainPart(attr), "Make JSX inside a spread an explicit named slot.");
           continue;
         }
         if (!attr.initializer || ts.isStringLiteral(attr.initializer)) continue;
@@ -205,7 +214,10 @@ function project({ source, declaration }: Body, contract: JsxComposition) {
       const names = new Set<string>();
       for (const property of [...node.properties].reverse()) {
         if (!property.name || ts.isComputedPropertyName(property.name)) {
-          requireSyntax(!hasPart(property), "Use an explicit, statically named object slot.");
+          requireSyntax(
+            !mayContainPart(property),
+            "Use an explicit, statically named object slot.",
+          );
           dynamic = true;
           continue;
         }
@@ -217,7 +229,7 @@ function project({ source, declaration }: Body, contract: JsxComposition) {
           visit(property.initializer, slot(parent, name), facts);
         else if (ts.isShorthandPropertyAssignment(property))
           visit(property.name, slot(parent, name), facts);
-        else requireSyntax(!hasPart(property), "Use a fixed JSX value for " + name + ".");
+        else requireSyntax(!mayContainPart(property), "Use a fixed JSX value for " + name + ".");
         if (parts.length > before)
           requireSyntax(
             !dynamic && !names.has(name),
@@ -229,7 +241,7 @@ function project({ source, declaration }: Body, contract: JsxComposition) {
       for (const element of node.elements) visit(element, parent, facts);
     } else {
       requireSyntax(
-        !hasPart(node),
+        !mayContainPart(node),
         "A declared part occurs in unsupported " + K[node.kind] + ". Extract a fixed JSX slot.",
       );
       if (!parent.owner && node.kind !== K.NullKeyword && node.kind !== K.FalseKeyword)

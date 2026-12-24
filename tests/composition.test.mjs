@@ -107,6 +107,25 @@ void test("projects early returns, nested object slots, dotted tags and literal 
   assert.equal(result.coverage.checked, 4);
 });
 
+void test("only guards that can place a declared part contribute cases", () => {
+  const layout = `function View({ busy, record, live }) {
+    const item = <Item />;
+    const labels = () => {
+      const names = [];
+      for (const entry of record) names.push(entry.name);
+      return names;
+    };
+    return <>
+      <Shell labels={labels} label={busy && record ? "Working" : "Ready"}>{item}</Shell>
+      {record && busy ? live : null}
+    </>;
+  }`;
+  const result = verify(layout, shell);
+  assert.equal(result.outcome, "pass");
+  assert.equal(result.coverage.checked, 1);
+  assert.equal(verify(layout.replace("? live", "? item"), shell).outcome, "unknown");
+});
+
 void test("unsupported multiplicity or a slot override cannot silently earn a pass", () => {
   for (const text of [
     "<Item/>{rows.map(x=><Item key={x}/>)}",
@@ -190,6 +209,7 @@ void test("aliases inside dynamic output and overwritten object or children slot
     "const View = () => {const item = <Item/>; const slots={children:item}; return <Shell {...slots} />;}",
     "const View = () => <Shell children={<Item/>}>Replaced</Shell>;",
     "function View(){ let content; if(ready)content=<Item/>;return <Shell>{content}</Shell>; }",
+    "function View(){ let extra; if(ready)extra=<Item/>;return <Shell><Item/>{other ? extra : null}</Shell>; }",
   ])
     assert.equal(verify(text, shell).outcome, "unknown", text);
   const bar = {
