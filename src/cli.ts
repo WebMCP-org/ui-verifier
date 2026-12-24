@@ -53,13 +53,18 @@ try {
         "verify-ui check <file.tsx> [--inputs]",
         "verify-ui stories <storybook-static> [--story <id> ...] [--filter <pattern>] [--width <px>] [--height <px>] [--theme dark|light] [--initial] [--motion reduce|no-preference] [--forced-colors] [--fingerprint] [--sandbox-assets <directory> ...] [--workers <count>] [--timeout <ms>]",
         "verify-ui html <file.html> [--manifest <file.json> ...] [--tokens <file.css> ...] [--oxlint <report.json>] [--preset <name-or-file>]",
+        "verify-ui composition <component.tsx> --contract <slots.json> [--preset <name-or-file>]",
         "verify-ui contract <schema.json> --fixtures <data.json> [--preset <name-or-file>]",
         "Append --json to emit machine-readable evidence. Exit 0 success, 1 required failure, 2 required unknown, 3 error.",
       ].join("\n"),
     );
-  } else if (command === "contract" && file && !file.startsWith("--")) {
-    const { serviceCommand } = await import("./service-command.ts");
-    process.exitCode = await serviceCommand(file, flags);
+  } else if (
+    (command === "contract" || command === "composition") &&
+    file &&
+    !file.startsWith("--")
+  ) {
+    const { contractCommand } = await import("./contract-command.ts");
+    process.exitCode = await contractCommand(command, file, flags);
   } else if (command === "stories" && file && !file.startsWith("--")) {
     const { stories } = await import("./stories.ts");
     process.exitCode = await stories(file, flags);

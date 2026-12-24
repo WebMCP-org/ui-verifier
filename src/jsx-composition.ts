@@ -1,0 +1,308 @@
+import ts from "typescript";
+import {
+  compositionRule,
+  verifyComposition,
+  type Composition,
+  type LocatedPart,
+} from "./composition.ts";
+import type { Finding } from "./report.ts";
+import { parseTsx } from "./tsx.ts";
+
+export interface JsxComposition extends Composition {
+  /** The named, top-level function or arrow returning the JSX. */
+  component: string;
+  maxCases?: number;
+}
+
+class Unsupported extends Error {}
+function requireSyntax(value: unknown, reason: string): asserts value {
+  if (!value) throw new Unsupported(reason);
+}
+
+function unwrap(node: ts.Expression) {
+  while (
+    ts.isParenthesizedExpression(node) ||
+    ts.isAsExpression(node) ||
+    ts.isSatisfiesExpression(node) ||
+    ts.isNonNullExpression(node)
+  )
+    node = node.expression;
+  return node;
+}
+
+function componentBody(file: ts.SourceFile, name: string) {
+  const bodies: ts.ConciseBody[] = [];
+  for (const statement of file.statements) {
+    if (ts.isFunctionDeclaration(statement) && statement.name?.text === name && statement.body)
+      bodies.push(statement.body);
+    if (!ts.isVariableStatement(statement)) continue;
+    for (const d of statement.declarationList.declarations) {
+      if (!ts.isIdentifier(d.name) || d.name.text !== name || !d.initializer) continue;
+      const value = unwrap(d.initializer);
+      if (ts.isArrowFunction(value) || ts.isFunctionExpression(value)) bodies.push(value.body);
+    }
+  }
+  requireSyntax(bodies.length === 1, "Choose one top-level function or arrow named " + name + ".");
+  return bodies[0];
+}
+
+type Facts = Readonly<Record<string, boolean>>;
+const K = ts.SyntaxKind;
+const printer = ts.createPrinter({ removeComments: true });
+function condition(expr: ts.Expression, truth: boolean, facts: Facts): Facts | null {
+  const node = unwrap(expr);
+  if (ts.isPrefixUnaryExpression(node) && node.operator === K.ExclamationToken)
+    return condition(node.operand, !truth, facts);
+  if (node.kind === K.TrueKeyword || node.kind === K.FalseKeyword)
+    return (node.kind === K.TrueKeyword) === truth ? facts : null;
+  const path = (value: ts.Expression): boolean =>
+    ts.isIdentifier(value) ||
+    (ts.isPropertyAccessExpression(value) && !value.questionDotToken && path(value.expression));
+  const term = (value: ts.Expression) =>
+    path(value) ||
+    ts.isStringLiteral(value) ||
+    ts.isNumericLiteral(value) ||
+    value.kind === K.NullKeyword;
+  requireSyntax(
+    path(node) ||
+      (ts.isBinaryExpression(node) &&
+        [K.EqualsEqualsEqualsToken, K.ExclamationEqualsEqualsToken, K.InKeyword].includes(
+          node.operatorToken.kind,
+        ) &&
+        term(node.left) &&
+        term(node.right)),
+    "Use a stable named condition instead of " + node.getText().slice(0, 80) + ".",
+  );
+  const name = printer.printNode(ts.EmitHint.Expression, node, node.getSourceFile());
+  if (Object.hasOwn(facts, name) && facts[name] !== truth) return null;
+  return { ...facts, [name]: truth };
+}
+
+type Body = {
+  source: ts.SourceFile;
+  declaration: (node: ts.Identifier) => ts.Declaration | undefined;
+};
+type Parent = { owner?: string; slot?: string };
+
+/** Project explicit JSX occurrences from the return expression. Slot edges
+ * cross fragments, parentheses and local const references. Never invoke a
+ * component, imported helper, getter or render callback. */
+function project({ source, declaration }: Body, contract: JsxComposition) {
+  const body = componentBody(source, contract.component);
+  const parts: LocatedPart[] = [];
+  const resolving = new Set<ts.Declaration>();
+  let visits = 0;
+  const interesting = new Set(contract.parts.map((p) => p.part));
+  // Unsupported expressions must also account for aliases. For example,
+  // rows.map(() => item) can repeat a single locally declared element.
+  const inspected = new Map<ts.Node, boolean>();
+  function hasPart(node: ts.Node): boolean {
+    if (inspected.has(node)) return inspected.get(node)!;
+    inspected.set(node, false);
+    if (ts.isIdentifier(node)) {
+      const ref = declaration(node);
+      if (ref && ts.isVariableDeclaration(ref) && ref.initializer && hasPart(ref.initializer)) {
+        inspected.set(node, true);
+        return true;
+      }
+    }
+    if (
+      (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+      interesting.has(node.tagName.getText())
+    ) {
+      inspected.set(node, true);
+      return true;
+    }
+    const found = Boolean(ts.forEachChild(node, hasPart));
+    inspected.set(node, found);
+    return found;
+  }
+  function slot(parent: Parent, name: string): Parent {
+    return { ...parent, slot: parent.slot ? parent.slot + "." + name : name };
+  }
+  function visit(input: ts.Expression | ts.JsxChild, parent: Parent, facts: Facts | null) {
+    if (!facts || ts.isJsxText(input)) return;
+    requireSyntax(++visits <= 10000, "JSX expansion exceeded 10,000 visits.");
+    if (ts.isJsxExpression(input)) {
+      if (input.expression) visit(input.expression, parent, facts);
+      return;
+    }
+    const node = unwrap(input);
+    if (ts.isJsxFragment(node)) {
+      for (const child of node.children) visit(child, parent, facts);
+    } else if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) {
+      const open = ts.isJsxElement(node) ? node.openingElement : node;
+      const part = open.tagName.getText();
+      const { line, character } = source.getLineAndCharacterOfPosition(open.getStart());
+      if (interesting.has(part))
+        parts.push({
+          ...parent,
+          part,
+          when: facts,
+          source: { line: line + 1, column: character + 1 },
+        });
+      const attributes = open.attributes.properties;
+      for (const [i, attr] of attributes.entries()) {
+        if (ts.isJsxSpreadAttribute(attr)) {
+          requireSyntax(!hasPart(attr), "Make JSX inside a spread an explicit named slot.");
+          continue;
+        }
+        if (!attr.initializer || ts.isStringLiteral(attr.initializer)) continue;
+        const before = parts.length;
+        const name = attr.name.getText();
+        visit(attr.initializer, { owner: part, slot: name }, facts);
+        if (parts.length > before) {
+          const replaced =
+            name === "children" &&
+            ts.isJsxElement(node) &&
+            node.children.some((child) =>
+              ts.isJsxText(child)
+                ? Boolean(child.text.trim())
+                : !ts.isJsxExpression(child) || Boolean(child.expression),
+            );
+          requireSyntax(!replaced, "Element children replace the explicit children slot.");
+          requireSyntax(
+            !attributes
+              .slice(i + 1)
+              .some((a) => ts.isJsxSpreadAttribute(a) || a.name.getText() === name),
+            "A later attribute may overwrite the " + name + " slot.",
+          );
+        }
+      }
+      if (ts.isJsxElement(node))
+        for (const child of node.children) visit(child, { owner: part }, facts);
+    } else if (ts.isConditionalExpression(node)) {
+      visit(node.whenTrue, parent, condition(node.condition, true, facts));
+      visit(node.whenFalse, parent, condition(node.condition, false, facts));
+    } else if (
+      ts.isBinaryExpression(node) &&
+      node.operatorToken.kind === K.AmpersandAmpersandToken
+    ) {
+      visit(node.right, parent, condition(node.left, true, facts));
+    } else if (ts.isIdentifier(node)) {
+      const value = declaration(node);
+      if (!value || !ts.isVariableDeclaration(value) || !ts.isIdentifier(value.name)) {
+        requireSyntax(
+          parent.owner || node.text === "undefined",
+          "Return explicit JSX for the component root.",
+        );
+        return;
+      }
+      requireSyntax(!resolving.has(value), "Recursive slot value " + node.text + ".");
+      requireSyntax(
+        value.initializer &&
+          ts.isVariableDeclarationList(value.parent) &&
+          value.parent.flags & ts.NodeFlags.Const,
+        "Use a local const for " + node.text + ".",
+      );
+      resolving.add(value);
+      visit(value.initializer, parent, facts);
+      resolving.delete(value);
+    } else if (ts.isObjectLiteralExpression(node) && parent.slot) {
+      // Work backwards to detect overwritten slots, including writes
+      // through later spreads and computed names.
+      let dynamic = false;
+      const names = new Set<string>();
+      for (const property of [...node.properties].reverse()) {
+        if (!property.name || ts.isComputedPropertyName(property.name)) {
+          requireSyntax(!hasPart(property), "Use an explicit, statically named object slot.");
+          dynamic = true;
+          continue;
+        }
+        const name = ts.isStringLiteral(property.name)
+          ? property.name.text
+          : property.name.getText();
+        const before = parts.length;
+        if (ts.isPropertyAssignment(property))
+          visit(property.initializer, slot(parent, name), facts);
+        else if (ts.isShorthandPropertyAssignment(property))
+          visit(property.name, slot(parent, name), facts);
+        else requireSyntax(!hasPart(property), "Use a fixed JSX value for " + name + ".");
+        if (parts.length > before)
+          requireSyntax(
+            !dynamic && !names.has(name),
+            "A later property may overwrite " + name + ".",
+          );
+        names.add(name);
+      }
+    } else if (ts.isArrayLiteralExpression(node)) {
+      for (const element of node.elements) visit(element, parent, facts);
+    } else {
+      requireSyntax(
+        !hasPart(node),
+        "A declared part occurs in unsupported " + K[node.kind] + ". Extract a fixed JSX slot.",
+      );
+      if (!parent.owner && node.kind !== K.NullKeyword && node.kind !== K.FalseKeyword)
+        throw new Unsupported("Return explicit JSX for the component root.");
+    }
+  }
+  function returns(node: ts.Node): boolean {
+    return (
+      ts.isReturnStatement(node) ||
+      (!ts.isFunctionLike(node) && Boolean(ts.forEachChild(node, returns)))
+    );
+  }
+  if (!ts.isBlock(body)) visit(body, {}, {});
+  else {
+    let facts: Facts | null = {};
+    let returned = false;
+    for (const statement of body.statements) {
+      if (facts === null) break;
+      if (ts.isReturnStatement(statement)) {
+        if (statement.expression) visit(statement.expression, {}, facts);
+        returned = true;
+        break;
+      }
+      if (!returns(statement)) continue;
+      requireSyntax(
+        ts.isIfStatement(statement) && !statement.elseStatement,
+        "Use an early return or a conditional expression.",
+      );
+      const arm = statement.thenStatement;
+      const branch = ts.isBlock(arm) && arm.statements.length === 1 ? arm.statements[0] : arm;
+      requireSyntax(ts.isReturnStatement(branch), "Expected a single guarded return.");
+      if (branch.expression)
+        visit(branch.expression, {}, condition(statement.expression, true, facts));
+      facts = condition(statement.expression, false, facts);
+    }
+    requireSyntax(returned, "The component needs a final return.");
+  }
+  return parts;
+}
+
+export function checkJsxComposition(
+  text: string,
+  subject: string,
+  contract: JsxComposition,
+): Finding {
+  const base = {
+    ruleId: compositionRule,
+    subject,
+    scope: "explicit JSX slots",
+    method: "formula" as const,
+  };
+  try {
+    if (!contract?.component?.trim() || !Array.isArray(contract.parts))
+      throw new Error("Supply a component and its declared parts.");
+    const parsed = parseTsx(text);
+    if ("error" in parsed) throw new Error(parsed.error);
+    const model = project(parsed, contract);
+    const result = verifyComposition(subject, contract, model, contract.maxCases);
+    return {
+      ...result,
+      scope: base.scope + " of " + contract.component,
+      assumptions: [
+        ...(result.assumptions ?? []),
+        "Only named JSX written in this return tree and its const aliases is checked. Component internals and external values are opaque.",
+      ],
+    };
+  } catch (error) {
+    const unsupported = error instanceof Unsupported;
+    return {
+      ...base,
+      outcome: unsupported ? "unknown" : "error",
+      summary: unsupported ? "Unsupported composition." : "Invalid composition input.",
+      reason: (error as Error).message,
+    };
+  }
+}

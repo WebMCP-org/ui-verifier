@@ -257,6 +257,14 @@ export const recommended: Preset = {
       "Compare each step with the specified public state.",
     ),
     rule(
+      "composition",
+      "Design system",
+      "composition",
+      "component",
+      "Named parts occur exactly once in their declared slots when required and are absent otherwise.",
+      "Check the owner, slot and condition in the counterexample. Verify the rendered result separately.",
+    ),
+    rule(
       "RC01",
       "Rendering",
       "react-source",
@@ -344,6 +352,7 @@ export const recommended: Preset = {
     EV02: "error",
     EV04: "error",
     CV01: "error",
+    composition: "error",
     RC01: "error",
     ST08: "error",
     FC01: "error",

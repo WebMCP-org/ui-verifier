@@ -1,5 +1,6 @@
 export * from "./policy.ts";
 export * from "./report.ts";
+export * from "./composition.ts";
 export * from "./quantity.ts";
 export { recommended } from "./recommended.ts";
 export * from "./performance.ts";

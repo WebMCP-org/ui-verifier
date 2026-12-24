@@ -21,6 +21,7 @@
   "exports": {
     ".": "./dist/index.js",
     "./react": "./dist/react-memo.js",
+    "./composition": "./dist/jsx-composition.js",
     "./web": "./dist/web.js",
     "./sigvelo": "./dist/sigvelo.js",
     "./storybook": "./dist/storybook/preset.js",

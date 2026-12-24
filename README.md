@@ -89,6 +89,71 @@ Repeat `--story` or select a substring with `--filter`. The standalone defaults 
 
 The CLI serves a trusted static build on loopback. Every story gets a fresh Chromium context. External HTTP requests are blocked and counted, and service workers are disabled. Provide local assets and deterministic fixtures. A successful render alone does not exercise an interaction. The report distinguishes `rendered`, `initial`, `played` and `failed`. The runner checks the render phases as well as Storybook's final status. See [Storybook interaction tests](https://storybook.js.org/docs/writing-tests/interaction-testing).
 
+## Check how parts fit together
+
+Suppose a signed-out account needs one login in the shell. For a signed-in account the profile belongs in the shell's panel and the login must disappear. Save the contract as `account.json`.
+
+```json
+{
+  "id": "account",
+  "version": "1",
+  "component": "Account",
+  "parts": [
+    { "part": "Shell" },
+    { "part": "Login", "owner": "Shell", "when": { "signedIn": false } },
+    { "part": "Profile", "owner": "Shell", "slot": "panel", "when": { "signedIn": true } }
+  ]
+}
+```
+
+```sh
+pnpm exec verify-ui composition src/Account.tsx --contract account.json --json
+```
+
+The [source adapter](./src/jsx-composition.ts) reads TSX without importing the app. Each named part must occur exactly once at its declared owner and slot whenever all its conditions hold. Otherwise it must be absent. Leave out `owner` for a root and `slot` for ordinary children. Include every owner as a part. Extra occurrences elsewhere fail. A component with two independently owned copies needs a smaller contract at the repeated component boundary.
+
+The [checker](./src/composition.ts) enumerates every assignment to the independent predicates in the contract and projected return tree. A misplaced profile produces a witness such as `signedIn=true`, expected `Shell.panel`, observed `Shell.children`. Among failing assignments it reports one with the fewest true conditions. Predicate combinations can include states the app cannot reach. A pass proves the stated placement property of this finite model.
+
+- Use a named top-level function or arrow, a final return, and optional guarded early returns. The projection follows fragments, constant JSX values, arrays, explicit JSX props and object fields such as `bar.actions`. Tags use their local JSX names.
+- Name conditions as they appear in TypeScript, for example `viewer`, `items.length` or `view.kind === "home"`. Negation flips the value of the same predicate. The checker assumes a predicate stays stable during one evaluation.
+- Runtime values, component internals and the contents of an imported helper are outside the source claim. A declared tag under unsupported control flow, an ambiguous slot override or a budget overrun returns `unknown`. The default is 256 assignments. Set `maxCases` up to 4,096 on a source contract.
+- A malformed contract, missing owner or ownership cycle is a configuration error. The [tests](./tests/composition.test.mjs) include negative examples.
+
+For a second, independent observation, give the Storybook target a rendered contract. Here the panel becomes a real section in the DOM. Transparent layout wrappers can sit between named parts. This example observes only the signed-in story.
+
+```ts
+import account from "./account.json";
+
+const targets = {
+  "account--signed-in": {
+    composition: [{ file: "src/Account.tsx", contract: account }],
+    renderedComposition: [
+      {
+        id: "account-panel",
+        version: "1",
+        selectors: {
+          shell: '[data-slot="account"]',
+          panel: '[data-slot="panel"]',
+          profile: '[data-slot="profile"]',
+          login: '[data-slot="login"]',
+        },
+        parts: [
+          { part: "shell" },
+          { part: "panel", owner: "shell" },
+          { part: "profile", owner: "panel", when: { signedIn: true } },
+          { part: "login", owner: "shell", when: { signedIn: false } },
+        ],
+        facts: { signedIn: true },
+      },
+    ],
+  },
+};
+```
+
+The [browser adapter](./src/composition-dom.ts) checks the mounted canvas, including hidden elements. It follows open shadow roots and assigned slots, counting a distributed child once. Use `openRoots` for the names of hosts whose shadow trees are required, and `scope: "document"` to include portals. A portal outside its trigger has its own physical owner. A missing selector, required shadow tree or condition leaves the observation unknown. Overlapping selectors are ambiguous and produce an error.
+
+Play functions can also call `checkRenderedComposition(canvasElement, id, contract)` from `@mcp-b/ui-verifier/web` before and after an action. Verify focus, reachability, visible text and outcomes separately. See the [packed multi-renderer example](./tests/consumer/.storybook/main.ts) for a native slot and a React form.
+
 ## Add a health page
 
 The project chooses the sources, ownership, book IDs and token prefix. Supply a `viteFinal` hook in the existing Storybook config. Keep `health.json` in the same directory as the preview. In development the plugin recomputes on request, sharing work across concurrent readers. A static build captures one snapshot.

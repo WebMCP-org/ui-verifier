@@ -19,6 +19,7 @@ import {
   checkReferences,
   checkAxe,
 } from "../web.ts";
+import { checkRenderedComposition } from "../composition-dom.ts";
 import { checkShadow } from "../shadow.ts";
 import { checkElements } from "../elements.ts";
 import { replayQuantity } from "../quantity.ts";
@@ -73,6 +74,9 @@ function ready(storyId: string, stage: Stage, completion: Finding[]) {
       const findings = [...inputs.evidence, ...(target?.evidence ?? []), ...completion];
       const { rules } = policy;
       const enabled = (name: string) => rules[name] && rules[name].severity !== "off";
+      if (enabled("composition"))
+        for (const contract of target?.renderedComposition ?? [])
+          findings.push(checkRenderedComposition(root, storyId, contract));
       if (enabled("canvas")) findings.push(checkCanvas(root));
       if (enabled("LY01")) findings.push(checkLayout(document, rules.LY01.limit ?? 0));
       for (const id of ["LY03", "LY06"] as const) {

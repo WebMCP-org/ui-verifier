@@ -1,3 +1,4 @@
+import type { RenderedComposition } from "../composition-dom.ts";
 import { type CommitTarget, validateCommits } from "../commit.ts";
 import type { SearchTarget } from "../search-dom.ts";
 import { checkService } from "../service.ts";
@@ -7,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
 import type { ActionTarget } from "../action.ts";
 import { checkMemo, type Scope } from "../react-memo.ts";
+import { checkJsxComposition, type JsxComposition } from "../jsx-composition.ts";
 import type { Preset, Policy } from "../policy.ts";
 import type { Finding } from "../report.ts";
 import { recommended } from "../recommended.ts";
@@ -17,6 +19,8 @@ import type { QuantityTarget } from "../quantity-dom.ts";
 export interface Target {
   service?: { contract: string; fixtures: string };
   memo?: { file: string; scope?: Scope };
+  composition?: { file: string; contract: JsxComposition }[];
+  renderedComposition?: RenderedComposition[];
   action?: ActionTarget;
   search?: SearchTarget;
   commits?: CommitTarget;
@@ -47,6 +51,7 @@ export interface Inputs {
       search?: SearchTarget;
       commits?: CommitTarget;
       shadow?: ShadowTarget;
+      renderedComposition?: RenderedComposition[];
       quantity?: QuantityTarget;
       evidence: Finding[];
       revision: string;
@@ -104,7 +109,20 @@ export function collect(
   };
   for (const [
     storyId,
-    { memo, action, policy, quantity, model, files, shadow, search, service, commits },
+    {
+      memo,
+      composition,
+      renderedComposition,
+      action,
+      policy,
+      quantity,
+      model,
+      files,
+      shadow,
+      search,
+      service,
+      commits,
+    },
   ] of Object.entries(targets)) {
     if (!storyId.trim() || Object.hasOwn(Object.prototype, storyId))
       throw new Error("Invalid story target.");
@@ -142,6 +160,28 @@ export function collect(
         });
       }
     }
+    for (const entry of composition ?? []) {
+      const file = resolve(root, entry.file);
+      const subject = relative(root, file).split(sep).join("/");
+      watch(file);
+      let text;
+      try {
+        text = readFileSync(file, "utf8");
+      } catch {
+        evidence.push({
+          ruleId: "composition",
+          method: "formula",
+          scope: "explicit JSX slots",
+          subject,
+          outcome: "unknown",
+          summary: "Composition source unavailable.",
+          reason: "Check the configured component path.",
+        });
+        continue;
+      }
+      sources.push(revision(text));
+      evidence.push(checkJsxComposition(text, subject, entry.contract));
+    }
     if (service) {
       const read = (path: string) => {
         const file = resolve(root, path);
@@ -159,6 +199,7 @@ export function collect(
       action,
       commits,
       shadow,
+      renderedComposition,
       search,
       quantity,
       evidence,
@@ -168,6 +209,8 @@ export function collect(
           action,
           source,
           memo,
+          composition,
+          renderedComposition,
           quantity,
           evidence,
           sources,

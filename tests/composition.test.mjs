@@ -1,0 +1,211 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { checkComposition, verifyComposition } from "../src/composition.ts";
+import { checkJsxComposition } from "../src/jsx-composition.ts";
+import { collect } from "../src/storybook/inputs.ts";
+import { report } from "../src/report.ts";
+
+const account = {
+  id: "account",
+  version: "1",
+  component: "Account",
+  parts: [
+    { part: "Shell" },
+    { part: "Login", owner: "Shell", when: { signedIn: false } },
+    { part: "Profile", owner: "Shell", slot: "panel", when: { signedIn: true } },
+  ],
+};
+const source = `function Account({signedIn}) {
+  const panel = <Profile />;
+  return <Shell panel={signedIn ? panel : null}>
+    {!signedIn && <Login />}
+  </Shell>;
+}`;
+const verify = (text, contract = account) => checkJsxComposition(text, "account.tsx", contract);
+const shell = {
+  id: "shell",
+  version: "1",
+  component: "View",
+  parts: [{ part: "Shell" }, { part: "Item", owner: "Shell" }],
+};
+const view = (content) => verify("const View = () => (<Shell>" + content + "</Shell>);", shell);
+
+void test("exhausts independent guard assignments, including a part reused in different slots", () => {
+  const contract = {
+    ...shell,
+    parts: [
+      { part: "Shell" },
+      { part: "Item", owner: "Shell", when: { nested: false } },
+      { part: "Card", owner: "Shell", when: { nested: true } },
+      { part: "Item", owner: "Card", slot: "content", when: { nested: true } },
+    ],
+  };
+  const src = `export const View = ({nested}) => {
+    const item=<Item/>;
+    return <Shell>{nested ? <Card content={item}/> : <>{item}</>}</Shell>;
+  }`;
+  const result = verify(src, contract);
+  assert.equal(result.outcome, "pass");
+  assert.deepEqual(result.coverage, { predicates: 1, checked: 2, failed: 0, parts: 3 });
+  const broken = verify(src.replace("content=", "footer="), contract);
+  assert.equal(broken.outcome, "fail");
+  assert.deepEqual(broken.witness, {
+    facts: { nested: true },
+    part: "Item",
+    expected: ["Card.content"],
+    observed: ["Card.footer"],
+  });
+  assert.equal(broken.coverage.failed, 1);
+});
+
+void test("missing, duplicate and displaced parts are distinct counterexamples", () => {
+  const missing = verify(source.replace("<Login />", "null"));
+  assert.deepEqual(missing.witness, {
+    facts: { signedIn: false },
+    part: "Login",
+    expected: ["Shell.children"],
+    observed: [],
+  });
+  const extra = view("<Item/>{active && <Item/>}{shown && <Item/>}");
+  assert.equal(extra.coverage.checked, 4);
+  assert.equal(extra.coverage.failed, 3);
+  assert.deepEqual(extra.witness.facts, { active: true, shown: false });
+  assert.deepEqual(extra.witness.observed, ["Shell.children", "Shell.children"]);
+  assert.equal(extra.source.line, 1);
+  assert.deepEqual(view("<Group><Item/></Group>").witness.observed, ["Group.children"]);
+  const leak = verify(source.replace("!signedIn && ", ""));
+  assert.equal(leak.coverage.failed, 1);
+  assert.deepEqual(leak.witness.expected, []);
+  assert.deepEqual(leak.witness.facts, { signedIn: true });
+});
+
+void test("projects early returns, nested object slots, dotted tags and literal branches", () => {
+  const contract = {
+    ...shell,
+    parts: [
+      { part: "Guest", when: { employee: false } },
+      { part: "Panel.Root", when: { employee: true } },
+      {
+        part: "Item",
+        owner: "Panel.Root",
+        slot: "bar.actions",
+        when: { employee: true, "employee.ready": true },
+      },
+    ],
+  };
+  const result = verify(
+    `function View({employee}) {
+    if (!employee) { return <Guest/>; }
+    return <Panel.Root bar={{actions: employee.ready && <><Item/>{false && <Item/>}</>}}/>;
+  }`,
+    contract,
+  );
+  assert.equal(result.outcome, "pass");
+  assert.equal(result.coverage.checked, 4);
+});
+
+void test("unsupported multiplicity or a slot override cannot silently earn a pass", () => {
+  for (const text of [
+    "<Item/>{rows.map(x=><Item key={x}/>)}",
+    "{isReady() && <Item/>}",
+    "{show?.current ? <Item/> : null}",
+  ])
+    assert.equal(view(text).outcome, "unknown");
+  assert.equal(verify(source.replace(" : null}>", " : null} {...overrides}>")).outcome, "unknown");
+  assert.equal(verify("function Account(){return helper()}").outcome, "unknown");
+  assert.equal(verify("function Other(){return null}").outcome, "unknown");
+  assert.equal(verify("function Account( {").outcome, "error");
+  const tight = verify(source, { ...account, maxCases: 1 });
+  assert.equal(tight.outcome, "unknown");
+  assert.equal(tight.coverage.checked, 0);
+});
+
+void test("invalid ownership, malformed facts and circular contracts cannot validate themselves", () => {
+  for (const parts of [
+    [],
+    [{ part: "Screen", when: { show: 1 } }],
+    [{ part: "Screen", ower: "Shell" }],
+    [{ part: "Header", owner: "Missing" }],
+    [{ part: "Screen" }, { part: "Screen", when: { hidden: true } }],
+    [
+      { part: "A", owner: "B" },
+      { part: "B", owner: "A" },
+    ],
+  ])
+    assert.equal(verifyComposition("test", { ...shell, parts }, parts).outcome, "error");
+});
+
+void test("browser observations require the declared state and count all occurrences within the scope", () => {
+  const tree = [{ part: "Shell" }, { part: "Login", owner: "Shell" }];
+  assert.equal(checkComposition("phone", account, tree).outcome, "unknown");
+  const seen = (items) => checkComposition("phone", account, items, { signedIn: false });
+  assert.equal(seen(tree).method, "browser");
+  assert.equal(seen(tree).outcome, "pass");
+  assert.equal(seen([...tree, { part: "Login" }]).outcome, "fail");
+  assert.equal(seen([...tree, { part: "Other" }]).outcome, "pass");
+  assert.equal(seen([...tree, { part: "Shell" }]).outcome, "fail");
+});
+
+void test("the Storybook input watches the contract source and reports missing evidence with its own CI decision", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "layout-contract-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const path = join(root, "account.tsx");
+  const run = (contract = account) => {
+    const watched = [];
+    const { defaults, targets } = collect(
+      { targets: { login: { composition: [{ file: "account.tsx", contract }] } } },
+      root,
+      (f) => watched.push(f),
+    );
+    assert.deepEqual(watched, [path]);
+    const { revision: inputRevision, evidence } = targets.login;
+    return report(
+      { storyId: "login", runId: "test", inputRevision },
+      defaults.policy,
+      defaults.revision,
+      evidence,
+      {},
+    );
+  };
+  assert.equal(run().exitCode, 2);
+  writeFileSync(path, source);
+  const pass = run();
+  assert.equal(pass.exitCode, 0);
+  assert.equal(pass.findings[0].ruleId, "composition");
+  assert.notEqual(pass.inputRevision, run({ ...account, version: "2" }).inputRevision);
+  writeFileSync(path, "// new input\n" + source);
+  assert.notEqual(pass.inputRevision, run().inputRevision);
+  writeFileSync(path, source.replace("<Login />", "null"));
+  assert.equal(run().exitCode, 1);
+  writeFileSync(path, "function Account(");
+  assert.equal(run().exitCode, 3);
+});
+
+void test("aliases inside dynamic output and overwritten object or children slots stay inconclusive", () => {
+  for (const text of [
+    "const View = () => {const item = <Item/>; return <Shell><Item/>{rows.map(() => item)}</Shell>;}",
+    "const View = () => {const item = <Item/>; const slots={children:item}; return <Shell {...slots} />;}",
+    "const View = () => <Shell children={<Item/>}>Replaced</Shell>;",
+    "function View(){ let content; if(ready)content=<Item/>;return <Shell>{content}</Shell>; }",
+  ])
+    assert.equal(verify(text, shell).outcome, "unknown", text);
+  const bar = {
+    ...shell,
+    parts: [{ part: "Shell" }, { part: "Item", owner: "Shell", slot: "bar.start" }],
+  };
+  assert.equal(
+    verify("const View = () => <Shell bar={{ start:<Item/>, ...other }} />;", bar).outcome,
+    "unknown",
+  );
+  assert.equal(
+    verify("const View = () => <Shell bar={{ 'start':<Item/> }} />;", bar).outcome,
+    "pass",
+  );
+  assert.equal(
+    verify("const View = () => <Shell bar={{ start:<Item/>, start:null }} />;", bar).outcome,
+    "unknown",
+  );
+});

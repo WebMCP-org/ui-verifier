@@ -1,4 +1,9 @@
 export {
+  checkRenderedComposition,
+  readParts,
+  type RenderedComposition,
+} from "./composition-dom.ts";
+export {
   checkReachability,
   checkKeyboardOutline,
   captureOutline,

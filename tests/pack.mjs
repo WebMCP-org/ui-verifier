@@ -213,6 +213,33 @@ function fromTarball() {
     "bundler",
     "public-api.ts",
   ]);
+  const slots = {
+    component: "Cart",
+    id: "order-form",
+    version: "1",
+    parts: [
+      { part: "form" },
+      { part: "fieldset", owner: "form" },
+      { part: "legend", owner: "fieldset" },
+    ],
+  };
+  function compositionCheck(contract, code) {
+    writeFileSync(join(consumer, "contract.json"), JSON.stringify(contract));
+    const json = run(
+      consumer,
+      "node_modules/.bin/verify-ui",
+      ["composition", "Cart.tsx", "--contract", "contract.json", "--json"],
+      code,
+    );
+    return JSON.parse(json).findings[0];
+  }
+  assert.equal(compositionCheck(slots, 0).outcome, "pass");
+  assert.deepEqual(
+    compositionCheck({ ...slots, parts: [...slots.parts, { part: "footer", owner: "form" }] }, 1)
+      .witness.expected,
+    ["form.children"],
+  );
+  assert.equal(compositionCheck({ ...slots, component: "Unknown" }, 2).outcome, "unknown");
   const reports = [];
   for (const renderer of ["native", "react"]) {
     env.RENDERER = renderer;
@@ -240,6 +267,19 @@ function fromTarball() {
     const [original, fixed] = result.reports;
     const check = (run, id, method = "browser") =>
       run.findings.find((f) => f.ruleId === id && f.method === method);
+    assert.equal(check(fixed, "composition").outcome, "pass");
+    if (renderer === "native") {
+      const missing = check(original, "composition");
+      assert.equal(missing.outcome, "fail");
+      assert.deepEqual(missing.witness, {
+        facts: {},
+        part: "help",
+        expected: ["counter.help"],
+        observed: [],
+      });
+    } else {
+      assert.equal(check(fixed, "composition", "formula").outcome, "pass");
+    }
     const failed = check(original, "FC01");
     assert.equal(failed.outcome, "fail");
     assert.deepEqual(failed.steps, ["increment", "reset"]);

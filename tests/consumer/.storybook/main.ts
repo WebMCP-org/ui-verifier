@@ -10,6 +10,42 @@ const shadow = {
   slots: ["help"],
   event: { trigger: "#review", name: "order-review" },
 };
+const composition = native
+  ? []
+  : [
+      {
+        file: "Cart.tsx",
+        contract: {
+          id: "checkout",
+          version: "1",
+          component: "Cart",
+          parts: [
+            { part: "form" },
+            { part: "fieldset", owner: "form" },
+            { part: "legend", owner: "fieldset" },
+          ],
+        },
+      },
+    ];
+const renderedComposition = [
+  {
+    id: "order-controls",
+    version: "1",
+    selectors: {
+      form: "form",
+      counter: native ? "order-quantity" : "fieldset",
+      quantity: 'input[type="text"]',
+      help: '[slot="help"]',
+    },
+    parts: [
+      { part: "form" },
+      { part: "counter", owner: "form" },
+      { part: "quantity", owner: "counter" },
+      ...(native ? [{ part: "help", owner: "counter", slot: "help" }] : []),
+    ],
+    openRoots: native ? ["counter"] : [],
+  },
+];
 const quantity = {
   form: "form",
   name: "quantity",
@@ -68,8 +104,18 @@ export default {
           rules: { FC01: { targets: ["order--original", "order--repaired"] } },
         },
         targets: {
-          "order--original": { quantity, ...(native && { model: stale, shadow }) },
-          "order--repaired": { quantity, ...(native && { model: fixed, shadow }) },
+          "order--original": {
+            quantity,
+            composition,
+            renderedComposition,
+            ...(native && { model: stale, shadow }),
+          },
+          "order--repaired": {
+            quantity,
+            composition,
+            renderedComposition,
+            ...(native && { model: fixed, shadow }),
+          },
         },
       },
     },
