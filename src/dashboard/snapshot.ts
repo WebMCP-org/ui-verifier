@@ -58,6 +58,53 @@ function layout(value: unknown) {
   );
 }
 
+function hasLocation(entry: Record<string, unknown>) {
+  const { subject, story } = entry;
+  return (
+    typeof subject === "string" &&
+    (story === undefined ||
+      (isRecord(story) && typeof story.id === "string" && typeof story.book === "string"))
+  );
+}
+
+function markup(value: unknown) {
+  if (!isRecord(value) || !isRecord(value.coverage)) return false;
+  const {
+    coverage: { complete, partial, skipped },
+    findings,
+    unknown,
+  } = value;
+  return (
+    isCount(value.elements) &&
+    isCount(value.tokens) &&
+    isCount(complete) &&
+    isCount(partial) &&
+    isCount(skipped) &&
+    records(findings) &&
+    findings.every(
+      (f) =>
+        hasLocation(f) &&
+        f.outcome === "fail" &&
+        typeof f.summary === "string" &&
+        isRecord(f.source) &&
+        isCount(f.source.line) &&
+        f.source.line > 0 &&
+        isCount(f.source.column) &&
+        f.source.column > 0,
+    ) &&
+    records(unknown) &&
+    unknown.length >= partial + skipped &&
+    (partial > 0 || unknown.length === skipped) &&
+    unknown.every(
+      (entry) =>
+        hasLocation(entry) &&
+        isCount(entry.line) &&
+        entry.line > 0 &&
+        typeof entry.reason === "string",
+    )
+  );
+}
+
 function structure(sample: Record<string, unknown>) {
   const { viewport, groups } = sample;
   return (
@@ -105,6 +152,7 @@ export function hasCollections(value: unknown): value is HealthReport {
     styles(value.styles) &&
     verification(value.verification) &&
     (value.layout === undefined || layout(value.layout)) &&
+    (value.markup == null || markup(value.markup)) &&
     isRecord(value.behavior) &&
     records(value.behavior.suites) &&
     records(value.behavior.totals)
