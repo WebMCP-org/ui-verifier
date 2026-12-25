@@ -50,7 +50,8 @@
   outline: var(--health-focus-ring, 2px solid Highlight);
   outline-offset: var(--health-focus-offset, 2px);
 }
-.system-health svg {
+.health-glyph,
+.health-glyph > svg {
   display: inline-block;
   vertical-align: middle;
   inline-size: 1em;
@@ -143,7 +144,7 @@
   color: var(--health-color-text-muted, color-mix(in srgb, CanvasText 75%, Canvas));
   font-weight: var(--health-font-weight-normal, 400);
 }
-.system-health td svg {
+.system-health td .health-glyph {
   margin-inline-end: var(--health-spacing-1, 0.25rem);
 }
 .health-success {
@@ -266,7 +267,7 @@
 .health-ref {
   padding-block: var(--health-spacing-2, 0.5rem);
 }
-.health-ref svg {
+.health-ref .health-glyph {
   margin-inline-start: var(--health-spacing-1, 0.25rem);
 }
 @container (width < 51rem) {

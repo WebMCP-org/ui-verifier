@@ -1,6 +1,7 @@
 import * as React from "react";
 import type { HealthReport as Health } from "../health/report.ts";
 import {
+  type ComparisonProps,
   MetricsTable,
   Bar,
   Filter,
@@ -13,28 +14,41 @@ import {
   useSettings,
 } from "./components.tsx";
 
+function Breakdown({ label, rows, wide = false }: ComparisonProps & { wide?: boolean }) {
+  const { Comparison } = useSettings();
+  if (Comparison) return <Comparison label={label} rows={rows} />;
+  return (
+    <div
+      className={wide ? "health-bars health-wide-labels" : "health-bars"}
+      role="group"
+      aria-label={label}
+    >
+      {rows.map((row) => (
+        <div key={row.label}>
+          <span>{row.label}</span>
+          <Bar value={row.count} total={row.total} />
+          <strong>{row.text}</strong>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function LocalDistribution({ data }: { data: Health }) {
   const files = data.styles.files;
-  const counts = [0, 1, 4, 10, 20].map((min, i, a) => ({
-    label: ["0", "1–3", "4–9", "10–19", "20+"][i],
-    count: files.filter((f) => f.custom.length >= min && f.custom.length < (a[i + 1] ?? Infinity))
-      .length,
-  }));
+  const rows = [0, 1, 4, 10, 20].map((min, i, bins) => {
+    const end = bins[i + 1] ?? Infinity;
+    const label = min === 0 ? "0" : end === Infinity ? min + "+" : min + "–" + (end - 1);
+    const count = files.filter((f) => f.custom.length >= min && f.custom.length < end).length;
+    return { label, count, total: files.length, text: String(count) };
+  });
   return (
     <section>
       <h2>Local properties</h2>
       <p className="health-note">
         Custom properties per stylesheet, excluding shared tokens and recipe hooks.
       </p>
-      <div className="health-bars">
-        {counts.map((b) => (
-          <div key={b.label}>
-            <span>{b.label}</span>
-            <Bar value={b.count} total={files.length} />
-            <strong>{b.count}</strong>
-          </div>
-        ))}
-      </div>
+      <Breakdown label="Stylesheets by local property count" rows={rows} />
       <p className="health-note">
         {files.filter((f) => f.custom.length > 0).length} of {files.length} stylesheets define local
         properties.
@@ -51,22 +65,16 @@ export function Coverage({ data }: { data: Health }) {
     <section>
       <h2>Interaction coverage</h2>
       <p className="health-note">Stories with a play function, including inherited interactions.</p>
-      <div className="health-bars health-wide-labels">
-        {[...groups]
+      <Breakdown
+        wide
+        label="Stories with play functions by group"
+        rows={[...groups]
           .sort((a, b) => b[1].length - a[1].length)
-          .map(([key, group]) => {
-            const n = group.filter((s) => s.play).length;
-            return (
-              <div key={key}>
-                <span>{key}</span>
-                <Bar value={n} total={group.length} />
-                <strong>
-                  {n}/{group.length}
-                </strong>
-              </div>
-            );
+          .map(([label, group]) => {
+            const count = group.filter((s) => s.play).length;
+            return { label, count, total: group.length, text: count + "/" + group.length };
           })}
-      </div>
+      />
       <p className="health-note">
         {number(played.filter((s) => s.assertion).length)} of {number(played.length)} play functions
         contain a direct check. See Stories for delegated checks and control wiring.

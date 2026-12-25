@@ -48,6 +48,15 @@ import "@mcp-b/ui-verifier/storybook/health.css";
 
 The page links findings back to stories and source paths. If a refresh fails, the JSON download still contains the last report shown on the page. Duplicate story bodies, repeated rules, local custom properties and tokens with no reachable use in the supplied files are review leads. Consumers outside those files can still use the tokens. A source inventory alone supplies no browser passes. To include runs, pass a browser plan and evidence paths to `collectHealth`. Include build configuration and dependencies in `sourceRevision(files, extra)` when they affect the output.
 
+### Use your own charts
+
+Pass components in `options` to use the same charts as your application. Both hooks are optional. The [orders example](../tests/consumer/orders/health.tsx) uses a small SVG and native meters.
+
+- `Highlights` receives `{ data, book }` and appears first in Overview. Read from this displayed report so refresh, download and visuals stay in sync.
+- `Comparison` replaces the local property distribution and interaction coverage charts. It receives `{ label, rows }`. Each row supplies a label, count, total and formatted text. Scale each count against its own total and handle zero totals without division. Keep the exact text available to assistive technology.
+
+Import `DashboardOptions` and `ComparisonProps` from `@mcp-b/ui-verifier/dashboard/components`. Define the components outside the render function to preserve their local state across refreshes. Without a custom comparison the dashboard draws labeled bars with CSS.
+
 ### Inspect HTML examples
 
 Attach the result of `checkMarkup` to the report returned by `collectHealth`. **Overview** shows coverage and **Verification → Markup** lists failures and incomplete checks. Projects without this input keep the existing views. Assign `null` if the checks are expected but definitions are missing.
