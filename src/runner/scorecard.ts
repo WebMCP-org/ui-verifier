@@ -11,6 +11,7 @@ type StoredScan = Awaited<ReturnType<typeof scanStories>> & {
   revision?: string;
   capturedAt: string;
   captureId: string;
+  filter?: string;
 };
 
 export interface ScorecardOptions {
@@ -18,6 +19,8 @@ export interface ScorecardOptions {
   scenarios: Record<string, Viewport>;
   folder: string;
   prefix?: string;
+  /** Story ID substring. Scoped captures need a distinct prefix so they cannot replace the full report. */
+  filter?: string;
   /** Regenerate from the complete saved set without opening a browser. */
   read?: boolean;
   workers?: number;
@@ -50,6 +53,7 @@ export async function runScorecard(options: ScorecardOptions) {
     scenarios,
     folder,
     prefix = "current",
+    filter,
     log,
     workers,
     timeout = 48000,
@@ -58,6 +62,9 @@ export async function runScorecard(options: ScorecardOptions) {
     brand,
     note,
   } = options;
+  if (filter !== undefined && (!filter.trim() || prefix === "current")) {
+    throw new Error("A focused scan needs a nonempty story filter and a separate prefix.");
+  }
   const targets = Object.entries(scenarios).flatMap(([key, viewport]) =>
     Object.entries(books).map(([kind, book]) => ({
       book,
@@ -92,7 +99,10 @@ export async function runScorecard(options: ScorecardOptions) {
   for (const { book, kind, viewport, name } of targets) {
     const { directory, sandboxAssets = [] } = book;
     const { width, height, theme } = viewport;
-    const index = readStoryIndex(directory);
+    const entries = readStoryIndex(directory);
+    const index = filter
+      ? Object.fromEntries(Object.entries(entries).filter(([id]) => id.includes(filter)))
+      : entries;
     const file = join(folder, name);
     const command = [
       ...cli,
@@ -114,6 +124,8 @@ export async function runScorecard(options: ScorecardOptions) {
     let scan: StoredScan;
     if (options.read) {
       scan = read(file);
+      if (scan.filter !== filter)
+        throw new Error("Saved story selection differs from the requested filter.");
       replayId ??= scan.captureId;
       if (!replayId || scan.captureId !== replayId || !scan.capturedAt)
         throw new Error("Expected a single complete capture in " + folder);
@@ -125,6 +137,7 @@ export async function runScorecard(options: ScorecardOptions) {
       const before = revision();
       const run = await scanStories(directory, {
         ...viewport,
+        filter,
         sandboxAssets,
         fingerprint: true,
         workers,
@@ -132,7 +145,7 @@ export async function runScorecard(options: ScorecardOptions) {
         stop: options.stop,
       });
       if (before !== revision()) throw new Error("The build changed during the scan.");
-      scan = { ...run, revision: before, capturedAt: new Date().toISOString(), captureId };
+      scan = { ...run, filter, revision: before, capturedAt: new Date().toISOString(), captureId };
       save(file, JSON.stringify(scan) + "\n");
     }
     const sample = scoreSample(scan, index, {

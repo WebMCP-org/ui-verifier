@@ -43,7 +43,11 @@ export function Stories({ data, book }: Inspect) {
   );
   return (
     <>
-      <h2>Story inventory</h2>
+      <h2>Find a story</h2>
+      <p>
+        Look for interactive examples without a play function. A play function runs steps such as
+        clicking a button or typing into a field.
+      </p>
       <p>
         {number(controlled.length)} stories declare controls explicitly.{" "}
         {number(controlled.filter((s) => s.controls?.render === "fixed").length)} use a fixed render

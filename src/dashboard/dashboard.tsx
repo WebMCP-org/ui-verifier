@@ -1,4 +1,5 @@
 import { hasCollections } from "./snapshot.ts";
+import { Summary } from "./summary.tsx";
 import { Startup, StructureSummary } from "./structure.tsx";
 import * as React from "react";
 import type { HealthReport as Health } from "../health/report.ts";
@@ -20,153 +21,115 @@ import { LocalDistribution, Coverage, PackageStyles, LayoutRules } from "./overv
 import { Tokens } from "./tokens.tsx";
 import { Reuse } from "./reuse.tsx";
 import { Stories } from "./stories.tsx";
-import { Scans, Platform } from "./platform.tsx";
 import { MarkupSummary } from "./markup.tsx";
 import { Verification } from "./verification.tsx";
 
-const tabs = ["Overview", "Tokens", "Reuse", "Stories", "Verification"] as const;
-function Dashboard({ data, book }: { data: Health; book: string }) {
-  const { counterexample, books, Highlights, Navigation = DefaultNavigation } = useSettings();
+const tabs = ["Overview", "Styles", "Reuse", "Stories", "Test results"] as const;
+function Dashboard({ data, book, file }: { data: Health; book: string; file: Blob }) {
+  const { books, Highlights, Navigation = DefaultNavigation } = useSettings();
+  const [expanded, setExpanded] = React.useState(false);
   const extensions = React.useContext(Extensions);
   const stories = data.inventory.stories;
   const byId = React.useMemo(() => new Map(stories.map((s) => [keyFor(s), s])), [stories]);
   const [tab, change] = React.useState<string>("Overview");
-  const { samples, platform, problems } = data.verification;
+  const { samples, platform } = data.verification;
   const { files, tokens } = data.styles;
   const stale =
     extensions.stale ||
     data.verification.structure.some((s) => s.revision !== data.revision) ||
     samples.some((s) => s.revision !== data.revision) ||
     platform.some((r) => Object.keys(books).some((id) => r.revisions?.[id] !== data.revision));
-  const played = stories.filter((s) => s.play).length;
-  const reachable = tokens.filter((t) => t.reachable).length;
-  const localCount = files.reduce((n, f) => n + f.custom.length, 0);
-  const current = samples.filter((s) => s.revision === data.revision);
-  const issueIds = new Set(
-    current.flatMap((s) =>
-      s.issues
-        .filter((i) => !counterexample(i) && (i.status === "fail" || i.status === "error"))
-        .map((i) => s.kind + "/" + i.id),
-    ),
-  );
-  const total = current.reduce((n, s) => n + s.summary.stories, 0);
-  const metrics = [
-    {
-      value: number(stories.length),
-      title: "Stories",
-      hint: pct(played, stories.length) + " with play functions",
-    },
-    {
-      value: number(tokens.length),
-      title: "Shared tokens",
-      hint: pct(reachable, tokens.length) + " used in CSS",
-    },
-    {
-      value: number(localCount),
-      title: "Local properties",
-      hint: number(files.length) + " stylesheets",
-    },
-    {
-      value: total ? number(issueIds.size) : "—",
-      title: "Stories to review",
-      hint: total
-        ? number(total) + " current scenarios"
-        : samples.length
-          ? "Earlier build only"
-          : "No scan attached",
-    },
-  ];
   const props = { data, book, byId };
   return (
     <>
-      {problems.map((p) => (
-        <p role="alert" key={p}>
-          {p}
-        </p>
-      ))}
-      {data.inventory.unsupported.map((p) => (
-        <p role="alert" key={p}>
-          Unrecognized story file <code>{p}</code>
-        </p>
-      ))}
-      {stale && (
-        <p className="health-caution">
-          <Glyph name="warning" />
-          Some browser results predate this source or lack a matching build revision.
-        </p>
-      )}
-      <dl className="health-metrics">
-        {metrics.map((m) => (
-          <div key={m.title}>
-            <dt>{m.title}</dt>
-            <dd>{m.value}</dd>
-            <dd>{m.hint}</dd>
-          </div>
-        ))}
-      </dl>
-      <Navigation
-        value={tab}
-        select={change}
-        tabs={tabs}
-        panel={(selected) => {
-          switch (selected) {
-            case "Tokens":
-              return <Tokens data={data} />;
-            case "Reuse":
-              return <Reuse {...props} />;
-            case "Stories":
-              return <Stories {...props} />;
-            case "Verification":
-              return <Verification {...props} />;
-            default:
-              return (
-                <>
-                  {Highlights && <Highlights data={data} book={book} />}
-                  <div className="health-grid">
-                    <Platform data={data} />
-                    <Scans data={data} />
-                  </div>
-                  <div className="health-grid">
-                    <LocalDistribution data={data} />
-                    <Coverage data={data} />
-                  </div>
-                  <Startup data={data} />
-                  {extensions.overview}
-                  {data.markup !== undefined && <MarkupSummary report={data.markup} />}
-                  <PackageStyles data={data} />
-                  {data.layout && <LayoutRules report={data.layout} />}
-                  <section>
-                    <h2>Reuse candidates</h2>
-                    <p>
-                      {data.styles.repeated.length} identical declaration blocks in multiple files ·{" "}
-                      {data.inventory.inline.repeated.length} repeated inline layouts ·{" "}
-                      {data.inventory.duplicates.length} groups of matching story definitions ·{" "}
-                      {data.verification.matches.compared
-                        ? data.verification.matches.groups.length + " groups of matching viewports"
-                        : "No paired captures"}
-                    </p>
-                    <StructureSummary data={data} />
-                  </section>
-                </>
-              );
-          }
-        }}
-      />
-      <details className="health-methods">
-        <summary>How to read and refresh this page</summary>
-        <p>
-          Multiple affected stories can share one cause. A clean run only covers the checks that
-          ran.
-        </p>
-        <p>
-          Token usage follows CSS references through theme and preset aliases. CSS includes runtime
-          stylesheets and Lit CSS templates. Inline values, dynamic styles and consumer applications
-          are outside that count.
-        </p>
-        {extensions.help}
-        <p>
-          Source revision <code>{data.revision}</code>.
-        </p>
+      <Summary {...props} stale={!!stale} />
+      <details
+        className="health-reports"
+        onToggle={(event) => setExpanded(event.currentTarget.open)}
+      >
+        <summary>All reports</summary>
+        {expanded && (
+          <>
+            <div className="health-line health-report-info">
+              <p className="health-note">
+                {Object.values(books).join(" · ")} · {date(data.collectedAt)}
+              </p>
+              <div className="health-actions">
+                <SnapshotLink file={file} />
+              </div>
+            </div>
+            <Navigation
+              value={tab}
+              select={change}
+              tabs={tabs}
+              panel={(selected) => {
+                switch (selected) {
+                  case "Styles":
+                    return <Tokens data={data} />;
+                  case "Reuse":
+                    return <Reuse {...props} />;
+                  case "Stories":
+                    return <Stories {...props} />;
+                  case "Test results":
+                    return <Verification {...props} />;
+                  default:
+                    return (
+                      <>
+                        {Highlights && <Highlights data={data} book={book} />}
+                        <div className="health-grid">
+                          <LocalDistribution data={data} />
+                          <Coverage data={data} />
+                        </div>
+                        <Startup data={data} />
+                        {extensions.overview}
+                        {data.markup !== undefined && <MarkupSummary report={data.markup} />}
+                        <PackageStyles data={data} />
+                        {data.layout && <LayoutRules report={data.layout} />}
+                        <section>
+                          <h2>Reuse candidates</h2>
+                          <p>
+                            {data.styles.repeated.length} identical declaration blocks in multiple
+                            files · {data.inventory.inline.repeated.length} repeated inline layouts
+                            · {data.inventory.duplicates.length} groups of matching story
+                            definitions ·{" "}
+                            {data.verification.matches.compared
+                              ? data.verification.matches.groups.length +
+                                " groups of matching viewports"
+                              : "No paired captures"}
+                          </p>
+                          <StructureSummary data={data} />
+                        </section>
+                      </>
+                    );
+                }
+              }}
+            />
+            <details className="health-methods">
+              <summary>About this report</summary>
+              <p className="health-inventory">
+                {number(stories.length)} stories · {number(tokens.length)} shared style tokens ·{" "}
+                {number(files.length)} stylesheets
+              </p>
+              <p>
+                {pct(stories.filter((s) => s.play).length, stories.length)} of stories have a play
+                function that can run interactions. Static examples can be useful without one.
+              </p>
+              <p>
+                Multiple affected stories can share one cause. A clean run only covers the checks
+                that ran.
+              </p>
+              <p>
+                Token usage follows CSS references through theme and preset aliases. CSS includes
+                runtime stylesheets and Lit CSS templates. Inline values, dynamic styles and
+                consumer applications are outside that count.
+              </p>
+              {extensions.help}
+              <p>
+                Source revision <code>{data.revision}</code>.
+              </p>
+            </details>
+          </>
+        )}
       </details>
     </>
   );
@@ -233,13 +196,7 @@ export function HealthDashboard<T extends Health = Health>({
     <Configuration.Provider value={options}>
       <div className="system-health">
         <header>
-          <div>
-            <h1>Design system health</h1>
-            <p className="health-note">
-              {Object.values(options.books).join(" · ")}
-              {data && " · " + date(data.collectedAt)}
-            </p>
-          </div>
+          <h1>Design system health</h1>
           <div className="health-actions">
             <Button
               kind="refresh"
@@ -254,7 +211,6 @@ export function HealthDashboard<T extends Health = Health>({
               <Glyph name="refresh" />
               {pending ? "Loading…" : "Refresh"}
             </Button>
-            {snapshot && <SnapshotLink file={snapshot.file} />}
           </div>
         </header>
         {error && (
@@ -267,7 +223,7 @@ export function HealthDashboard<T extends Health = Health>({
         )}
         {data && (
           <Extensions.Provider value={snapshot.custom && extend ? extend(snapshot.custom) : {}}>
-            <Dashboard data={data} book={book} />
+            <Dashboard data={data} book={book} file={snapshot.file} />
           </Extensions.Provider>
         )}
       </div>

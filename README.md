@@ -81,9 +81,9 @@ The CLI exits `0` when your [policy](docs/evidence.md#policy-and-ci) finds no bl
 
 ## Design system health
 
-[Add a Storybook Docs page](docs/health.md) to find repeated styles, trace token use and compare stories that look alike. This React and Lit example inventories **1,237 stories**. A separate scan of **47 stories at two widths** flagged nine distinct stories for review.
+[Add a Storybook Docs page](docs/health.md) that tells you what to check first. In this React and Lit example, a scan at two widths flagged nine stories. **Review labels** links to each example and tells you which width to try. **All reports** opens the charts, source locations and individual test results.
 
-![The health dashboard counts 523 shared tokens and 263 local properties. All 4,018 browser comparisons passed. A separate scan flags nine stories.](.github/media/health-overview.png)
+![A Storybook health page asks for a label review in nine stories and lists the browser, layout and invoice checks that passed.](.github/media/health-overview.png)
 
 ## What each check covers
 

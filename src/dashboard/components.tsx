@@ -11,9 +11,9 @@ export interface Inspect {
 
 export type ActionProps = Pick<
   React.ComponentPropsWithoutRef<"button">,
-  "onClick" | "aria-disabled" | "aria-pressed" | "children"
+  "onClick" | "aria-disabled" | "aria-pressed" | "aria-expanded" | "aria-controls" | "children"
 > & {
-  kind: "more" | "option" | "refresh";
+  kind: "more" | "option" | "refresh" | "primary";
 };
 
 export interface FilterProps {
@@ -46,11 +46,13 @@ export interface DashboardOptions {
   Action?: React.ComponentType<ActionProps>;
   Search?: React.ComponentType<FilterProps>;
   Navigation?: React.ComponentType<NavigationProps>;
-  /** Project summary above the detailed reports, bound to the displayed snapshot. */
+  /** Project charts in the expanded Overview report. */
   Highlights?: React.ComponentType<{ data: Health; book: string }>;
   /** Replace both built-in bar groups with the host's chart component. */
   Comparison?: React.ComponentType<ComparisonProps>;
-  icons?: Partial<Record<"open" | "pass" | "refresh" | "download" | "warning", React.ReactNode>>;
+  icons?: Partial<
+    Record<"open" | "pass" | "refresh" | "download" | "warning" | "next", React.ReactNode>
+  >;
 }
 
 export interface CheckView {
@@ -58,7 +60,19 @@ export interface CheckView {
   render: (query: string) => React.ReactNode;
 }
 
+/** Project checks join the landing page only when their results apply to this build. */
+export type HealthCheck = {
+  title: string;
+  details: React.ReactNode;
+} & (
+  | { state: "passed" }
+  | { state: "failed" | "review" | "pending"; explanation: string; action: string }
+);
+
 export interface DashboardExtras {
+  summary?: readonly HealthCheck[];
+  /** Short instructions for collecting the first results in this project. */
+  setup?: React.ReactNode;
   overview?: React.ReactNode;
   help?: React.ReactNode;
   stale?: boolean;
@@ -139,8 +153,8 @@ function defaultLink(story: Story, book: string) {
   if (story.book !== book) return null;
   return "./?path=/story/" + encodeURIComponent(story.id);
 }
-export function groupBy<T>(items: readonly T[], key: (item: T) => string) {
-  const groups = new Map<string, [T, ...T[]]>();
+export function groupBy<T, K extends string>(items: readonly T[], key: (item: T) => K) {
+  const groups = new Map<K, [T, ...T[]]>();
   for (const item of items) {
     const name = key(item);
     const group = groups.get(name);
@@ -173,19 +187,30 @@ export function Source({ path, line }: { path: string; line?: number }) {
     </code>
   );
 }
-export function StoryRef({ story, book }: { story: Story; book: string }) {
+export function StoryLink({
+  story,
+  book,
+  children,
+}: {
+  story: Story;
+  book: string;
+  children?: React.ReactNode;
+}) {
   const href = (useSettings().href ?? defaultLink)(story, book);
-  const name = story.title + " / " + story.name;
+  const name = children ?? story.title + " / " + story.name;
+  return href ? (
+    <a href={href} target="_blank" rel="noreferrer">
+      {name}
+      <Glyph name="open" />
+    </a>
+  ) : (
+    <strong>{name}</strong>
+  );
+}
+export function StoryRef({ story, book }: { story: Story; book: string }) {
   return (
     <div className="health-ref">
-      {href ? (
-        <a href={href} target="_blank" rel="noreferrer">
-          {name}
-          <Glyph name="open" />
-        </a>
-      ) : (
-        <strong>{name}</strong>
-      )}
+      <StoryLink story={story} book={book} />
       <Source path={story.path} line={story.line} />
     </div>
   );

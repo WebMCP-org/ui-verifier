@@ -48,6 +48,14 @@ import "@mcp-b/ui-verifier/storybook/health.css";
 
 The page links findings back to stories and source paths. If a refresh fails, the JSON download still contains the last report shown on the page. Duplicate story bodies, repeated rules, local custom properties and tokens with no reachable use in the supplied files are review leads. Consumers outside those files can still use the tokens. A source inventory alone supplies no browser passes. To include runs, pass a browser plan and evidence paths to `collectHealth`. Include build configuration and dependencies in `sourceRevision(files, extra)` when they affect the output.
 
+### Decide what to do next
+
+The first screen shows one action. A failed check comes first, followed by warnings that need a person and then missing results. One story flagged at several widths appears once, with links to the examples the host can open. The [label check](https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html) asks you to compare the visible words with the accessible name. A warning alone cannot tell you whether to change a control.
+
+Expand **What passed** entries to see the scope of a successful run. If more work remains, **Other checks** includes those items too. **All reports** opens the charts, inspection tools and JSON download. Use **Test results** to inspect unknowns, errors and deliberate counterexamples separately. **Refresh** reads the latest file without starting a browser run.
+
+For project-specific checks, pass a `validate` type guard and an `extend` callback to `HealthDashboard`. Return `summary` as an array of `HealthCheck` from `@mcp-b/ui-verifier/dashboard/components`. Each item has a title and expandable details. Set `state: "passed"` only when the check covered the displayed build. Use `"failed"`, `"review"` or `"pending"` with an `explanation` and an `action` button label for work that remains. Return `setup` to show your own instructions when browser results are missing.
+
 ### Use your own charts
 
 Pass components in `options` to use the same charts as your application. Both hooks are optional. The [orders example](../tests/consumer/orders/health.tsx) uses a small SVG and native meters.
@@ -59,7 +67,7 @@ Import `DashboardOptions` and `ComparisonProps` from `@mcp-b/ui-verifier/dashboa
 
 ### Inspect HTML examples
 
-Attach the result of `checkMarkup` to the report returned by `collectHealth`. **Overview** shows coverage and **Verification → Markup** lists failures and incomplete checks. Projects without this input keep the existing views. Assign `null` if the checks are expected but definitions are missing.
+Attach the result of `checkMarkup` to the report returned by `collectHealth`. **Overview** shows coverage and **All reports → Test results → Markup** lists failures and incomplete checks. Projects without this input keep the existing views. Assign `null` if the checks are expected but definitions are missing.
 
 ```ts
 import { readFileSync } from "node:fs";

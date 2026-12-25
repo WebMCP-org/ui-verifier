@@ -131,7 +131,19 @@ function verification(value: unknown) {
     records(value.structure) &&
     value.structure.every(structure) &&
     records(value.samples) &&
-    value.samples.every((s) => records(s.issues) && isRecord(s.summary)) &&
+    value.samples.every(
+      (s) =>
+        records(s.issues) &&
+        s.issues.every(
+          (i) =>
+            typeof i.summary === "string" &&
+            typeof i.id === "string" &&
+            (i.contexts === undefined || records(i.contexts)),
+        ) &&
+        isCount(s.width) &&
+        isRecord(s.summary) &&
+        isCount(s.summary.stories),
+    ) &&
     records(value.platform) &&
     value.platform.every((run) => records(run.checks)) &&
     isStringList(value.problems)
@@ -155,6 +167,7 @@ export function hasCollections(value: unknown): value is HealthReport {
     (value.markup == null || markup(value.markup)) &&
     isRecord(value.behavior) &&
     records(value.behavior.suites) &&
+    value.behavior.suites.every((s) => records(s.results)) &&
     records(value.behavior.totals)
   );
 }

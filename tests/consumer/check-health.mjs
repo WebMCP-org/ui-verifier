@@ -9,6 +9,52 @@ import { checkRuntime, checkStartup } from "./check-runtime.mjs";
 import { checkScorecard } from "./check-scorecard.mjs";
 import { checkMatrix } from "./check-matrix.mjs";
 
+/** The same warning at two widths should lead to one current, actionable story. */
+async function checkNextStep(page, health, action, button) {
+  const update = async (data) => {
+    await page.route("**/health.json", (route) => route.fulfill({ json: data }), { times: 1 });
+    await button("Refresh").press("Enter");
+    await button("Refresh").waitFor();
+  };
+  const report = structuredClone(health);
+  const issue = {
+    id: "order--repaired",
+    rule: "axe",
+    check: "label-content-name-mismatch",
+    status: "fail",
+    experimental: true,
+    summary: "Compare labels",
+    contexts: [{ key: "hiddenText", count: 1 }],
+  };
+  report.verification.samples = [320, 1280].map((width) => ({
+    kind: "shop",
+    revision: report.revision,
+    width,
+    summary: { stories: 2 },
+    issues: [issue, { ...issue, id: "order--original", rule: "FC01" }],
+  }));
+  await update(report);
+  assert.match(await action.innerText(), /Check labels in 1 story/);
+  await button("Review labels").press("Enter");
+  assert.equal(await action.getByRole("link").count(), 1);
+  assert.match(await action.innerText(), /inside an icon/);
+  assert.match(await action.getByRole("link").getAttribute("href"), /order--repaired$/);
+  assert.match(await action.innerText(), /320 px.*1,280 px/);
+  assert.equal(await button("Hide details").getAttribute("aria-expanded"), "true");
+  await update({ ...report, revision: "another-build" });
+  assert.match(await action.innerText(), /out of date/);
+  assert.equal(await action.getByRole("link").count(), 0);
+  issue.status = "unknown";
+  await update(report);
+  assert.match(await action.innerText(), /closer look/);
+  report.verification.problems.push("Could not load results.");
+  issue.status = "fail";
+  await update(report);
+  assert.match(await action.innerText(), /could not finish/);
+  await button("Show errors").press("Enter");
+  assert.match(await action.innerText(), /Could not load results/);
+}
+
 const directory = process.argv[2];
 const native = process.argv[3] === "native";
 // The plain-page checks have no renderer-specific inputs.
@@ -63,6 +109,16 @@ try {
     const panel = page.locator(".system-health");
     const button = (name) => panel.getByRole("button", { name, exact: true });
     try {
+      const action = panel.locator(".health-next");
+      const reports = panel.getByText("All reports", { exact: true });
+      await action.waitFor();
+      assert.equal(await button("Overview").count(), 0);
+      assert.equal(await panel.getByRole("img").count(), 0);
+      assert.match(
+        await action.innerText(),
+        native ? /Fix the HTML examples/ : /No browser results yet/,
+      );
+      await reports.press("Enter");
       await button("Overview").waitFor();
       const stories = health.inventory.stories;
       const count = stories.filter((s) => s.assertion).length;
@@ -89,10 +145,10 @@ try {
         0,
         "A custom chart replaces the defaults",
       );
-      for (const name of ["Overview", "Tokens", "Reuse", "Verification", "Stories"]) {
+      for (const name of ["Overview", "Styles", "Reuse", "Test results", "Stories"]) {
         await button(name).press("Enter");
         assert.equal(await button(name).getAttribute("aria-pressed"), "true");
-        if (name === "Verification") {
+        if (name === "Test results") {
           assert.equal(await button("Markup").count(), native ? 1 : 0);
           if (native) {
             await button("Markup").press("Enter");
@@ -112,7 +168,7 @@ try {
         );
       }
       await panel.getByRole("searchbox").fill("repaired");
-      await panel.locator("summary").first().click();
+      await panel.locator(".health-rows summary").first().click();
       assert.equal(await panel.getByRole("link", { name: /Repaired/ }).count(), 1);
       assert.equal(await panel.getByRole("link", { name: /Original/ }).count(), 0);
       // Simulate a partial rebuild between reading and exporting the page.
@@ -151,6 +207,9 @@ try {
       assert.equal(await bin.getAttribute("value"), "0");
       assert.equal(await coverage.getByRole("meter").getAttribute("value"), "1");
       await page.unroute("**/health.json");
+      await reports.press("Enter");
+      await button("Overview").waitFor({ state: "detached" });
+      if (!native) await checkNextStep(page, health, action, button);
     } catch (error) {
       console.error(errors, (await page.locator("body").innerText()).slice(0, 1000));
       throw error;
