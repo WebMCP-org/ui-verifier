@@ -115,8 +115,8 @@ export function Tokens({ data }: { data: Health }) {
         <>
           <p className="health-note">
             {view === "Unobserved"
-              ? "No use was found in component CSS or through another referenced token. Consumer code and dynamic values can still depend on these."
-              : "Ranked by distinct consuming stylesheets. The first definition is shown. Themes and presets may override it."}
+              ? "No references found in component styles, scripts or token aliases. Check dynamic values and consumer apps before removing a token."
+              : "Ranked by the number of files that reference each token directly. The first definition is shown. Themes and presets may override it."}
           </p>
           <Rows
             rows={tokens.filter(
