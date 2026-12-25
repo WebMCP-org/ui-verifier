@@ -2,7 +2,7 @@ import { setTimeout, clearTimeout } from "node:timers";
 import type { Page } from "playwright";
 import { preview } from "vite";
 import { resolve } from "node:path";
-import { report, type Report } from "../policy/report.ts";
+import { isReport, report, sameRun, type Report } from "../policy/report.ts";
 import { resolvePolicy } from "../policy/resolve.ts";
 import { recommended } from "../policy/recommended.ts";
 
@@ -121,7 +121,10 @@ export async function verifyMountedStory(
         async ({ id, runId }) => {
           const bridge = window.__uiVerifier;
           if (!bridge || bridge.storyId !== id) return null;
-          return bridge.verify(runId);
+          const { inputRevision } = bridge;
+          const value: unknown = await bridge.verify(runId);
+          if (window.__uiVerifier !== bridge || bridge.inputRevision !== inputRevision) return null;
+          return { inputRevision, value };
         },
         { id: storyId, runId },
       ),
@@ -132,9 +135,15 @@ export async function verifyMountedStory(
     if (result === undefined)
       return unavailable(storyId, runId, "The verification budget expired.");
     if (result === null) return unavailable(storyId, runId, "The story failed to render.", true);
-    if (result.runId !== runId || result.storyId !== storyId || !result.inputRevision)
-      return unavailable(storyId, runId, "The preview returned an unrelated result.", true);
-    return result;
+    const { inputRevision, value } = result;
+    if (!sameRun({ storyId, runId, inputRevision }, value) || !isReport(value))
+      return unavailable(
+        storyId,
+        runId,
+        "The preview returned an unrelated or invalid report.",
+        true,
+      );
+    return value;
   } catch (error) {
     return error instanceof Error && error.name === "TimeoutError"
       ? unavailable(
