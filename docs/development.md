@@ -1,0 +1,24 @@
+# Source layout
+
+[UI Verifier](../README.md) is an ESM package. A public import resolves directly to the module that owns the operation. Keep application policies, paths, selectors, deployment and CI decisions in the host.
+
+| Source                                                       | Responsibility                                                        |
+| ------------------------------------------------------------ | --------------------------------------------------------------------- |
+| `src/policy`                                                 | Recommended rules, policy resolution, verdicts and repair review      |
+| `src/behavior`, `src/composition`, `src/react`, `src/markup` | Checks over declared state, source, manifests and service data        |
+| `src/browser`                                                | Observations made in the page, including open shadow roots            |
+| `src/storybook`                                              | Addon, preset, manager, preview, build inputs and index               |
+| `src/runner`                                                 | Preview servers, Playwright, samples, matrices and reports            |
+| `src/health`                                                 | Source inventory, evidence readers, report generation and Vite plugin |
+| `src/dashboard`                                              | React views and validation at the report boundary                     |
+| `src/docs`, `src/vitest`, `src/performance`                  | Documentation checks, test completion and latency analysis            |
+| `src/cli.ts`                                                 | Command selection and exit status                                     |
+
+Keep checks callable without a Storybook or a browser process. A runner supplies observations. A check states its assumptions and returns a finding. The dashboard reads a shareable report, so preserve the distinction between private witnesses and projected data.
+
+## Changing the package
+
+1. Update [the export map](../package.json) when exposing a module. Import its public subpath in the [consumer fixture](https://github.com/WebMCP-org/ui-verifier/tree/main/tests/consumer).
+2. Keep a single copy of the [Orders demonstration](https://github.com/WebMCP-org/ui-verifier/tree/main/examples/orders). The packed test copies files tracked by Git, including both Storybook configs. Stage new example files before running it.
+3. Validate the affected contract at the end. Use `node --test tests/<name>.test.mjs` for a focused check. Use `vp run test:consumer` for packaging, Storybook and public type changes.
+4. For a private distribution, hand off the verified `artifacts/` folder or pin its tarball in a consumer. The package does not require access to this Git repository after installation.

@@ -3,74 +3,53 @@
   "entry": [
     "src/storybook/manager.tsx",
     "src/storybook/preview.ts",
-    "tests/consumer/.storybook/main.ts",
-    "tests/consumer/Health.mdx",
-    "tests/consumer/check-health.mjs",
-    "tests/consumer/public-api.ts",
-    "tests/consumer/*.css"
+    "tests/consumer/*.mjs",
+    "tests/consumer/*.ts",
+    "examples/orders/.storybook*/**/*.ts",
+    "examples/orders/Health.mdx",
+    "examples/orders/*.stories.*",
+    "examples/orders/*.css",
+    "examples/orders/check.mjs"
   ],
   "boundaries": {
     "zones": [
       {
         "name": "checks",
-        "patterns": [
-          "src/{behavior,browser,composition,markup,performance,policy,react}/**"
-        ]
+        "patterns": ["src/{behavior,browser,composition,markup,performance,policy,react}/**"]
       },
       {
         "name": "storybook",
-        "patterns": [
-          "src/storybook/**"
-        ]
+        "patterns": ["src/storybook/**"]
       },
       {
         "name": "dashboard",
-        "patterns": [
-          "src/dashboard/**"
-        ]
+        "patterns": ["src/dashboard/**"]
       },
       {
         "name": "health",
-        "patterns": [
-          "src/health/**"
-        ]
+        "patterns": ["src/health/**"]
       },
       {
         "name": "runner",
-        "patterns": [
-          "src/runner/**"
-        ]
+        "patterns": ["src/runner/**"]
       },
       {
         "name": "tools",
-        "patterns": [
-          "src/commands/**",
-          "src/cli.ts",
-          "src/docs/**",
-          "src/vitest/**"
-        ]
+        "patterns": ["src/commands/**", "src/cli.ts", "src/docs/**", "src/vitest/**"]
       }
     ],
     "rules": [
       {
         "from": "checks",
-        "allow": [
-          "checks"
-        ]
+        "allow": ["checks"]
       },
       {
         "from": "dashboard",
-        "allow": [
-          "dashboard",
-          "health"
-        ]
+        "allow": ["dashboard", "health"]
       },
       {
         "from": "storybook",
-        "allow": [
-          "storybook",
-          "checks"
-        ]
+        "allow": ["storybook", "checks"]
       }
     ]
   }

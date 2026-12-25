@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+import { resolvePolicy } from "@mcp-b/ui-verifier/policy";
+import { checkActionTrace } from "@mcp-b/ui-verifier/behavior/actions";
+import { proposeJsxComposition } from "@mcp-b/ui-verifier/composition/jsx";
+import { existsSync, readFileSync } from "node:fs";
+import preset from "./policy.ts";
+const manifest = new URL(import.meta.resolve("@mcp-b/ui-verifier/package.json"));
+const metadata = JSON.parse(readFileSync(manifest, "utf8"));
+assert.ok(existsSync(new URL("./LICENSE", manifest)));
+for (const [subpath, target] of Object.entries(metadata.exports)) {
+  const name = subpath.replace(/^\./, metadata.name);
+  const path = import.meta.resolve(name);
+  assert.ok(existsSync(new URL(path)), name);
+  if (typeof target === "object") assert.ok(existsSync(new URL(target.types, manifest)), name);
+}
+for (const peer of ["playwright", "react", "vite", "storybook", "vitest"])
+  assert.throws(() => import.meta.resolve(peer), { code: "ERR_MODULE_NOT_FOUND" });
+const plan = { records: ["order"], steps: [{ action: "submit", target: "order" }] };
+assert.equal(
+  checkActionTrace("cart", plan, [{ displayed: "order", effects: ["order", "order"] }]).outcome,
+  "fail",
+);
+const cart = proposeJsxComposition("function Cart(){ return <Form><Submit/></Form> }", "Cart");
+assert.equal(cart.occurrences[1].owner, "Form");
+const policy = resolvePolicy(preset);
+assert.ok(policy.rules.RC01.locked);
+assert.equal(policy.rules.RC01.origins.definition, "ui-verifier@" + policy.engineVersion);
+assert.throws(
+  () => resolvePolicy({ name: "app", version: "1", extends: [preset], rules: { RC01: "off" } }),
+  /locked/,
+);

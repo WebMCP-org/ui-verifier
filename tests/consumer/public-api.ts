@@ -13,8 +13,17 @@ import { auditStorybook } from "@mcp-b/ui-verifier/docs";
 import { sourceStoryDocs } from "@mcp-b/ui-verifier/docs/imports";
 import { compareInventories } from "@mcp-b/ui-verifier/docs/components";
 import { checkMarkup } from "@mcp-b/ui-verifier/docs/markup";
-import { previewPreferences, managerConfig, storyWidth } from "@mcp-b/ui-verifier/storybook/workbench";
-import { checkBaseline, compareBaseline, requiredCases, summarize } from "@mcp-b/ui-verifier/vitest/results";
+import {
+  previewPreferences,
+  managerConfig,
+  storyWidth,
+} from "@mcp-b/ui-verifier/storybook/workbench";
+import {
+  checkBaseline,
+  compareBaseline,
+  requiredCases,
+  summarize,
+} from "@mcp-b/ui-verifier/vitest/results";
 import { runShard } from "@mcp-b/ui-verifier/vitest/shards";
 
 const options = { manifests: ["custom-elements.json"] } satisfies Options;

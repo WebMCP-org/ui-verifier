@@ -1,0 +1,21 @@
+# Try UI Verifier on Orders
+
+The two Order stories look alike after a reset. In **Original**, incrementing and then resetting shows zero but submits one. **Repaired** submits zero. The example checks the form value, component placement and the native element’s slots and events.
+
+Use Node 24.11 or newer and pnpm 11.9. In the downloaded preview, keep `orders/` beside `ui-verifier.tgz`. In a source checkout, first run the [packed consumer check](https://github.com/WebMCP-org/ui-verifier#working-on-the-verifier) and start from `artifacts/`.
+
+```sh
+cd orders
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm exec playwright install chromium
+pnpm run check:react
+pnpm run check:native
+```
+
+Each command builds a Storybook, runs the installed CLI and checks that the broken story fails for the expected reason and the repair passes. The native example also checks a six-state model. Run `pnpm run dev` for React on port 6006 or `pnpm run dev:native` for custom elements on port 6007. Open **Order → Original** and the verifier panel. Compare **Repaired**, then open **Health**.
+
+To see the raw finding, run `pnpm exec verify-ui stories build-react --story order--original --json`. This command exits with code 1. Change the story ID to `order--repaired` for a passing result.
+
+## Bring it to another Storybook
+
+Copy the tarball into that project and install it as a development dependency. Use the [Storybook integration guide](https://github.com/WebMCP-org/ui-verifier/blob/main/docs/storybook.md). The policy, selectors, manifests and source inventory in `orders/config.ts` belong to the example. Replace them with one real interaction from your project. Keep a deliberately broken case to verify the check can fail.

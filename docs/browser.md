@@ -1,0 +1,118 @@
+# Browser suites and delivery measurements
+
+[UI Verifier](../README.md)
+
+## Add a browser suite
+
+Use the [matrix runner](https://github.com/WebMCP-org/ui-verifier/blob/main/src/runner/matrix.ts) for product-specific actions. It serves builds on loopback, creates a context for each suite and browser, and records a result for each check. Comparisons use strict deep equality. Pass only non-sensitive observations. The report can include labels, expected and observed values.
+
+```js
+import { runBrowserMatrix } from "@mcp-b/ui-verifier/runner/matrix";
+
+const { exitCode } = await runBrowserMatrix({
+  books: { shop: { directory: "storybook-static" } },
+  engines: ["chromium"],
+  out: "test-results/reset.json",
+  suites: {
+    reset: async ({ open, check, page }) => {
+      await open("shop", "order--repaired");
+      await page.getByRole("button", { name: "Increase" }).click();
+      const value = await page.locator("form").evaluate((form) => {
+        form.reset();
+        return new FormData(form).get("quantity");
+      });
+      check("Reset clears the submitted quantity", value, "0");
+    },
+  },
+});
+process.exitCode = exitCode;
+```
+
+Suites run one at a time by default. Set `concurrency: 2` for independent headless suites. Headed windows share a pointer and keyboard focus, so those suites always run in series. Each gets its own browser context. Completed suites appear in selection order even if they finish out of order. A partially executed suite stays missing in the saved report.
+
+Omit `engines` to run Chromium, Firefox and WebKit. Use `launchOptions(engine)` for [Playwright launch settings](https://playwright.dev/docs/api/class-browsertype#browser-type-launch) shared by all suites on that engine. Use `context(engine, suite)` for page settings such as touch input or locale. The [packed example](https://github.com/WebMCP-org/ui-verifier/blob/main/tests/consumer/check-health.mjs) also uses the standalone preview server, inventory and scorecard.
+
+### Check a required control before input
+
+An automated tap can scroll a clipped control into view. In a Playwright suite, sample its position first. This also works on a page without the addon.
+
+```js
+import { checkReachability } from "@mcp-b/ui-verifier/browser/controls";
+
+const save = page.getByRole("button", { name: "Save" });
+const result = await save.evaluate(checkReachability);
+if (result.outcome !== "pass") throw new Error(result.reason);
+await save.click();
+```
+
+In a story's play function, call `await checkReachability(button, panel)` with the actual elements to require containment in a particular panel. The check allows one CSS pixel of rounding, includes ancestor clipping and follows center hits through slots and shadow hosts. It returns `unknown` if a shadow host could intercept the press through generated content and the browser omits that host from its inner hit stack. Check the actual action result separately.
+
+For controls that use a single CSS outline, capture the resting control or wrapper just before moving keyboard focus to it.
+
+```js
+import { captureOutline, checkKeyboardOutline } from "@mcp-b/ui-verifier/browser/controls";
+
+const before = captureOutline(wrapper);
+await userEvent.tab();
+const focus = checkKeyboardOutline(input, before, wrapper);
+if (focus.outcome !== "pass") throw new Error(focus.reason);
+```
+
+Omit the third argument when the control paints its own outline. These checks measure focus, outline style, width and color. Use visual review for contrast against the surrounding pixels.
+
+### Check which CSS a browser accepts
+
+For a suite that checks source alongside an installed preview, compare `revisions.shop` from the suite context with the source revision from your health report. Rebuild when they differ. Pass the same files to the [CSS probe](https://github.com/WebMCP-org/ui-verifier/blob/main/src/runner/css-support.ts).
+
+```js
+import { checkStyleSupport } from "@mcp-b/ui-verifier/runner/css-support";
+
+const { checked, rejected } = await checkStyleSupport(page, [
+  { owner: "shop", path: "cart.css", text: ".cart { margin-block: -var(--gap) }" },
+]);
+for (const { path, line, property, value } of rejected) {
+  console.log(path, line, property, value);
+}
+```
+
+The probe sends CSS property and value pairs to [`CSS.supports`](https://www.w3.org/TR/css-conditional-3/#dom-css-supports) in the current browser. It accepts stylesheets and literal Lit CSS templates. It skips custom property definitions and descriptors outside style rules. Each rejection includes the selector and whether the same block has an accepted declaration for that property. Media queries, feature queries, the cascade and variable substitution still need a rendered check.
+
+For example, all three engines reject `margin-block: -var(--gap)`. The valid expression is [`calc(-1 * var(--gap))`](https://www.w3.org/TR/css-values-4/#calc-func). After fixing it, compare the row with its neighbors and try activating both edges. A browser can also reject a feature that another browser uses. Keep those results for review and select the properties that your own suite requires.
+
+## Measure installed assets
+
+Use the same browser context for a cold visit and a return visit. Supply the actual built files and wait for an outcome that matters to the user. This example assumes an Orders build with immutable JS and CSS filenames in a flat output directory.
+
+```js
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { chromium } from "playwright";
+import { serveAssets, measureAssets, changedPixels } from "@mcp-b/ui-verifier/runner/delivery";
+
+const dir = "./dist";
+const files = readdirSync(dir).map((name) => ({
+  path: "/" + name,
+  body: readFileSync(join(dir, name)),
+}));
+const browser = await chromium.launch();
+const server = await serveAssets(files);
+try {
+  const page = await browser.newPage({ reducedMotion: "reduce", serviceWorkers: "block" });
+  async function visit() {
+    const start = server.requests.length;
+    await page.goto(server.base + "/index.html");
+    await page.getByRole("button", { name: "Review order" }).waitFor();
+    const metrics = await measureAssets(page, server.requests, start);
+    return { metrics, image: await page.screenshot({ animations: "disabled" }) };
+  }
+  const cold = await visit();
+  await page.goto("about:blank");
+  const warm = await visit();
+  console.log(cold.metrics, warm.metrics, await changedPixels(page, cold.image, warm.image));
+} finally {
+  await server.close();
+  await browser.close();
+}
+```
+
+The loopback server gzips responses and caches assets with immutable URLs. HTML always reloads. Give concurrent trials separate servers. `js` and `css` count compressed body bytes that the server sent. `transfer` comes from browser resource timing and includes headers. The result also includes cache hits, linked stylesheets, layer names and horizontal overflow. Compare screenshots at equal dimensions. A different size needs its own review. The [independent consumer](https://github.com/WebMCP-org/ui-verifier/blob/main/tests/consumer/check-health.mjs) covers both paths.

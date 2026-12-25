@@ -8,3 +8,5 @@ dist/
 .DS_Store
 test-results/
 storybook-static/
+
+artifacts/

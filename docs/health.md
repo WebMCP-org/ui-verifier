@@ -1,0 +1,96 @@
+# Design system health
+
+[UI Verifier](../README.md)
+
+## Add a health page
+
+The project chooses the sources, ownership, book IDs and token prefix. Supply a `viteFinal` hook in the existing Storybook config. Keep `health.json` in the same directory as the preview. In development the plugin recomputes on request, sharing work across concurrent readers. A static build captures one snapshot.
+
+```ts
+import { readFileSync } from "node:fs";
+import { collectHealth } from "@mcp-b/ui-verifier/health";
+import { healthPlugin } from "@mcp-b/ui-verifier/health/plugin";
+import type { UserConfig } from "vite";
+
+function viteFinal(config: UserConfig): UserConfig {
+  const health = healthPlugin(() => {
+    const paths = ["src/Order.stories.ts", "src/tokens.css", "src/order.css"];
+    return collectHealth({
+      books: ["shop"],
+      files: paths.map((path) => ({ path, owner: "checkout", text: readFileSync(path, "utf8") })),
+      storyBook: (file) => (file.path.includes(".stories.") ? "shop" : undefined),
+      styles: {
+        tokenPrefix: "--orders-",
+        role: (file) =>
+          file.path.endsWith("tokens.css")
+            ? "tokens"
+            : file.path.endsWith(".css")
+              ? "component"
+              : undefined,
+      },
+    });
+  });
+  return { ...config, plugins: [...(config.plugins ?? []), health] };
+}
+```
+
+Include this MDX file in the `stories` glob with `@storybook/addon-docs` enabled.
+
+```mdx
+import { Meta } from "@storybook/addon-docs/blocks";
+import { HealthDashboard } from "@mcp-b/ui-verifier/dashboard";
+import "@mcp-b/ui-verifier/storybook/health.css";
+
+<Meta title="Health" />
+
+<HealthDashboard options={{ books: { shop: "Orders" } }} book="shop" />
+```
+
+The page links findings back to stories and source paths. If a refresh fails, the JSON download still contains the last report shown on the page. Duplicate story bodies, repeated rules, local custom properties and tokens with no reachable use in the supplied files are review leads. Consumers outside those files can still use the tokens. A source inventory alone supplies no browser passes. To include runs, pass a browser plan and evidence paths to `collectHealth`. Include build configuration and dependencies in `sourceRevision(files, extra)` when they affect the output.
+
+### Audit layout in source
+
+Pass a `layout` policy to `collectHealth` to add **Overview → Layout rules**. The standalone API takes the same array of sources. Each finding carries its file, line, rule, severity and source excerpt.
+
+```ts
+import { layoutInventory } from "@mcp-b/ui-verifier/health/layout";
+import { type Source } from "@mcp-b/ui-verifier/health/source";
+
+export function checkCheckout(files: Source[]) {
+  return layoutInventory(files, {
+    scope: "Checkout components",
+    include: (file) => file.owner === "checkout" && !file.path.endsWith("/tokens.css"),
+    trackFill: "--orders-flex-track",
+    breakpoint: { token: "--orders-compact", value: "42rem", definitionPath: "src/tokens.css" },
+    lengths: [{ token: "--orders-gutter", lengths: [".5rem", "8px"], severity: "review" }],
+    scriptSizes: new Map([[224, "--orders-sidebar"]]),
+  });
+}
+```
+
+The checker uses PostCSS, CSS tokens and the TypeScript syntax tree. It reads plain CSS, static `css` templates, JSX style objects and numeric size declarations. It keeps the original source lines in static templates. The grid and viewport rules also check string values in JSX style objects, including unambiguous module constants. Reusing one object at multiple call sites counts its definition once. Dynamic values, spreads and imports need a rendered check. Include the token definition in `files` even if the component filter excludes it. A missing definition or a different value reports a violation at the source and at affected container conditions.
+
+Choose which exact CSS dimensions share a role. The checker makes no assumption about root font size. A declaration can document an intentional value by naming its token in the immediately preceding comment. The `physical` callback receives the source, selector, property and the comment directly above that declaration. It falls back to a comment immediately above the owning rule so a coordinate pair can share a rationale. Return `review` to keep intentional offsets visible. Use `spacing` to suggest role-specific alternatives and `fillHost` to match class names to an explicit JSX recipe. These are source hints. A matching recipe in a file does not establish the runtime tree. Check wrapping, direction and input behavior in the browser.
+
+**Reuse → Inline** compares complete sequences of two or more layout declarations in story files. It reads inline JSX objects with string values and literal `html` templates. Shared bindings, computed values, mixed visual styles and interpolated templates are outside the count. Use `storyInventory(files, bookFor).inline` for the same numbers and source lines without the UI. Review behavior at narrow widths before consolidating a row into a wrapping utility.
+
+### Size a centered example
+
+Import the optional canvas rules once in the Storybook preview. They let the centered root and its direct children shrink inside a narrow host. A renderer may insert another element between the canvas and the example. Put `data-story-frame` on the example in that case.
+
+```ts
+import "@mcp-b/ui-verifier/storybook/canvas.css";
+import { storyWidth } from "@mcp-b/ui-verifier/storybook/workbench";
+
+const frame = { inlineSize: storyWidth("22rem") };
+```
+
+`storyWidth` caps the example at the viewport's inline size less the total padding. Its second argument defaults to `"2rem"` for Storybook's centered and padded layouts. Supply the combined padding when the preview has its own spacing. A fullscreen example can usually fill its parent with `inline-size: 100%`.
+
+### Reuse a browser visit
+
+Both `reviewStories` and `reviewBuild` accept a `filter` and an asynchronous `onRendered(page, id)` callback from the trusted caller. The callback runs after the initial DOM scan and before the page closes. Save a local screenshot or check additional DOM facts without another navigation. A failed callback makes that story incomplete. The initial frame excludes play functions, so identical captures can have different interaction coverage.
+
+For time-sensitive fixtures, both functions accept `fixedTime` as a `Date`. The [Playwright clock](https://playwright.dev/docs/clock) sets wall time before the story loads and lets timers run normally. Set `locale` and `timezoneId` on `reviewBuild` or inside `context` on `reviewStories` to keep date formatting consistent.
+
+For literal review, supply `styles.tokenFor(property, tokenName)` to limit matching base values to relevant token families. Check overrides and component roles before applying suggestions. Numeric font weights count as typography literals.

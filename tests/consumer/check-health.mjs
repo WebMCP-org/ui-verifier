@@ -21,7 +21,7 @@ import { auditStorybook } from "@mcp-b/ui-verifier/docs";
 
 // A painted story can still throw. A failure before paint uses Storybook's
 // error display rather than a rejected navigation or an uncaught exception.
-if (process.env.RENDERER === "native") {
+if (process.argv[3] === "native") {
   const fixture = mkdtempSync(join(tmpdir(), "orders-startup-"));
   try {
     const ids = ["receipt", "checkout", "saved", "empty-frame", "script-frame"];
@@ -106,7 +106,7 @@ try {
   assert.deepEqual(rendered.skipped, []);
   assert.equal(rendered.checked, 2);
   assert.equal(
-    frames.every((frame) => frame.observation.roots >= (process.env.RENDERER === "native" ? 2 : 1)),
+    frames.every((frame) => frame.observation.roots >= (process.argv[3] === "native" ? 2 : 1)),
     true,
   );
   const browser = await chromium.launch();
@@ -316,7 +316,7 @@ try {
     await page.getByRole("searchbox").fill("FC01");
     // The native fixture supplies a model and a browser witness for the same rule.
     const details = page.locator("#results details");
-    const methods = process.env.RENDERER === "native" ? ["browser", "model"] : ["browser"];
+    const methods = process.argv[3] === "native" ? ["browser", "model"] : ["browser"];
     assert.equal(await details.count(), methods.length);
     for (const item of await details.all()) await item.locator("summary").click();
     const evidence = await page.locator("#results").innerText();
