@@ -1,8 +1,25 @@
+import { hasCollections } from "./snapshot.ts";
 import { Startup, StructureSummary } from "./structure.tsx";
 import * as React from "react";
 import type { HealthReport as Health } from "../health/report.ts";
-import { type DashboardOptions, type DashboardExtras, Configuration, Extensions, DefaultNavigation, Button, Glyph, number, date, pct, keyFor, useSettings } from "./components.tsx";
-import { LocalDistribution, Coverage, PackageStyles, LayoutRules, Tokens, Reuse, Stories } from "./inventory.tsx";
+import {
+  type DashboardOptions,
+  type DashboardExtras,
+  Configuration,
+  Extensions,
+  DefaultNavigation,
+  Button,
+  Glyph,
+  number,
+  date,
+  pct,
+  keyFor,
+  useSettings,
+} from "./components.tsx";
+import { LocalDistribution, Coverage, PackageStyles, LayoutRules } from "./overview.tsx";
+import { Tokens } from "./tokens.tsx";
+import { Reuse } from "./reuse.tsx";
+import { Stories } from "./stories.tsx";
 import { Scans, Platform } from "./platform.tsx";
 import { Verification } from "./verification.tsx";
 
@@ -152,84 +169,6 @@ function Dashboard({ data, book }: { data: Health; book: string }) {
   );
 }
 
-/** Reject partial builds before replacing the last usable snapshot. */
-function hasCollections(data: Health) {
-  return (
-    data?.schemaVersion === 1 &&
-    typeof data.revision === "string" &&
-    data.revision.length > 0 &&
-    Number.isFinite(Date.parse(data.collectedAt)) &&
-    [
-      data.inventory?.stories,
-      data.inventory?.duplicates,
-      data.inventory?.unsupported,
-      data.styles?.tokens,
-      data.styles?.files,
-      data.styles?.packages,
-      data.styles?.literals,
-      data.styles?.repeated,
-      data.styles?.recipeProperties,
-      data.styles?.sharedProperties,
-      data.verification?.matches?.groups,
-      data.verification?.structure,
-      data.verification?.samples,
-      data.verification?.platform,
-      data.verification?.problems,
-      data.behavior?.suites,
-      data.behavior?.totals,
-    ].every(Array.isArray) &&
-    data.styles.literals.every((l) => Array.isArray(l?.hits) && Array.isArray(l.candidates)) &&
-    Number.isSafeInteger(data.inventory.inline?.checked) &&
-    data.inventory.inline.checked >= 0 &&
-    Array.isArray(data.inventory.inline.repeated) &&
-    data.inventory.inline.repeated.every(
-      (row) =>
-        typeof row?.value === "string" &&
-        Array.isArray(row.hits) &&
-        row.hits.length >= 2 &&
-        row.hits.every(
-          (hit) =>
-            typeof hit?.path === "string" &&
-            typeof hit.selector === "string" &&
-            Number.isSafeInteger(hit.line),
-        ),
-    ) &&
-    (data.layout === undefined ||
-      (Number.isSafeInteger(data.layout?.files) &&
-        data.layout.files >= 0 &&
-        (data.layout.scope === undefined || typeof data.layout.scope === "string") &&
-        Array.isArray(data.layout.findings) &&
-        data.layout.findings.every(
-          (f) =>
-            typeof f?.file === "string" &&
-            typeof f.rule === "string" &&
-            typeof f.message === "string" &&
-            typeof f.excerpt === "string" &&
-            Number.isInteger(f.line) &&
-            (f.severity === "violation" || f.severity === "review"),
-        ))) &&
-    data.styles.files.every((file) => Array.isArray(file?.custom)) &&
-    data.verification.samples.every((sample) => Array.isArray(sample?.issues)) &&
-    data.verification.structure.every(
-      (sample) =>
-        typeof sample?.engine === "string" &&
-        Number.isSafeInteger(sample.checked) &&
-        Number.isSafeInteger(sample.viewport?.width) &&
-        Number.isSafeInteger(sample.viewport.height) &&
-        [sample.skipped, sample.pageErrors, sample.setupErrors].every(
-          (ids) => Array.isArray(ids) && ids.every((id) => typeof id === "string"),
-        ) &&
-        Array.isArray(sample.groups) &&
-        sample.groups.every(
-          (group) =>
-            Array.isArray(group?.variants) &&
-            group.variants.every((v) => Array.isArray(v?.stories)),
-        ),
-    ) &&
-    data.verification.platform.every((run) => Array.isArray(run?.checks))
-  );
-}
-
 function SnapshotLink({ file }: { file: Blob }) {
   const anchor = React.useRef<HTMLAnchorElement>(null);
   React.useLayoutEffect(() => {
@@ -254,14 +193,12 @@ export function HealthDashboard<T extends Health = Health>({
   book,
   extend,
   validate,
-}: {
-  options: DashboardOptions;
-  book: string;
-  extend?: (report: T) => DashboardExtras;
-  validate?: (report: T) => boolean;
-}) {
+}: { options: DashboardOptions; book: string } & (
+  | { validate?: never; extend?: never }
+  | { validate: (report: Health) => report is T; extend: (report: T) => DashboardExtras }
+)) {
   const [generation, refresh] = React.useReducer((n: number) => n + 1, 0);
-  const [snapshot, setSnapshot] = React.useState<{ data: T; file: Blob }>();
+  const [snapshot, setSnapshot] = React.useState<{ data: Health; file: Blob; custom?: T }>();
   const data = snapshot?.data;
   const [error, setError] = React.useState(false);
   const [pending, setPending] = React.useState(true);
@@ -274,10 +211,12 @@ export function HealthDashboard<T extends Health = Health>({
       .then(async (response) => {
         if (!response.ok) throw new Error("Missing health data");
         const file = await response.blob();
-        const report = JSON.parse(await file.text()) as T;
-        if (!hasCollections(report) || (validate && !validate(report)))
-          throw new Error("Unsupported health report");
-        if (!controller.signal.aborted) setSnapshot({ data: report, file });
+        const report: unknown = JSON.parse(await file.text());
+        if (!hasCollections(report)) throw new Error("Unsupported health report");
+        if (controller.signal.aborted) return;
+        if (!validate) setSnapshot({ data: report, file });
+        else if (validate(report)) setSnapshot({ data: report, file, custom: report });
+        else throw new Error("Unsupported project health data");
       })
       .catch(() => {
         if (!controller.signal.aborted) setError(true);
@@ -324,7 +263,7 @@ export function HealthDashboard<T extends Health = Health>({
           </p>
         )}
         {data && (
-          <Extensions.Provider value={extend?.(data) ?? {}}>
+          <Extensions.Provider value={snapshot.custom && extend ? extend(snapshot.custom) : {}}>
             <Dashboard data={data} book={book} />
           </Extensions.Provider>
         )}

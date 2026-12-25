@@ -1,7 +1,7 @@
 import * as React from "react";
 import type { HealthReport as Health } from "../health/report.ts";
 import type { Story } from "../health/inventory.ts";
-import type { Issue } from "../health/evidence.ts";
+import type { Issue } from "../health/scorecard.ts";
 
 export interface Inspect {
   data: Health;
@@ -121,7 +121,7 @@ function defaultLink(story: Story, book: string) {
   return "./?path=/story/" + encodeURIComponent(story.id);
 }
 export function groupBy<T>(items: readonly T[], key: (item: T) => string) {
-  const groups = new Map<string, T[]>();
+  const groups = new Map<string, [T, ...T[]]>();
   for (const item of items) {
     const name = key(item);
     const group = groups.get(name);
@@ -176,6 +176,31 @@ export function Bar({ value, total }: { value: number; total: number }) {
     <span className="health-bar" aria-hidden="true">
       <span style={{ inlineSize: pct(value, total) }} />
     </span>
+  );
+}
+
+export function MetricsTable({
+  label,
+  columns,
+  children,
+}: {
+  label: string;
+  columns: readonly string[];
+  children: React.ReactNode;
+}) {
+  return (
+    <table aria-label={label}>
+      <thead>
+        <tr>
+          {columns.map((column) => (
+            <th key={column} scope="col">
+              {column}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>{children}</tbody>
+    </table>
   );
 }
 

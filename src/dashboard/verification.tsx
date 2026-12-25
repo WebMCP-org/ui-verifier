@@ -1,6 +1,17 @@
 import * as React from "react";
-import { type Inspect, Extensions, Filter, Options, Rows, StoryRef, groupBy, matches, number, useSettings } from "./components.tsx";
-import type { Issue } from "../health/evidence.ts";
+import {
+  type Inspect,
+  Extensions,
+  Filter,
+  Options,
+  Rows,
+  StoryRef,
+  groupBy,
+  matches,
+  number,
+  useSettings,
+} from "./components.tsx";
+import type { Issue } from "../health/scorecard.ts";
 import { Scans, Platform, BrowserChecks } from "./platform.tsx";
 import { Accessibility } from "./accessibility.tsx";
 export function Verification({ data, book, byId }: Inspect) {
@@ -119,7 +130,7 @@ export function Verification({ data, book, byId }: Inspect) {
             rows={groups}
             identify={(g) => g[0]}
             render={([key, items]) => {
-              const { s, i } = items[0]!;
+              const { s, i } = items[0];
               const story = byId.get(s.kind + "/" + i.id);
               return (
                 <details>

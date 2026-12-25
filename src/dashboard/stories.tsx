@@ -1,0 +1,109 @@
+import * as React from "react";
+import type { Story } from "../health/inventory.ts";
+import {
+  type Inspect,
+  Filter,
+  Options,
+  Rows,
+  StoryRef,
+  groupBy,
+  keyFor,
+  matches,
+  number,
+  shortFile,
+  useSettings,
+} from "./components.tsx";
+
+export function Stories({ data, book }: Inspect) {
+  const { bookName, owner } = useSettings();
+  const [query, set] = React.useState("");
+  const [view, choose] = React.useState("All");
+  const all = data.inventory.stories;
+  const filters: Record<string, (s: Story) => boolean> = {
+    All: () => true,
+    ...Object.fromEntries(
+      Object.entries(bookName).map(([id, label]) => [label, (s: Story) => s.book === id]),
+    ),
+    "No play": (s) => !s.play,
+    "No local check": (s) => s.play && !s.assertion,
+    Controls: (s) => !!s.controls,
+    "Review controls": (s) => s.controls?.render === "fixed",
+  };
+  const rows = all.filter(
+    (s) =>
+      filters[view]?.(s) &&
+      matches(
+        query,
+        [s.name, s.title, s.id, s.owner, s.path, ...(s.controls?.names ?? [])].join(" "),
+      ),
+  );
+  const controlled = all.filter((s) => s.controls);
+  const groups = [...groupBy(rows, (s) => s.path)].sort(
+    (a, b) => b[1].filter((s) => !s.play).length - a[1].filter((s) => !s.play).length,
+  );
+  return (
+    <>
+      <h2>Story inventory</h2>
+      <p>
+        {number(controlled.length)} stories declare controls explicitly.{" "}
+        {number(controlled.filter((s) => s.controls?.render === "fixed").length)} use a fixed render
+        function. Review those controls in the browser. Decorators can also read arguments.
+      </p>
+      <div className="health-controls">
+        <Filter label="Title, package, ID or control" query={query} set={set} />
+        <Options choices={Object.keys(filters)} value={view} onChange={choose} />
+      </div>
+      {view === "No local check" && (
+        <p className="health-note">
+          These play functions have no direct assertion or throw. Some set up a state or delegate
+          checks to a helper.
+        </p>
+      )}
+      <p className="health-note health-story-count">
+        {number(rows.length)} {rows.length === 1 ? "story" : "stories"} in {number(groups.length)}{" "}
+        {groups.length === 1 ? "file" : "files"}. Files with the most examples without play
+        functions appear first.
+      </p>
+      <Rows
+        rows={groups}
+        identify={(g) => g[0]}
+        render={([path, stories]) => {
+          const played = stories.filter((s) => s.play).length;
+          return (
+            <details>
+              <summary>
+                <span>
+                  {stories[0].title}
+                  <small>
+                    {owner(stories[0].owner)} · {shortFile(path)}
+                  </small>
+                </span>
+                <strong>
+                  {played}/{stories.length} play
+                </strong>
+              </summary>
+              {stories.map((story) => (
+                <div className="health-line" key={keyFor(story)}>
+                  <StoryRef story={story} book={book} />
+                  <small>
+                    {story.play
+                      ? story.assertion
+                        ? "Direct check"
+                        : "Play · no local check"
+                      : "No play"}
+                    {story.controls && (
+                      <span className="health-path">
+                        {story.controls.render === "fixed" ? "Review controls" : "Controls"} ·{" "}
+                        {story.controls.names.join(", ")}
+                      </span>
+                    )}
+                  </small>
+                </div>
+              ))}
+            </details>
+          );
+        }}
+      />
+    </>
+  );
+}

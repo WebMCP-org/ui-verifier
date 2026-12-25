@@ -1,6 +1,17 @@
 import * as React from "react";
 import type { HealthReport as Health } from "../health/report.ts";
-import { type Inspect, Rows, StoryRef, Glyph, groupBy, matches, date, number, useSettings } from "./components.tsx";
+import {
+  MetricsTable,
+  type Inspect,
+  Rows,
+  StoryRef,
+  Glyph,
+  groupBy,
+  matches,
+  date,
+  number,
+  useSettings,
+} from "./components.tsx";
 export function Platform({ data }: { data: Health }) {
   const { totals, suites, passed, checked } = data.behavior;
   if (!suites.length || !totals.length) return null;
@@ -185,31 +196,23 @@ export function Scans({ data }: { data: Health }) {
         Story counts by scenario. A story can have both failures and unknowns.
       </p>
       <div className="health-matrix">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Scenario</th>
-              <th scope="col">Stories</th>
-              <th scope="col">Failed</th>
-              <th scope="col">Unknown</th>
-              <th scope="col">Errors</th>
+        <MetricsTable
+          label="Story counts by scenario"
+          columns={["Scenario", "Stories", "Failed", "Unknown", "Errors"]}
+        >
+          {samples.map((s) => (
+            <tr key={[s.kind, s.theme, s.width, s.height, s.browser, s.capturedAt].join("/")}>
+              <th scope="row">
+                {bookName[s.kind]} · {s.width} {s.theme}
+                {s.revision !== data.revision && <small> · Earlier</small>}
+              </th>
+              <td>{s.summary.stories}</td>
+              <td className={s.summary.failed ? "health-failure" : ""}>{s.summary.failed}</td>
+              <td>{s.summary.unknown}</td>
+              <td className={s.summary.errors ? "health-failure" : ""}>{s.summary.errors}</td>
             </tr>
-          </thead>
-          <tbody>
-            {samples.map((s) => (
-              <tr key={[s.kind, s.theme, s.width, s.height, s.browser, s.capturedAt].join("/")}>
-                <th scope="row">
-                  {bookName[s.kind]} · {s.width} {s.theme}
-                  {s.revision !== data.revision && <small> · Earlier</small>}
-                </th>
-                <td>{s.summary.stories}</td>
-                <td className={s.summary.failed ? "health-failure" : ""}>{s.summary.failed}</td>
-                <td>{s.summary.unknown}</td>
-                <td className={s.summary.errors ? "health-failure" : ""}>{s.summary.errors}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+          ))}
+        </MetricsTable>
       </div>
       <p className="health-note">
         The review total counts current failures and errors once per story. It excludes intentional
@@ -217,8 +220,7 @@ export function Scans({ data }: { data: Health }) {
         {date(
           samples
             .map((s) => s.capturedAt)
-            .sort((a, b) => a.localeCompare(b))
-            .at(-1)!,
+            .reduce((latest, current) => (current > latest ? current : latest)),
         )}
         .
       </p>

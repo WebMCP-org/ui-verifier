@@ -1,5 +1,14 @@
 import * as React from "react";
-import { type Inspect, Rows, StoryRef, groupBy, matches, number, useSettings, Extensions } from "./components.tsx";
+import {
+  type Inspect,
+  Rows,
+  StoryRef,
+  groupBy,
+  matches,
+  number,
+  useSettings,
+  Extensions,
+} from "./components.tsx";
 import { contextNames } from "../health/accessibility.ts";
 export function Accessibility({ data, book, byId, query }: Inspect & { query: string }) {
   const { focusReplay } = React.useContext(Extensions);
@@ -61,8 +70,8 @@ export function Accessibility({ data, book, byId, query }: Inspect & { query: st
     }))
     .sort(
       (a, b) =>
-        Number(a.entries[0]!.i.status === "unknown") -
-          Number(b.entries[0]!.i.status === "unknown") || b.stories.length - a.stories.length,
+        Number(a.entries[0].i.status === "unknown") - Number(b.entries[0].i.status === "unknown") ||
+        b.stories.length - a.stories.length,
     );
   if (!samples.length)
     return (
@@ -87,7 +96,7 @@ export function Accessibility({ data, book, byId, query }: Inspect & { query: st
         rows={groups}
         identify={(g) => g.key}
         render={({ key, entries, stories, total }) => {
-          const { label, state, i } = entries[0]!;
+          const { label, state, i } = entries[0];
           const replays = stories.filter(([, items]) => items.some((r) => r.replay)).length;
           return (
             <details
@@ -154,12 +163,13 @@ export function Accessibility({ data, book, byId, query }: Inspect & { query: st
                     rows={stories}
                     identify={([id]) => id}
                     render={([id, items]) => {
-                      const { story } = items[0]!;
+                      const { story } = items[0];
+                      const replay = items.find((r) => r.replay);
                       return (
                         <div>
                           {story ? <StoryRef story={story} book={book} /> : <code>{id}</code>}
                           <p className="health-note">
-                            {bookName[items[0]!.s.kind]} ·{" "}
+                            {bookName[items[0].s.kind]} ·{" "}
                             {items
                               .map(
                                 ({ s, count }) =>
@@ -170,9 +180,7 @@ export function Accessibility({ data, book, byId, query }: Inspect & { query: st
                                   (s.revision !== data.revision ? " (earlier)" : ""),
                               )
                               .join(" · ")}
-                            {items.some((r) => r.replay) &&
-                              " · Keyboard replay passed on " +
-                                items.find((r) => r.replay)!.s.browser}
+                            {replay && " · Keyboard replay passed on " + replay.s.browser}
                           </p>
                         </div>
                       );

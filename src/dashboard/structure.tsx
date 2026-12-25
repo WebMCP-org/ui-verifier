@@ -1,5 +1,15 @@
 import * as React from "react";
-import { type Inspect, Options, Rows, StoryRef, date, matches, number, useSettings } from "./components.tsx";
+import {
+  MetricsTable,
+  type Inspect,
+  Options,
+  Rows,
+  StoryRef,
+  date,
+  matches,
+  number,
+  useSettings,
+} from "./components.tsx";
 
 export function Startup({ data }: Pick<Inspect, "data">) {
   const { bookName } = useSettings();
@@ -13,32 +23,24 @@ export function Startup({ data }: Pick<Inspect, "data">) {
         an error. See Reuse → Layout for the affected stories.
       </p>
       <div className="health-matrix">
-        <table aria-label="Story startup by browser">
-          <thead>
-            <tr>
-              <th scope="col">Storybook and browser</th>
-              <th scope="col">Inspected</th>
-              <th scope="col">Skipped</th>
-              <th scope="col">Page errors</th>
-              <th scope="col">Setup errors</th>
+        <MetricsTable
+          label="Story startup by browser"
+          columns={["Storybook and browser", "Inspected", "Skipped", "Page errors", "Setup errors"]}
+        >
+          {samples.map((s) => (
+            <tr key={s.book + "/" + s.engine}>
+              <th scope="row">
+                {bookName[s.book]} · {s.engine}
+              </th>
+              <td>{number(s.checked)}</td>
+              <td>{number(s.skipped.length)}</td>
+              <td className={s.pageErrors.length ? "health-failure" : ""}>
+                {number(s.pageErrors.length)}
+              </td>
+              <td>{number(s.setupErrors.length)}</td>
             </tr>
-          </thead>
-          <tbody>
-            {samples.map((s) => (
-              <tr key={s.book + "/" + s.engine}>
-                <th scope="row">
-                  {bookName[s.book]} · {s.engine}
-                </th>
-                <td>{number(s.checked)}</td>
-                <td>{number(s.skipped.length)}</td>
-                <td className={s.pageErrors.length ? "health-failure" : ""}>
-                  {number(s.pageErrors.length)}
-                </td>
-                <td>{number(s.setupErrors.length)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+          ))}
+        </MetricsTable>
       </div>
       <p className="health-note">
         Error columns count affected stories. Setup errors come from browser instrumentation.
