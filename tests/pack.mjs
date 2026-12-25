@@ -19,7 +19,6 @@ const temp = mkdtempSync(join(tmpdir(), "packed-verifier-"));
 const env = { ...process.env, STORYBOOK_DISABLE_TELEMETRY: "1" };
 
 function run(cwd, exe, args, expected = 0) {
-  if (existsSync(".loop/STOP")) throw new Error("Stopped by operator.");
   const result = spawnSync(exe, args, {
     cwd,
     env,

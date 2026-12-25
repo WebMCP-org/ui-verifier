@@ -2,17 +2,15 @@ import { fileURLToPath } from "node:url";
 import { collect, type Options } from "./inputs.ts";
 import type { UserConfig } from "vite";
 
-// Workspace Storybooks use sources for live editing. Packed apps resolve the built entrypoints.
-const source = import.meta.url.endsWith(".ts");
 const entry = (file: string) => fileURLToPath(new URL(file, import.meta.url));
 
 export const managerEntries = (entries: string[] = []) => [
   ...entries,
-  entry(source ? "./manager.tsx" : "./manager.js"),
+  entry("./manager.js"),
 ];
 export const previewAnnotations = (entries: string[] = []) => [
   ...entries,
-  entry(source ? "./preview.ts" : "./preview.js"),
+  entry("./preview.js"),
 ];
 
 export function viteFinal(config: UserConfig, options: Options): UserConfig {

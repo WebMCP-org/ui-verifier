@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.tgz
+*.tsbuildinfo
+*.log
+.fallow/
+.vite/
+.DS_Store
+test-results/
+storybook-static/

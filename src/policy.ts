@@ -1,4 +1,6 @@
-export const engineVersion = "0.1.0";
+import manifest from "../package.json" with { type: "json" };
+
+export const engineVersion = manifest.version;
 const categories = [
   "Behavior",
   "Design system",

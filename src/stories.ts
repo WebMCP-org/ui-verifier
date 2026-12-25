@@ -232,7 +232,6 @@ export async function stories(dir: string, args: string[]) {
     initial: values.initial,
     forcedColors: values["forced-colors"],
     sandboxAssets: values["sandbox-assets"],
-    stop: () => existsSync(".loop/STOP"),
   });
   if (values.json) console.log(JSON.stringify(scan));
   else {

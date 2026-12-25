@@ -6,7 +6,7 @@ import { checkMemo, inputError } from "./react-memo.ts";
 const [command, file, ...flags] = process.argv.slice(2);
 const subject = file ? normalize(file) : "";
 const scope = flags.includes("--inputs") ? "destructured-inputs" : "direct-bindings";
-const usage = "Usage: node bin/verify-ui.mjs check <file.tsx> [--inputs] [--json]";
+const usage = "Usage: verify-ui check <file.tsx> [--inputs] [--json]";
 
 function run() {
   if (

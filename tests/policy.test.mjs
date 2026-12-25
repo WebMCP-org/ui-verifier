@@ -1,3 +1,4 @@
+import manifest from "../package.json" with { type: "json" };
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { resolvePolicy, report, sameRun, exitCode } from "../src/index.ts";
@@ -11,8 +12,8 @@ void test("strict budgets preserve the lock and each effective origin", () => {
   const { rules } = resolvePolicy(preset({ rules: { LY01: { severity: "error", limit: 0 } } }));
   assert.equal(rules.LY01.limit, 0);
   assert.equal(rules.LY01.origins.limit, "project@1.0");
-  assert.equal(rules.LY01.origins.locked, "@mcp-b/ui-verifier/sigvelo@0.1.0");
-  assert.equal(rules.LY01.origins.definition, "ui-verifier@0.1.0");
+  assert.equal(rules.LY01.origins.locked, "@mcp-b/ui-verifier/sigvelo@" + manifest.version);
+  assert.equal(rules.LY01.origins.definition, "ui-verifier@" + manifest.version);
 });
 
 void test("a later layer cannot bypass a lock through order, adapters, target selection or weaker minima", () => {

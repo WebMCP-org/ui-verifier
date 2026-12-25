@@ -2,15 +2,17 @@
 
 Use the same checks from a Storybook panel, a Node process or CI. Point the kit at the implementation and declare what a particular story promises. The first useful question for an approval button is whether it approves the record currently on screen, even if its label stayed the same.
 
-This private workspace package has no published release. All public entry points are in [package.json](./package.json). Application components need no dependency on the verifier. The [Orders example](./tests/consumer/.storybook/main.ts) runs the same policy and health report on two independent Storybooks, one React and one native custom elements.
+This private package has no published release. All public entry points are in [package.json](./package.json). Application components need no dependency on the verifier. The [Orders example](./tests/consumer/.storybook/main.ts) runs the same policy and health report on two independent Storybooks, one React and one native custom elements.
 
 ## Try a packed install
 
 Use Node 24.11 or newer. In this workspace, run the following from the repository root after installing dependencies and the Playwright Chromium browser.
 
 ```sh
-vp run test:ui-consumer
-pnpm -C tools/ui-verifier pack --pack-destination /tmp
+vp install --frozen-lockfile --ignore-scripts
+vp exec playwright install chromium
+vp run test:consumer
+pnpm pack --pack-destination /tmp
 ```
 
 The [consumer test](./tests/pack.mjs) builds and packs the kit, then installs the result in temporary projects outside this workspace. It checks an HTML consumer without React, Vite, Storybook or Vitest, a strict TypeScript consumer, a Vitest quality report and both Storybooks on stock Vite. A broken quantity field displays zero after reset but submits one. The test requires a failing browser trace for that version and a passing trace for its repair. It also checks the dashboard at 320px and runs a project-defined suite. Set `UI_VERIFIER_PNPM_STORE` to share a pnpm cache.
@@ -18,7 +20,7 @@ The [consumer test](./tests/pack.mjs) builds and packs the kit, then installs th
 In a second project, install the resulting tarball as a **development dependency**. The addon uses Storybook 11.1 with the Vite builder. For browser commands install Playwright and Vite, then the browsers you plan to use. The dashboard uses React inside Storybook Docs with either renderer. The core, markup and service APIs run independently.
 
 ```sh
-pnpm add -D /tmp/mcp-b-ui-verifier-0.1.0.tgz
+pnpm add -D /tmp/mcp-b-ui-verifier-0.2.0.tgz
 pnpm exec verify-ui check src/ApproveButton.tsx --json
 ```
 
