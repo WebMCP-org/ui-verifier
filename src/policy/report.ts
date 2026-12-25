@@ -59,6 +59,15 @@ export function exitCode(findings: readonly Pick<Verdict, "outcome" | "severity"
   return 0;
 }
 
+/** JSON round-trips restore Object.prototype. Only a configured rule can
+ * justify a verdict, including when a rule ID is also a built-in property. */
+export function ruleDefinition(policy: Policy, id: string) {
+  const entry = policy.rules[id];
+  if (!Object.hasOwn(policy.rules, id) || !entry?.definition)
+    throw new Error(`Undefined rule ${id}.`);
+  return entry.definition;
+}
+
 export function report(
   identity: Identity,
   policy: Policy,
@@ -114,9 +123,7 @@ export function report(
       });
     }
   }
-  for (const item of evidence) {
-    if (!policy.rules[item.ruleId]) throw new Error(`Undefined rule ${item.ruleId}.`);
-  }
+  for (const item of evidence) ruleDefinition(policy, item.ruleId);
   return {
     schemaVersion: 1,
     ...identity,

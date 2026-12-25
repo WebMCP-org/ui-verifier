@@ -86,16 +86,26 @@ export function checkSelection<S extends Record<string, unknown>>(spec: {
   ];
 }
 
-function rank(sorted: number[], fraction: number) {
-  return sorted[Math.ceil(fraction * sorted.length) - 1];
+function sampleAt(sorted: readonly number[], index: number) {
+  const sample = sorted[index];
+  if (sample === undefined) throw new Error("Missing ranked sample.");
+  return sample;
+}
+
+function rank(sorted: readonly number[], fraction: number) {
+  return sampleAt(sorted, Math.ceil(fraction * sorted.length) - 1);
 }
 
 export function distribution(samples: readonly number[]) {
-  if (!samples.length || !samples.every(Number.isFinite))
-    throw new Error("Expected finite samples.");
-  const sorted = [...samples].sort((a, b) => a - b);
-  const count = samples.length;
-  const median = (sorted[Math.floor((count - 1) / 2)] + sorted[Math.floor(count / 2)]) / 2;
+  // Materialize holes before validation. Array.every skips missing entries.
+  const sorted = [...samples];
+  if (!sorted.length || !sorted.every(Number.isFinite)) throw new Error("Expected finite samples.");
+  sorted.sort((a, b) => a - b);
+  const count = sorted.length;
+  const left = sampleAt(sorted, Math.floor((count - 1) / 2));
+  const right = sampleAt(sorted, Math.floor(count / 2));
+  const sum = left + right;
+  const median = Number.isFinite(sum) ? sum / 2 : left / 2 + right / 2;
   return { count, median, p95: rank(sorted, 0.95) };
 }
 
@@ -111,6 +121,12 @@ export function compareLatency(
   pairs: readonly TimingPair[],
   limit?: number,
 ): Finding {
+  const measured = pairs.filter(
+    (pair) =>
+      pair &&
+      (pair.first === "base" || pair.first === "candidate") &&
+      [pair.base, pair.candidate].every((value) => Number.isFinite(value) && value >= 0),
+  );
   const result: Finding = {
     subject,
     ruleId: "latency",
@@ -118,31 +134,27 @@ export function compareLatency(
     scope: "Paired production input to visible outcome in milliseconds",
     outcome: "unknown",
     summary: "Advisory laboratory measurement.",
-    coverage: { pairs: pairs.length },
+    coverage: { pairs: measured.length },
     assumptions: ["Matched builds, warmups and one runner. The p95 is a nearest-rank estimate."],
   };
   if (
-    pairs.length < 30 ||
-    pairs.some(
-      ({ first, base, candidate }, index) =>
-        !["base", "candidate"].includes(first) ||
-        first === pairs[index - 1]?.first ||
-        ![base, candidate].every((value) => Number.isFinite(value) && value >= 0),
-    )
+    measured.length < 30 ||
+    measured.length !== pairs.length ||
+    measured.some((pair, index) => pair.first === measured[index - 1]?.first)
   ) {
     return {
       ...result,
       reason: "Collect at least 30 valid, alternating base and candidate pairs.",
     };
   }
-  const deltas = pairs.map((p) => p.candidate - p.base).sort((a, b) => a - b);
+  const deltas = measured.map((p) => p.candidate - p.base).sort((a, b) => a - b);
   const lower = rank(deltas, 0.25),
     upper = rank(deltas, 0.75);
-  const orderMedian = (first: string) =>
-    distribution(pairs.filter((p) => p.first === first).map((p) => p.candidate - p.base)).median;
-  const byOrder = [orderMedian("base"), orderMedian("candidate")];
-  const base = distribution(pairs.map((p) => p.base)),
-    candidate = distribution(pairs.map((p) => p.candidate));
+  const orderMedian = (first: TimingPair["first"]) =>
+    distribution(measured.filter((p) => p.first === first).map((p) => p.candidate - p.base)).median;
+  const byOrder = [orderMedian("base"), orderMedian("candidate")] as const;
+  const base = distribution(measured.map((p) => p.base)),
+    candidate = distribution(measured.map((p) => p.candidate));
   result.observed =
     "Median " +
     base.median.toFixed(2) +

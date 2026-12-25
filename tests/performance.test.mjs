@@ -37,6 +37,10 @@ void test("nearest rank p95, even median and alternation are explicit, noisy or 
   assert.equal(values[0], 30);
   assert.throws(() => distribution([]));
   assert.throws(() => distribution([NaN]));
+  const empty = [];
+  empty.length = 4;
+  assert.throws(() => distribution(empty), /finite samples/);
+  assert.equal(distribution([Number.MAX_VALUE]).median, Number.MAX_VALUE);
   const paired = (delay) =>
     values.map((v, i) => ({
       first: i % 2 ? "candidate" : "base",
@@ -45,6 +49,14 @@ void test("nearest rank p95, even median and alternation are explicit, noisy or 
     }));
   const flat = paired(() => 0);
   const slower = paired(() => 4);
+  const interrupted = flat.slice(0, 29);
+  interrupted.length = 30;
+  const incomplete = compareLatency("pilot", interrupted, 2);
+  assert.equal(incomplete.outcome, "unknown");
+  assert.equal(incomplete.coverage.pairs, 29);
+  const gap = flat.slice();
+  gap[31] = flat[1];
+  assert.equal(compareLatency("pilot", gap, 2).outcome, "unknown");
   assert.equal(compareLatency("pilot", slower).outcome, "unknown");
   assert.equal(compareLatency("pilot", slower, 2).outcome, "fail");
   assert.equal(compareLatency("pilot", flat, 2).outcome, "pass");

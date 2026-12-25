@@ -1,5 +1,6 @@
 import { strict as assert } from "node:assert";
 import { storyIds, type Entries } from "../storybook/story-index.ts";
+import { ruleDefinition } from "../policy/report.ts";
 import { summarizeStories } from "./summary.ts";
 import type { scanStories } from "./stories.ts";
 
@@ -51,7 +52,7 @@ export function scoreSample(
     policies.add(run.policyRevision);
     for (const f of run.findings) {
       if (f.outcome === "pass" || f.outcome === "not_applicable") continue;
-      const { definition } = run.policy.rules[f.ruleId];
+      const definition = ruleDefinition(run.policy, f.ruleId);
       issues.push({
         id: run.storyId,
         title: index[run.storyId]?.title,

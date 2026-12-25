@@ -73,14 +73,15 @@ function ready(storyId: string, stage: Stage, completion: Finding[]) {
       await painted(signal);
       const findings = [...inputs.evidence, ...(target?.evidence ?? []), ...completion];
       const { rules } = policy;
-      const enabled = (name: string) => rules[name] && rules[name].severity !== "off";
+      const enabled = (name: string) =>
+        Object.hasOwn(rules, name) && !!rules[name] && rules[name].severity !== "off";
       if (enabled("composition"))
         for (const contract of target?.renderedComposition ?? [])
           findings.push(checkRenderedComposition(root, storyId, contract));
       if (enabled("canvas")) findings.push(checkCanvas(root));
-      if (enabled("LY01")) findings.push(checkLayout(document, rules.LY01.limit ?? 0));
+      if (enabled("LY01")) findings.push(checkLayout(document, rules.LY01?.limit ?? 0));
       for (const id of ["LY03", "LY06"] as const) {
-        if (enabled(id)) findings.push(checkTextSpace(document, id, rules[id].limit ?? 24));
+        if (enabled(id)) findings.push(checkTextSpace(document, id, rules[id]?.limit ?? 24));
       }
       if (enabled("AX01")) findings.push(checkReferences(document));
       if (enabled("AX06")) findings.push(checkFocus(document));
