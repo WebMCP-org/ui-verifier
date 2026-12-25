@@ -76,14 +76,23 @@ jobs:
           (cd artifacts && sha256sum -c ui-verifier.tgz.sha256)
           digest=$(cut -d' ' -f1 artifacts/ui-verifier.tgz.sha256)
           version=$(node -p "require('./package.json').version")
-          {
-            echo "### @mcp-b/ui-verifier $version"
-            echo "[Package]($PACKAGE_URL) · [Orders example]($PREVIEW_URL) · [Source]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$GITHUB_SHA) · [Upgrade guide]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/DISTRIBUTION.md)"
-            echo
-            echo 'Run in the consuming project after this run succeeds.'
-            echo '```sh'
-            echo "gh run download $GITHUB_RUN_ID -R $GITHUB_REPOSITORY -n ui-verifier-$GITHUB_SHA -D vendor &&"
-            echo "echo '$digest  vendor/ui-verifier.tgz' | shasum -a 256 -c - &&"
-            echo 'pnpm add -D ./vendor/ui-verifier.tgz'
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          cat >> "$GITHUB_STEP_SUMMARY" <<EOF
+          ### @mcp-b/ui-verifier $version
+          [Package]($PACKAGE_URL) · [Orders example]($PREVIEW_URL) · [Source]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$GITHUB_SHA) · [Upgrade guide]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/DISTRIBUTION.md)
+
+          Run in the consuming project after this run succeeds. Use **-Dw** at a workspace root. Keep each distinct tarball at its own path so pnpm loads the new files.
+
+          ~~~sh
+          (
+            set -e
+            stage=\$(mktemp -d)
+            gh run download $GITHUB_RUN_ID -R $GITHUB_REPOSITORY -n ui-verifier-$GITHUB_SHA -D "\$stage"
+            (cd "\$stage" && echo '$digest  ui-verifier.tgz' | shasum -a 256 -c -)
+            pin=vendor/ui-verifier-${digest:0:16}
+            mkdir -p "\$pin"
+            mv "\$stage/ui-verifier.tgz" "\$stage/ui-verifier.tgz.sha256" "\$pin/"
+            rmdir "\$stage"
+            pnpm add -D "./\$pin/ui-verifier.tgz"
+          )
+          ~~~
+          EOF
