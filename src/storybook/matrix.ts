@@ -46,6 +46,8 @@ export interface MatrixOptions {
   books: Record<string, PreviewOptions & { directory: string; revision?: string }>;
   suites: Record<string, BrowserSuite>;
   selected?: readonly string[];
+  /** Number of concurrent headless suites. Headed windows share focus and always run in series. */
+  concurrency?: number;
   engines?: readonly Engine[];
   /** Playwright process settings, for example headed Firefox under Xvfb. */
   launchOptions?: (engine: Engine) => LaunchOptions;
@@ -63,7 +65,9 @@ const message = (error: unknown) =>
 /** Run independent suites against static previews. Persist the selection before
  * launching any engine so an interrupted rerun cannot inherit a stale pass. */
 export async function runBrowserMatrix(options: MatrixOptions) {
-  const { books, suites, log: write = () => {} } = options;
+  const { books, suites, concurrency = 1, log: write = () => {} } = options;
+  if (!Number.isSafeInteger(concurrency) || concurrency < 1)
+    throw new Error("Expected a positive integer for concurrency.");
   const selected = options.selected ?? Object.keys(suites);
   const engines = options.engines ?? (Object.keys(browsers) as Engine[]);
   const valid = (names: readonly string[]) =>
@@ -79,8 +83,12 @@ export async function runBrowserMatrix(options: MatrixOptions) {
   )
     throw new Error("Expected nonempty sets of known, distinct books, suites and browsers.");
 
-  const results: Check[] = [];
-  const servers = new Map<string, Awaited<ReturnType<typeof serveStorybook>>>();
+  // Publish only finished suites. An interruption must leave unfinished work
+  // missing, even when part of a suite has already reported a passing check.
+  const plan = engines.flatMap((engine) =>
+    selected.map((suite) => ({ engine, suite, checks: [] as Check[] })),
+  );
+  const servers = new Map<string, ReturnType<typeof serveStorybook>>();
   const versions: Record<string, string> = {};
   const revisions: Record<string, string> = {};
   for (const [book, { directory, revision }] of Object.entries(books)) {
@@ -90,8 +98,17 @@ export async function runBrowserMatrix(options: MatrixOptions) {
   }
   Object.freeze(revisions);
   const started = new Date().toISOString();
-  const report = { schemaVersion: 1, started, selected, engines, versions, revisions, results };
+  const report = {
+    schemaVersion: 1,
+    started,
+    selected,
+    engines,
+    versions,
+    revisions,
+    results: [] as Check[],
+  };
   function save() {
+    report.results = plan.flatMap((entry) => entry.checks);
     if (!options.out) return;
     mkdirSync(dirname(options.out), { recursive: true });
     const next = options.out + "." + process.pid + ".tmp";
@@ -108,12 +125,12 @@ export async function runBrowserMatrix(options: MatrixOptions) {
       serviceWorkers: "block",
       ...options.context?.(name, suite),
     });
-    const before = results.length;
+    const rows: Check[] = [];
     let renderer: string | undefined;
     let storyId: string | undefined;
     let origin: string | undefined;
     function log(outcome: Outcome, details: Partial<Check>) {
-      results.push({ renderer, storyId, ...details, browser: name, suite, outcome });
+      rows.push({ renderer, storyId, ...details, browser: name, suite, outcome });
       if (outcome !== "pass")
         write(name + " " + suite + " " + JSON.stringify(details).slice(0, 380));
     }
@@ -148,12 +165,10 @@ export async function runBrowserMatrix(options: MatrixOptions) {
         if (name === "webkit" && origin)
           await page.waitForLoadState("networkidle", { timeout: 24000 });
         const config = books[kind]!;
-        let server = servers.get(kind);
-        if (!server) {
-          server = await serveStorybook(config.directory, config);
-          servers.set(kind, server);
-        }
-        origin = server.base;
+        // Register the pending server before yielding. Two suites can be
+        // the first to open the same book.
+        if (!servers.has(kind)) servers.set(kind, serveStorybook(config.directory, config));
+        origin = (await servers.get(kind)!).base;
         renderer = kind;
         storyId = id;
         const url = new URL("/iframe.html", origin);
@@ -193,50 +208,67 @@ export async function runBrowserMatrix(options: MatrixOptions) {
       }
       const tab = name === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
       await suites[suite]!({ page, open, check, capture, engine: name, tab, error, revisions });
-      options.review?.(suite, results.slice(before), error);
-      if (results.length === before) log("unknown", { reason: "No comparisons completed." });
+      options.review?.(suite, [...rows], error);
+      if (!rows.length) log("unknown", { reason: "No comparisons completed." });
     } catch (cause) {
       error(message(cause));
     } finally {
       await context.close().catch((cause) => error(message(cause)));
-      const rows = results.slice(before);
-      write(
-        [
-          name,
-          suite,
-          rows.filter((r) => r.outcome === "pass").length,
-          "of",
-          rows.length,
-          "passed",
-        ].join(" "),
-      );
-      save();
     }
+    return rows;
   }
   try {
     for (const name of engines) {
+      const jobs = plan.filter((entry) => entry.engine === name);
       try {
-        await withBrowser(name, options.launchOptions?.(name), async (browser) => {
+        const launch = options.launchOptions?.(name);
+        // A new window on the same display can steal focus or move the
+        // pointer mid-gesture even when each suite has its own context.
+        const workers = launch?.headless === false ? 1 : Math.min(jobs.length, concurrency);
+        await withBrowser(name, launch, async (browser) => {
           versions[name] = browser.version();
-          for (const suite of selected) await exercise(name, browser, suite);
+          const queue = jobs.values();
+          async function worker() {
+            for (const job of queue) {
+              const { suite } = job;
+              try {
+                job.checks = await exercise(name, browser, suite);
+              } catch (cause) {
+                // A context can fail to open without invalidating a sibling.
+                job.checks = [{ browser: name, suite, outcome: "error", reason: message(cause) }];
+                write(name + " " + suite + " " + message(cause));
+              }
+              const passed = job.checks.filter((r) => r.outcome === "pass").length;
+              write([name, suite, passed, "of", job.checks.length, "passed"].join(" "));
+              save();
+            }
+          }
+          await Promise.all(Array.from({ length: workers }, worker));
         });
       } catch (error) {
         const reason = message(error).split("\n")[0];
         write(name + " " + reason);
-        const missing = selected.filter(
-          (suite) => !results.some((r) => r.browser === name && r.suite === suite),
-        );
+        const missing = jobs.filter((job) => !job.checks.length);
         // Closing the browser can also fail after the last comparison.
-        for (const suite of missing.length ? missing : [selected.at(-1)!])
-          results.push({ browser: name, suite, outcome: "error", reason });
+        for (const job of missing.length ? missing : [jobs.at(-1)!])
+          job.checks.push({ browser: name, suite: job.suite, outcome: "error", reason });
       } finally {
         save();
       }
     }
   } finally {
-    await Promise.all([...servers.values()].map((server) => server.close()));
+    // Startup failures have already been attributed to their callers.
+    await Promise.all(
+      [...servers.values()].map((server) =>
+        server.then(
+          (s) => s.close(),
+          () => {},
+        ),
+      ),
+    );
     save();
   }
+  const { results } = report;
   const exitCode = results.some((r) => r.outcome === "error")
     ? 3
     : results.some((r) => r.outcome === "fail")

@@ -263,6 +263,8 @@ const { exitCode } = await runBrowserMatrix({
 process.exitCode = exitCode;
 ```
 
+Suites run one at a time by default. Set `concurrency: 2` for independent headless suites. Headed windows share a pointer and keyboard focus, so those suites always run in series. Each gets its own browser context. Completed suites appear in selection order even if they finish out of order. A partially executed suite stays missing in the saved report.
+
 Omit `engines` to run Chromium, Firefox and WebKit. Use `launchOptions(engine)` for [Playwright launch settings](https://playwright.dev/docs/api/class-browsertype#browser-type-launch) shared by all suites on that engine. Use `context(engine, suite)` for page settings such as touch input or locale. The [packed example](./tests/consumer/check-health.mjs) also uses the standalone preview server, inventory and scorecard.
 
 ### Check a required control before input
