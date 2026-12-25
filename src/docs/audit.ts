@@ -27,12 +27,11 @@ function read(file: string): unknown {
   return JSON.parse(readFileSync(file, "utf8"));
 }
 
-function hasName(value: unknown): value is { id: string; name: string } {
+function hasName(value: unknown): value is Record<string, unknown> & { id: string; name: string } {
   return isRecord(value) && typeof value.id === "string" && typeof value.name === "string";
 }
 function isDoc(value: unknown): value is Doc {
   return (
-    isRecord(value) &&
     hasName(value) &&
     typeof value.title === "string" &&
     (value.summary === undefined || typeof value.summary === "string") &&
