@@ -43,7 +43,7 @@ function* elements(html: string, { unknown }: Diagnostics) {
     if (!node) break;
     if (!("tagName" in node)) continue;
     yield node;
-    for (let i = node.childNodes.length - 1; i >= 0; i--) pending.push(node.childNodes[i]);
+    for (const child of node.childNodes.toReversed()) pending.push(child);
   }
 }
 

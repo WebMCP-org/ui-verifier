@@ -19,15 +19,17 @@ function examples(file: string, text: string) {
     for (const fence of block.matchAll(
       /^[ \t]*\*[ \t]*`{3}(tsx?)[ \t]*\r?\n([\s\S]*?)^[ \t]*\*[ \t]*`{3}/gm,
     )) {
-      const code = fence[2].replace(/^[ \t]*\* ?/gm, "");
+      const [, language, body] = fence;
+      if (!language || body === undefined) throw new Error("Missing JSDoc example capture.");
+      const code = body.replace(/^[ \t]*\* ?/gm, "");
       const start = text.slice(0, match.index + fence.index);
       const line = start.split("\n").length + 1;
       results.push({
         file,
         line,
-        margins: fence[2].split("\n").map((row) => row.match(/^[ \t]*\* ?/)?.[0].length ?? 0),
+        margins: body.split("\n").map((row) => row.match(/^[ \t]*\* ?/)?.[0].length ?? 0),
         code,
-        name: file + ".example-" + results.length + "." + fence[1],
+        name: file + ".example-" + results.length + "." + language,
       });
     }
   }

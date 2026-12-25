@@ -2,22 +2,30 @@ import type { Finding } from "../policy/report.ts";
 
 export const dynamic = /\{\{|\$\{|<%|<\?|\[\[|\{%/;
 
+// Levenshtein distance in one row. Before each write, above and diagonal
+// still belong to the previous row and cost is the cell to the left.
+function editDistance(name: string, value: string) {
+  const row = Array.from({ length: value.length }, (_, index) => index + 1);
+  let cost = value.length;
+  for (let i = 0; i < name.length; i++) {
+    let diagonal = i;
+    cost = i + 1;
+    for (const [j, above] of row.entries()) {
+      cost = Math.min(above + 1, cost + 1, diagonal + Number(value[j] !== name[i]));
+      row[j] = cost;
+      diagonal = above;
+    }
+  }
+  return cost;
+}
+
 export function nearest(name: string, choices: string[]) {
   if (name.length > 150) return;
   let distance = Math.min(4, Math.ceil(name.length / 3));
   let correction: string | undefined;
   for (const value of choices) {
     if (Math.abs(name.length - value.length) > distance) continue;
-    let row = Array.from({ length: value.length + 1 }, (_, n) => n);
-    for (let i = 1; i <= name.length; i++) {
-      const next = [i];
-      for (let j = 1; j <= value.length; j++)
-        next.push(
-          Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + Number(value[j - 1] !== name[i - 1])),
-        );
-      row = next;
-    }
-    const cost = row[value.length];
+    const cost = editDistance(name, value);
     if (cost <= distance) {
       correction = value;
       distance = cost - 1;

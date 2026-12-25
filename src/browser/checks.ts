@@ -109,15 +109,16 @@ export function checkReferences(doc: Document): Finding {
       "Document and open shadow roots. Closed popup controls are deferred until expanded.",
     ],
   } as const;
-  if (issues.length)
+  const [first] = issues;
+  if (first)
     return {
       ...base,
       outcome: "fail",
       summary: `${issues.length} invalid local reference(s).`,
-      subject: issues[0].element,
+      subject: first.element,
       witness: { issues },
       expected: "One eligible target per reference",
-      observed: issues[0].attribute + " · " + issues[0].reason,
+      observed: first.attribute + " · " + first.reason,
     };
   if (!checked)
     return deferred
@@ -339,7 +340,8 @@ export function checkTextSpace(doc: Document, ruleId: "LY03" | "LY06", minimum: 
       "Visible HTML boxes at the observed viewport. Width is a design budget, not an accessibility certification.",
     ],
   } as const;
-  if (issues.length)
+  const [first] = issues;
+  if (first)
     return {
       ...base,
       outcome: "fail",
@@ -348,7 +350,7 @@ export function checkTextSpace(doc: Document, ruleId: "LY03" | "LY06", minimum: 
           ? "The text input has too little room."
           : "A narrow container clips live content.",
       expected: "Width of at least " + minimum + "px",
-      observed: issues[0].width + "px",
+      observed: first.width + "px",
       witness: { issues },
     };
   return {
@@ -392,7 +394,7 @@ export async function checkAxe(doc: Document): Promise<Finding[]> {
     );
     findings.push({
       ...base,
-      subject: elements[0],
+      subject: elements[0] ?? base.subject,
       outcome: "fail",
       summary: violation.help,
       witness: {

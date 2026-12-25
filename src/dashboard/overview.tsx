@@ -46,7 +46,7 @@ export function Coverage({ data }: { data: Health }) {
   const stories = data.inventory.stories;
   const played = stories.filter((s) => s.play);
   const { coverageGroup } = useSettings();
-  const groups = groupBy(stories, coverageGroup ?? ((s) => s.title.split("/")[0]));
+  const groups = groupBy(stories, coverageGroup ?? ((s) => s.title.replace(/\/.*/, "")));
   return (
     <section>
       <h2>Interaction coverage</h2>

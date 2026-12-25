@@ -49,7 +49,7 @@ function stringChoices(type: string | undefined): string[] | undefined {
   for (const part of type.split("|").map((piece) => piece.trim())) {
     if (part === "undefined" || part === "null") continue;
     const literal = /^(["'])([^"'`\\]*)\1$/.exec(part);
-    if (!literal) return;
+    if (literal?.[2] === undefined) return;
     choices.add(literal[2]);
   }
   if (choices.size) return [...choices];
@@ -102,7 +102,7 @@ function conflictsFor(
 ): [AttributeCondition, AttributeCondition][] {
   const condition = (text: string) => {
     const match = /^([a-z][\w-]*)(?:=([\w-]+))?$/i.exec(text);
-    if (!match || !attributes.includes(match[1]))
+    if (!match?.[1] || !attributes.includes(match[1]))
       throw Error("Unknown attribute in an exclusive pair.");
     return { attribute: match[1], value: match[2] };
   };
@@ -220,7 +220,8 @@ export function readManifests(documents: string[]): ElementContract[] {
     });
     if (candidates.length > 1)
       throw new Error("Ambiguous custom element base class " + base.name + ".");
-    return candidates.length ? [declaration, ...ancestors(candidates[0], seen)] : [declaration];
+    const [parent] = candidates;
+    return parent ? [declaration, ...ancestors(parent, seen)] : [declaration];
   }
   const contracts = new Map<string, ElementContract>();
   for (const entry of entries) {

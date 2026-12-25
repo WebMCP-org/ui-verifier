@@ -46,7 +46,7 @@ export async function serveAssets(assets: Iterable<DeliveryAsset>) {
   }
   const requests: AssetRequest[] = [];
   const server = createServer((req, res) => {
-    const path = (req.url ?? "").split("?")[0];
+    const path = (req.url ?? "").replace(/\?.*$/, "");
     const file = files.get(path);
     if (!file) {
       res.writeHead(404).end();
@@ -133,32 +133,31 @@ export async function measureAssets(page: Page, requests: readonly AssetRequest[
 export async function changedPixels(page: Page, first: Buffer, second: Buffer) {
   if (first.equals(second)) return 0;
   return page.evaluate(
-    async (images) => {
-      const [a, b] = await Promise.all(
-        images.map(async (image) => {
-          const bytes = Uint8Array.from(atob(image), (c) => c.charCodeAt(0));
-          const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
-          try {
-            const { width, height } = bitmap;
-            const ctx = new OffscreenCanvas(width, height).getContext("2d");
-            if (!ctx) throw new Error("No canvas available for pixel comparison.");
-            ctx.drawImage(bitmap, 0, 0);
-            return {
-              width,
-              height,
-              pixels: new Uint32Array(ctx.getImageData(0, 0, width, height).data.buffer),
-            };
-          } finally {
-            bitmap.close();
-          }
-        }),
-      );
+    async ({ before, after }) => {
+      async function decode(image: string) {
+        const bytes = Uint8Array.from(atob(image), (c) => c.charCodeAt(0));
+        const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+        try {
+          const { width, height } = bitmap;
+          const ctx = new OffscreenCanvas(width, height).getContext("2d");
+          if (!ctx) throw new Error("No canvas available for pixel comparison.");
+          ctx.drawImage(bitmap, 0, 0);
+          return {
+            width,
+            height,
+            pixels: new Uint32Array(ctx.getImageData(0, 0, width, height).data.buffer),
+          };
+        } finally {
+          bitmap.close();
+        }
+      }
+      const [a, b] = await Promise.all([decode(before), decode(after)]);
       if (a.width !== b.width || a.height !== b.height)
         throw new Error("Screenshot dimensions differ.");
       let mismatch = 0;
       for (let i = 0; i < a.pixels.length; i++) if (a.pixels[i] !== b.pixels[i]) mismatch++;
       return mismatch;
     },
-    [first.toString("base64"), second.toString("base64")],
+    { before: first.toString("base64"), after: second.toString("base64") },
   );
 }

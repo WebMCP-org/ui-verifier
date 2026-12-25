@@ -32,7 +32,9 @@ export function summarizeStories(
   const rules = [...groups]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([, items]) => {
-      const { ruleId, ruleVersion, method } = items[0];
+      const [first] = items;
+      if (!first) throw new Error("Cannot summarize an empty observation group.");
+      const { ruleId, ruleVersion, method } = first;
       const counts = {
         ruleId,
         ruleVersion,
