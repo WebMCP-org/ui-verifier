@@ -21,7 +21,7 @@ import uiVerifier from "@mcp-b/ui-verifier/storybook/addon";
 export default definePreview({ addons: [uiVerifier()] });
 ```
 
-Keep organization rules in a [project preset](https://github.com/WebMCP-org/ui-verifier/blob/main/examples/orders/policy.ts) that extends `recommended`. Pass it as `options.preset` in Storybook or use `--preset ./policy.ts` in the CLI. The CLI executes that module, so use only trusted code.
+Keep organization rules in a [project preset](https://github.com/WebMCP-org/ui-verifier/blob/main/tests/consumer/orders/policy.ts) that extends `recommended`. Pass it as `options.preset` in Storybook or use `--preset ./policy.ts` in the CLI. The CLI executes that module, so use only trusted code.
 
 To opt in to a source proof and browser replay, replace that entry with the configured form. All file paths are relative to the Vite project root. Match keys to the story IDs in the built index.
 

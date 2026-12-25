@@ -19,6 +19,6 @@ Keep checks callable without a Storybook or a browser process. A runner supplies
 ## Changing the package
 
 1. Update [the export map](../package.json) when exposing a module. Import its public subpath in the [consumer fixture](https://github.com/WebMCP-org/ui-verifier/tree/main/tests/consumer).
-2. Keep a single copy of the [Orders demonstration](https://github.com/WebMCP-org/ui-verifier/tree/main/examples/orders). The packed test copies files tracked by Git, including both Storybook configs. Stage new example files before running it.
+2. Keep a single copy of the [Orders demonstration](https://github.com/WebMCP-org/ui-verifier/tree/main/tests/consumer/orders). The packed test copies files tracked by Git, including both Storybook configs. Stage new example files before running it.
 3. Validate the affected contract at the end. Use `node --test tests/<name>.test.mjs` for a focused check. Use `vp run test:consumer` for packaging, Storybook and public type changes.
 4. For a private distribution, hand off the verified `artifacts/` folder or pin its tarball in a consumer. The package does not require access to this Git repository after installation.

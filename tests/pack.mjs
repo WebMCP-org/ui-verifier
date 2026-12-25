@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
   cpSync,
+  readFileSync,
   renameSync,
   mkdirSync,
   mkdtempSync,
@@ -13,9 +14,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { publint } from "publint";
+
 const pkg = fileURLToPath(new URL("../", import.meta.url));
 const checks = join(pkg, "tests/consumer");
-const orders = join(pkg, "examples/orders");
+const orders = join(checks, "orders");
 const artifacts = join(pkg, "artifacts");
 const temp = mkdtempSync(join(tmpdir(), "packed-verifier-"));
 const env = { ...process.env, STORYBOOK_DISABLE_TELEMETRY: "1" };
@@ -46,13 +49,15 @@ function install(dir) {
   ]);
 }
 
-function pack() {
+async function pack() {
   run(pkg, "pnpm", ["pack", "--pack-destination", temp]);
   const archives = readdirSync(temp).filter((n) => n.endsWith(".tgz"));
   assert.equal(archives.length, 1);
   const archive = join(temp, "ui-verifier.tgz");
   renameSync(join(temp, archives[0]), archive);
-  run(pkg, "node_modules/.bin/publint", ["run", archive, "--strict"]);
+  const tarball = new Uint8Array(readFileSync(archive)).buffer;
+  const { messages } = await publint({ pack: { tarball }, strict: true, level: "error" });
+  assert.deepEqual(messages, []);
   return archive;
 }
 
@@ -108,7 +113,7 @@ function verifyHtml() {
     }),
   );
   install(html);
-  cpSync(join(orders, "policy.ts"), join(html, "policy.ts"));
+  cpSync(join(orders, "policy.ts"), join(html, "orders/policy.ts"));
   copyCheck(html, "check-html.mjs");
   copyCheck(html, "html-api.ts");
   run(html, "node", ["check-html.mjs"]);
@@ -136,7 +141,7 @@ function verifyHtml() {
         "--tokens",
         "tokens.css",
         "--preset",
-        "./policy.ts",
+        "./orders/policy.ts",
         "--json",
       ],
       1,
@@ -186,7 +191,7 @@ function copyExample(dir) {
   mkdirSync(dir, { recursive: true });
   const files = run(orders, "git", ["ls-files", "-z", "--", "."]).split("\0").filter(Boolean);
   for (const file of files) cpSync(join(orders, file), join(dir, file));
-  cpSync(join(pkg, "examples/orders.package.json"), join(dir, "package.json"));
+  cpSync(join(checks, "orders.package.json"), join(dir, "package.json"));
 }
 
 function verifyOrders() {
@@ -236,7 +241,7 @@ function savePreview(consumer, archive) {
 
 try {
   rmSync(artifacts, { recursive: true, force: true });
-  const archive = pack();
+  const archive = await pack();
   verifyHtml();
   const consumer = verifyOrders();
   savePreview(consumer, archive);

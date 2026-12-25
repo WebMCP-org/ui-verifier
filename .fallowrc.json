@@ -5,11 +5,11 @@
     "src/storybook/preview.ts",
     "tests/consumer/*.mjs",
     "tests/consumer/*.ts",
-    "examples/orders/.storybook*/**/*.ts",
-    "examples/orders/Health.mdx",
-    "examples/orders/*.stories.*",
-    "examples/orders/*.css",
-    "examples/orders/check.mjs"
+    "tests/consumer/orders/.storybook*/**/*.ts",
+    "tests/consumer/orders/Health.mdx",
+    "tests/consumer/orders/*.stories.*",
+    "tests/consumer/orders/*.css",
+    "tests/consumer/orders/check.mjs"
   ],
   "boundaries": {
     "zones": [

@@ -319,8 +319,8 @@ try {
     const methods = process.argv[3] === "native" ? ["browser", "model"] : ["browser"];
     assert.equal(await details.count(), methods.length);
     for (const item of await details.all()) await item.locator("summary").click();
-    const evidence = await page.locator("#results").innerText();
-    for (const method of methods) assert.ok(evidence.includes("FC01 · " + method), method);
+    const evidenceText = await page.locator("#results").innerText();
+    for (const method of methods) assert.ok(evidenceText.includes("FC01 · " + method), method);
     assert.match(evidence, /--story order--original/);
     assert.deepEqual(errors, []);
     const sampleFile = folder + "/" + scored.samples[0].name;

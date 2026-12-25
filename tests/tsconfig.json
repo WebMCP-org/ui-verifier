@@ -3,13 +3,13 @@
   "compilerOptions": {
     "noEmit": true,
     "declaration": false,
-    "rootDir": "..",
+    "rootDir": ".",
     "jsx": "react-jsx"
   },
   "include": [
-    "consumer/public-api.ts",
-    "../examples/orders",
-    "../examples/orders/.storybook/*.ts",
-    "../examples/orders/.storybook-native/*.ts"
+    "consumer/*.ts",
+    "consumer/orders",
+    "consumer/orders/.storybook/*.ts",
+    "consumer/orders/.storybook-native/*.ts"
   ]
 }

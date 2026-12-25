@@ -3,7 +3,7 @@ import { resolvePolicy } from "@mcp-b/ui-verifier/policy";
 import { checkActionTrace } from "@mcp-b/ui-verifier/behavior/actions";
 import { proposeJsxComposition } from "@mcp-b/ui-verifier/composition/jsx";
 import { existsSync, readFileSync } from "node:fs";
-import preset from "./policy.ts";
+import preset from "./orders/policy.ts";
 const manifest = new URL(import.meta.resolve("@mcp-b/ui-verifier/package.json"));
 const metadata = JSON.parse(readFileSync(manifest, "utf8"));
 assert.ok(existsSync(new URL("./LICENSE", manifest)));
