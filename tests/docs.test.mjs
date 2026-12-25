@@ -92,13 +92,49 @@ void test("example diagnostics retain source lines, while interpolated templates
     ],
     { contracts: [], tokens: ["--shop-ink"], tag: "view" },
   );
-  assert.equal(result.checked, 1);
-  assert.equal(result.incomplete, 1);
+  assert.deepEqual(result.coverage, { complete: 1, partial: 0, skipped: 1 });
   assert.equal(result.findings[0].source.line, 3);
   assert.equal(result.findings[0].witness.correction, "--shop-ink");
   assert.deepEqual(result.unknown, [
-    { subject: "story.ts", line: 2, reason: "Template interpolation", storyId: undefined },
+    { subject: "story.ts", line: 2, reason: "Template interpolation", story: undefined },
   ]);
+});
+
+void test("markup counts an example once and only names an unambiguous owner", () => {
+  const path = "orders.ts";
+  const stories = [
+    { book: "store", id: "cart--empty", path, line: 1, endLine: 4 },
+    { book: "kiosk", id: "cart--empty", path: "kiosk.ts", line: 1, endLine: 4 },
+    { book: "store", id: "cart--shared", path, line: 4, endLine: 4 },
+  ];
+  const text = [
+    'html`<p style="color:var(--orders-txt)" @click="handle">Choose</p>',
+    "<script>doNotExecute()</script>`",
+    "html`<p>${quantity}</p>`",
+    "html`<p>${shared}</p>`",
+  ].join("\n");
+  const result = checkMarkup([{ path, format: "template", text }], {
+    stories,
+    contracts: [],
+    tokens: ["--orders-text"],
+  });
+  assert.deepEqual(result.coverage, { complete: 0, partial: 1, skipped: 2 });
+  const target = { book: "store", id: "cart--empty" };
+  assert.deepEqual(
+    result.unknown.map((row) => [row.line, row.story]),
+    [
+      [1, target],
+      [2, target],
+      [3, target],
+      [4, undefined],
+    ],
+  );
+  assert.equal(result.findings.length, 1);
+  assert.deepEqual(result.findings[0].story, target);
+  assert.deepEqual(result.findings[0].source, {
+    line: 1,
+    column: text.indexOf("--orders-txt") + 1,
+  });
 });
 
 void test("switching back to the first toolbar choices restores OS and stylesheet defaults", () => {
