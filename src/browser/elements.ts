@@ -1,3 +1,4 @@
+import { isStringList } from "../json.ts";
 import type { ElementContract } from "../markup/manifest.ts";
 import type { Finding } from "../policy/report.ts";
 import { locationOf, trees } from "./checks.ts";
@@ -100,16 +101,14 @@ export async function checkElements(
           ? "A declared custom element is still undefined in this story."
           : "Every observed host for this tag matches :defined.",
         assumptions: ["This mounted variant should be defined when the story completes."],
-        ...(missing.length && {
+        ...(missing[0] && {
           expected: "All rendered hosts match :defined.",
-          observed: locationOf(missing[0]!),
+          observed: locationOf(missing[0]),
           witness: { unregistered: missing.length },
         }),
       });
     }
-    const ctor = customElements.get(tag) as
-      | (CustomElementConstructor & { observedAttributes?: string[] })
-      | undefined;
+    const ctor = customElements.get(tag);
     if (enabled("CE01") && attributes.length) {
       const base = {
         ruleId: "CE01",
@@ -125,7 +124,9 @@ export async function checkElements(
           reason: "Wait for the element to be defined.",
         });
       else {
-        const seen = new Set(ctor.observedAttributes ?? []);
+        const observed = "observedAttributes" in ctor ? ctor.observedAttributes : [];
+        if (!isStringList(observed)) throw new Error("Invalid observedAttributes for " + tag + ".");
+        const seen = new Set(observed);
         const missing = attributes.filter((name) => !seen.has(name.toLowerCase()));
         findings.push({
           ...base,

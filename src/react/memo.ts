@@ -259,7 +259,8 @@ function destructuredInputs(render: ts.Expression, resolve: Resolve) {
   }
   visit(fn.body);
   const bindings = inputs.flatMap(({ prop, binding }) => {
-    const references = reads.get(binding)!;
+    const references = reads.get(binding);
+    requireSyntax(references, "Cannot resolve input binding " + prop + ".");
     const read = references[0];
     const parent = read?.parent;
     if (

@@ -29,8 +29,9 @@ function valueImport(node: ts.ImportDeclaration) {
 /** Inventory imported tags without resolving packages or running application code.
  * A source site is evidence of use, never proof of how often it renders. */
 export function inspectJsxImports(text: string) {
-  const { source, declaration, error } = parseTsx(text);
-  if (!source || !declaration) throw new Error(error);
+  const parsed = parseTsx(text);
+  if ("error" in parsed) throw new Error(parsed.error);
+  const { source, declaration } = parsed;
   const uses: JsxUse[] = [];
   const imports = new Set<string>();
   function inspect(open: ts.JsxOpeningElement | ts.JsxSelfClosingElement) {
@@ -41,13 +42,13 @@ export function inspectJsxImports(text: string) {
       tag = tag.expression;
     }
     if (!ts.isIdentifier(tag)) return;
-    const spec = declaration!(tag);
+    const spec = declaration(tag);
     if (!spec || !ts.isImportSpecifier(spec) || spec.isTypeOnly) return;
     const statement = spec.parent.parent.parent;
     if (!ts.isImportDeclaration(statement)) return;
     const module = valueImport(statement);
     if (!module) return;
-    const line = (node: ts.Node) => source!.getLineAndCharacterOfPosition(node.getStart()).line + 1;
+    const line = (node: ts.Node) => source.getLineAndCharacterOfPosition(node.getStart()).line + 1;
     const use: JsxUse = {
       module,
       tag: (spec.propertyName ?? spec.name).text + suffix,

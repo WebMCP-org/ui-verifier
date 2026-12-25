@@ -140,7 +140,7 @@ export function checkComposition(
       ...base,
       outcome: "error",
       summary: "Invalid composition.",
-      reason: (error as Error).message,
+      reason: error instanceof Error ? error.message : String(error),
     };
   }
 }
@@ -234,7 +234,7 @@ export function verifyComposition(
       ...base,
       outcome: "error",
       summary: "Invalid composition.",
-      reason: (error as Error).message,
+      reason: error instanceof Error ? error.message : String(error),
     };
   }
 }

@@ -25,8 +25,9 @@ export async function checkReachability(
   // An unobscured center alone misses controls cut off by a scroll container.
   const entry = await new Promise<IntersectionObserverEntry>((resolve) => {
     const observer = new view.IntersectionObserver(([sample]) => {
+      if (!sample) return;
       observer.disconnect();
-      resolve(sample!);
+      resolve(sample);
     });
     observer.observe(control);
   });
@@ -59,11 +60,17 @@ export async function checkReachability(
   const x = rect.left + rect.width / 2;
   const y = rect.top + rect.height / 2;
   for (let target: Element | undefined = control; target;) {
-    const tree = target.getRootNode() as Document | ShadowRoot;
+    const tree: Node = target.getRootNode();
+    if (!(tree instanceof view.Document || tree instanceof view.ShadowRoot))
+      return { outcome: "unknown", reason: "The control detached during hit testing." };
     const stack = tree.elementsFromPoint(x, y);
     let hit: Element | undefined = stack[0];
     while (hit && hit !== target) {
-      hit = hit.assignedSlot ?? hit.parentElement ?? (hit.getRootNode() as ShadowRoot).host;
+      const root: Node = hit.getRootNode();
+      hit =
+        hit.assignedSlot ??
+        hit.parentElement ??
+        (root instanceof view.ShadowRoot ? root.host : undefined);
     }
     if (!hit)
       return {
@@ -111,7 +118,10 @@ export function checkKeyboardOutline(
   before: ReturnType<typeof captureOutline> | undefined,
   owner: Element = control,
 ): ControlCheck {
-  const tree = control.getRootNode() as Document | ShadowRoot;
+  const view = control.ownerDocument.defaultView;
+  const tree = control.getRootNode();
+  if (!view || !(tree instanceof view.Document || tree instanceof view.ShadowRoot))
+    return { outcome: "unknown", reason: "Cannot inspect focus outside the control's document." };
   if (tree.activeElement !== control || !control.matches(":focus-visible"))
     return { outcome: "fail", reason: "Expected visible keyboard focus on the control." };
   const canvas = control.ownerDocument.createElement("canvas").getContext("2d");
@@ -128,7 +138,7 @@ export function checkKeyboardOutline(
     canvas.fillStyle = "transparent";
     canvas.fillStyle = style.outlineColor;
     canvas.fillRect(0, 0, 1, 1);
-    return canvas.getImageData(0, 0, 1, 1).data[3]! > 0;
+    return (canvas.getImageData(0, 0, 1, 1).data[3] ?? 0) > 0;
   };
   if (!painted(owner))
     return { outcome: "fail", reason: "Expected that keyboard focus has a painted indicator." };
@@ -137,7 +147,11 @@ export function checkKeyboardOutline(
       return { outcome: "fail", reason: "Expected the ring owner to contain the control." };
     if (painted(node))
       return { outcome: "fail", reason: "Expected that keyboard focus paints one ring." };
-    node = node.assignedSlot ?? node.parentElement ?? (node.getRootNode() as ShadowRoot).host;
+    const root: Node = node.getRootNode();
+    node =
+      node.assignedSlot ??
+      node.parentElement ??
+      (root instanceof view.ShadowRoot ? root.host : undefined);
   }
   if (before?.owner !== owner)
     return { outcome: "unknown", reason: "Measure the same unfocused owner before sending input." };

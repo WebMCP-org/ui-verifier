@@ -17,7 +17,8 @@ export function quantityDriver(
   target: QuantityTarget,
   signal: AbortSignal,
 ): QuantityDriver {
-  const form = canvas.querySelector<HTMLFormElement>(target.form);
+  const candidate = canvas.querySelector(target.form);
+  const form = candidate instanceof HTMLFormElement ? candidate : undefined;
   const fieldset = form?.querySelector("fieldset");
   const host = target.host ? form?.querySelector(target.host) : undefined;
   const root = target.host ? host?.shadowRoot : form;
@@ -28,16 +29,17 @@ export function quantityDriver(
   };
   return {
     async start() {
-      if (!observed) return;
+      if (!observed || !form || !fieldset) return;
       signal.throwIfAborted();
-      fieldset!.disabled = false;
-      form!.reset();
+      fieldset.disabled = false;
+      form.reset();
       await settle();
     },
     async act(action) {
+      if (!observed || !form || !fieldset) return;
       signal.throwIfAborted();
-      if (action === "disable" || action === "enable") fieldset!.disabled = action === "disable";
-      else if (action === "reset") form!.reset();
+      if (action === "disable" || action === "enable") fieldset.disabled = action === "disable";
+      else if (action === "reset") form.reset();
       else {
         const button = root?.querySelector<HTMLElement>(target[action]);
         if (!button) observed = false;

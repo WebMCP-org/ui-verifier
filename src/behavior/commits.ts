@@ -68,9 +68,10 @@ export function commitEvidence(
   const received = events.map((e) => e.name);
   const once = names.every((name) => received.filter((n) => n === name).length === 1);
   const ordered = streams.every((channel) =>
-    channel.every(
-      (name, i) => i === 0 || received.indexOf(name) > received.indexOf(channel[i - 1]!),
-    ),
+    channel.every((name, i) => {
+      const previous = channel[i - 1];
+      return previous === undefined || received.indexOf(name) > received.indexOf(previous);
+    }),
   );
   const first = events.find((e) => !e.matches);
   const trace = {
@@ -143,12 +144,15 @@ export function validateCommits(target: CommitTarget) {
 export function observeCommits(root: Document, target: CommitTarget) {
   validateCommits(target);
   const controller = new AbortController();
-  const fields = Object.entries(target.fields);
-  const records = new Map<string, Snapshot[]>();
+  const fields = new Map(
+    Object.entries(target.fields).map(([name, field]) => {
+      const events: Snapshot[] = [];
+      return [name, { ...field, events }] as const;
+    }),
+  );
   const listeners = new Set<string>();
-  for (const [name, field] of fields) {
+  for (const field of fields.values()) {
     for (const event of (field.streams ?? target.streams).flat()) listeners.add(event);
-    records.set(name, []);
   }
   function read(name: string, event?: Event) {
     const forms = root.querySelectorAll<HTMLFormElement>(target.form);
@@ -162,7 +166,9 @@ export function observeCommits(root: Document, target: CommitTarget) {
     )
       return;
     const entries = new FormData(form).getAll(name);
-    const expected = target.fields[name].entries;
+    const field = fields.get(name);
+    if (!field) return;
+    const expected = field.entries;
     const matches =
       entries.length === expected.length &&
       expected.every((item, i) => {
@@ -179,11 +185,13 @@ export function observeCommits(root: Document, target: CommitTarget) {
       (event) => {
         if (!(event.target instanceof HTMLElement)) return;
         const name = event.target.getAttribute("name");
-        if (!name || !records.has(name)) return;
-        const streams = target.fields[name].streams ?? target.streams;
+        if (!name) return;
+        const field = fields.get(name);
+        if (!field) return;
+        const streams = field.streams ?? target.streams;
         if (!streams.some((channel) => channel.includes(type))) return;
         const entry = read(name, event);
-        if (entry) records.get(name)!.push({ name: type, ...entry });
+        if (entry) field.events.push({ name: type, ...entry });
       },
       { signal: controller.signal },
     );
@@ -193,12 +201,12 @@ export function observeCommits(root: Document, target: CommitTarget) {
     stop,
     finish(played: boolean) {
       stop();
-      return fields.flatMap(([name, field]) => {
+      return [...fields].flatMap(([name, field]) => {
         const final = played ? read(name) : undefined;
         return commitEvidence(
           name,
           field.streams ?? target.streams,
-          final ? { events: records.get(name)!, settled: final.matches } : undefined,
+          final ? { events: field.events, settled: final.matches } : undefined,
         );
       });
     },

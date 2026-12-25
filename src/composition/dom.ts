@@ -1,4 +1,9 @@
-import { checkComposition, compositionRule, type Composition, type Placement } from "./placement.ts";
+import {
+  checkComposition,
+  compositionRule,
+  type Composition,
+  type Placement,
+} from "./placement.ts";
 import type { Finding } from "../policy/report.ts";
 
 export interface RenderedComposition extends Composition {
@@ -86,7 +91,7 @@ export function checkRenderedComposition(
       ...base,
       outcome: "error",
       summary: "Cannot inspect the configured composition.",
-      reason: (error as Error).message,
+      reason: error instanceof Error ? error.message : String(error),
     };
   }
 }

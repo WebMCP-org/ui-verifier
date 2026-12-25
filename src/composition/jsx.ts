@@ -1,8 +1,12 @@
 import ts from "typescript";
-import { compositionRule, verifyComposition, type SourceComposition, type LocatedPart } from "./placement.ts";
+import {
+  compositionRule,
+  verifyComposition,
+  type SourceComposition,
+  type LocatedPart,
+} from "./placement.ts";
 import type { Finding } from "../policy/report.ts";
 import { parseTsx } from "../react/parse.ts";
-
 
 export interface JsxComposition extends SourceComposition {
   /** The named, top-level function or arrow returning the JSX. */
@@ -97,7 +101,8 @@ function project({ source, declaration }: Body, component: string, contract?: Js
   // rows.map(() => item) can repeat a single locally declared element.
   const inspected = new Map<ts.Node, boolean>();
   function mayContainPart(node: ts.Node): boolean {
-    if (inspected.has(node)) return inspected.get(node)!;
+    const cached = inspected.get(node);
+    if (cached !== undefined) return cached;
     inspected.set(node, false);
     if (ts.isIdentifier(node)) {
       const ref = declaration(node);
@@ -125,6 +130,111 @@ function project({ source, declaration }: Body, component: string, contract?: Js
   function slot(parent: Parent, name: string): Parent {
     return { ...parent, slot: parent.slot ? parent.slot + "." + name : name };
   }
+  function visitElement(
+    node: ts.JsxElement | ts.JsxSelfClosingElement,
+    parent: Parent,
+    facts: Facts,
+  ) {
+    const open = ts.isJsxElement(node) ? node.openingElement : node;
+    const part = open.tagName.getText();
+    const { line, character } = source.getLineAndCharacterOfPosition(open.getStart());
+    if (selected(part) || direct(parent))
+      parts.push({
+        ...parent,
+        part,
+        when: facts,
+        source: { line: line + 1, column: character + 1 },
+      });
+    const attributes = open.attributes.properties;
+    for (const [i, attr] of attributes.entries()) {
+      if (ts.isJsxSpreadAttribute(attr)) {
+        requireSyntax(
+          !closed.has(part),
+          "A spread can supply unobserved children to " + part + ".",
+        );
+        requireSyntax(!mayContainPart(attr), "Make JSX inside a spread an explicit named slot.");
+        continue;
+      }
+      if (!attr.initializer || ts.isStringLiteral(attr.initializer)) {
+        requireSyntax(
+          !closed.has(part) || attr.name.getText() !== "children",
+          "Expected explicit JSX children.",
+        );
+        continue;
+      }
+      const before = parts.length;
+      const name = attr.name.getText();
+      visit(attr.initializer, { owner: part, slot: name }, facts);
+      if (parts.length > before) {
+        const replaced =
+          name === "children" &&
+          ts.isJsxElement(node) &&
+          node.children.some((child) =>
+            ts.isJsxText(child)
+              ? Boolean(child.text.trim())
+              : !ts.isJsxExpression(child) || Boolean(child.expression),
+          );
+        requireSyntax(!replaced, "Element children replace the explicit children slot.");
+        requireSyntax(
+          !attributes
+            .slice(i + 1)
+            .some((a) => ts.isJsxSpreadAttribute(a) || a.name.getText() === name),
+          "A later attribute may overwrite the " + name + " slot.",
+        );
+      }
+    }
+    if (ts.isJsxElement(node))
+      for (const child of node.children) visit(child, { owner: part }, facts);
+  }
+
+  function visitBinding(node: ts.Identifier, parent: Parent, facts: Facts) {
+    const value = declaration(node);
+    if (!value || !ts.isVariableDeclaration(value) || !ts.isIdentifier(value.name)) {
+      requireSyntax(
+        !direct(parent) || (node.text === "undefined" && !value),
+        "Cannot enumerate the children supplied by " + node.text + ".",
+      );
+      requireSyntax(
+        parent.owner || node.text === "undefined",
+        "Return explicit JSX for the component root.",
+      );
+      return;
+    }
+    requireSyntax(!resolving.has(value), "Recursive slot value " + node.text + ".");
+    requireSyntax(
+      value.initializer &&
+        ts.isVariableDeclarationList(value.parent) &&
+        value.parent.flags & ts.NodeFlags.Const,
+      "Use a local const for " + node.text + ".",
+    );
+    resolving.add(value);
+    visit(value.initializer, parent, facts);
+    resolving.delete(value);
+  }
+
+  function visitObjectSlots(node: ts.ObjectLiteralExpression, parent: Parent, facts: Facts) {
+    // Work backwards to detect overwritten slots, including writes
+    // through later spreads and computed names.
+    let dynamic = false;
+    const names = new Set<string>();
+    for (const property of [...node.properties].reverse()) {
+      if (!property.name || ts.isComputedPropertyName(property.name)) {
+        requireSyntax(!mayContainPart(property), "Use an explicit, statically named object slot.");
+        dynamic = true;
+        continue;
+      }
+      const name = ts.isStringLiteral(property.name) ? property.name.text : property.name.getText();
+      const before = parts.length;
+      if (ts.isPropertyAssignment(property)) visit(property.initializer, slot(parent, name), facts);
+      else if (ts.isShorthandPropertyAssignment(property))
+        visit(property.name, slot(parent, name), facts);
+      else requireSyntax(!mayContainPart(property), "Use a fixed JSX value for " + name + ".");
+      if (parts.length > before)
+        requireSyntax(!dynamic && !names.has(name), "A later property may overwrite " + name + ".");
+      names.add(name);
+    }
+  }
+
   function visit(input: ts.Expression | ts.JsxChild, parent: Parent, facts: Facts | null) {
     if (!facts) return;
     if (ts.isJsxText(input)) {
@@ -147,56 +257,7 @@ function project({ source, declaration }: Body, component: string, contract?: Js
     if (ts.isJsxFragment(node)) {
       for (const child of node.children) visit(child, parent, facts);
     } else if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) {
-      const open = ts.isJsxElement(node) ? node.openingElement : node;
-      const part = open.tagName.getText();
-      const { line, character } = source.getLineAndCharacterOfPosition(open.getStart());
-      if (selected(part) || direct(parent))
-        parts.push({
-          ...parent,
-          part,
-          when: facts,
-          source: { line: line + 1, column: character + 1 },
-        });
-      const attributes = open.attributes.properties;
-      for (const [i, attr] of attributes.entries()) {
-        if (ts.isJsxSpreadAttribute(attr)) {
-          requireSyntax(
-            !closed.has(part),
-            "A spread can supply unobserved children to " + part + ".",
-          );
-          requireSyntax(!mayContainPart(attr), "Make JSX inside a spread an explicit named slot.");
-          continue;
-        }
-        if (!attr.initializer || ts.isStringLiteral(attr.initializer)) {
-          requireSyntax(
-            !closed.has(part) || attr.name.getText() !== "children",
-            "Expected explicit JSX children.",
-          );
-          continue;
-        }
-        const before = parts.length;
-        const name = attr.name.getText();
-        visit(attr.initializer, { owner: part, slot: name }, facts);
-        if (parts.length > before) {
-          const replaced =
-            name === "children" &&
-            ts.isJsxElement(node) &&
-            node.children.some((child) =>
-              ts.isJsxText(child)
-                ? Boolean(child.text.trim())
-                : !ts.isJsxExpression(child) || Boolean(child.expression),
-            );
-          requireSyntax(!replaced, "Element children replace the explicit children slot.");
-          requireSyntax(
-            !attributes
-              .slice(i + 1)
-              .some((a) => ts.isJsxSpreadAttribute(a) || a.name.getText() === name),
-            "A later attribute may overwrite the " + name + " slot.",
-          );
-        }
-      }
-      if (ts.isJsxElement(node))
-        for (const child of node.children) visit(child, { owner: part }, facts);
+      visitElement(node, parent, facts);
     } else if (ts.isConditionalExpression(node)) {
       visit(node.whenTrue, parent, condition(node.condition, true, facts));
       visit(node.whenFalse, parent, condition(node.condition, false, facts));
@@ -206,58 +267,9 @@ function project({ source, declaration }: Body, component: string, contract?: Js
     ) {
       visit(node.right, parent, condition(node.left, true, facts));
     } else if (ts.isIdentifier(node)) {
-      const value = declaration(node);
-      if (!value || !ts.isVariableDeclaration(value) || !ts.isIdentifier(value.name)) {
-        requireSyntax(
-          !direct(parent) || (node.text === "undefined" && !value),
-          "Cannot enumerate the children supplied by " + node.text + ".",
-        );
-        requireSyntax(
-          parent.owner || node.text === "undefined",
-          "Return explicit JSX for the component root.",
-        );
-        return;
-      }
-      requireSyntax(!resolving.has(value), "Recursive slot value " + node.text + ".");
-      requireSyntax(
-        value.initializer &&
-          ts.isVariableDeclarationList(value.parent) &&
-          value.parent.flags & ts.NodeFlags.Const,
-        "Use a local const for " + node.text + ".",
-      );
-      resolving.add(value);
-      visit(value.initializer, parent, facts);
-      resolving.delete(value);
+      visitBinding(node, parent, facts);
     } else if (ts.isObjectLiteralExpression(node) && parent.slot && !direct(parent)) {
-      // Work backwards to detect overwritten slots, including writes
-      // through later spreads and computed names.
-      let dynamic = false;
-      const names = new Set<string>();
-      for (const property of [...node.properties].reverse()) {
-        if (!property.name || ts.isComputedPropertyName(property.name)) {
-          requireSyntax(
-            !mayContainPart(property),
-            "Use an explicit, statically named object slot.",
-          );
-          dynamic = true;
-          continue;
-        }
-        const name = ts.isStringLiteral(property.name)
-          ? property.name.text
-          : property.name.getText();
-        const before = parts.length;
-        if (ts.isPropertyAssignment(property))
-          visit(property.initializer, slot(parent, name), facts);
-        else if (ts.isShorthandPropertyAssignment(property))
-          visit(property.name, slot(parent, name), facts);
-        else requireSyntax(!mayContainPart(property), "Use a fixed JSX value for " + name + ".");
-        if (parts.length > before)
-          requireSyntax(
-            !dynamic && !names.has(name),
-            "A later property may overwrite " + name + ".",
-          );
-        names.add(name);
-      }
+      visitObjectSlots(node, parent, facts);
     } else if (ts.isArrayLiteralExpression(node)) {
       for (const element of node.elements) visit(element, parent, facts);
     } else {
@@ -316,7 +328,11 @@ export function proposeJsxComposition(text: string, component: string) {
     const occurrences = project(parsed, component);
     return { kind: "proposal" as const, component, occurrences };
   } catch (error) {
-    return { kind: "unknown" as const, component, reason: (error as Error).message };
+    return {
+      kind: "unknown" as const,
+      component,
+      reason: error instanceof Error ? error.message : String(error),
+    };
   }
 }
 
@@ -352,7 +368,7 @@ export function checkJsxComposition(
       ...base,
       outcome: unsupported ? "unknown" : "error",
       summary: unsupported ? "Unsupported composition." : "Invalid composition input.",
-      reason: (error as Error).message,
+      reason: error instanceof Error ? error.message : String(error),
     };
   }
 }
