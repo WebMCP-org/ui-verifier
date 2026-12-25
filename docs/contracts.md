@@ -6,7 +6,7 @@
 
 The `action` adapter reads the selected ID before clicking. Give `committed` an independent log with one direct element per callback. Each element contains the synthetic record ID. A last-value label can hide two identical calls. Clear the log when resetting the fixture.
 
-For other interactions, use `checkActionTrace` from the package root. Choose the expected identity independently of the component. Observe the visible identity before activation and read the cumulative callback or navigation log after each step settles.
+For other interactions, import `checkActionTrace` from `@mcp-b/ui-verifier/behavior/actions`. Choose the expected identity independently of the component. Observe the visible identity before activation and read the cumulative callback or navigation log after each step settles.
 
 ```ts
 import { checkActionTrace } from "@mcp-b/ui-verifier/behavior/actions";

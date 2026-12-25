@@ -17,6 +17,12 @@
 
 Keep checks callable without a Storybook or a browser process. A runner supplies observations. A check states its assumptions and returns a finding. The dashboard reads a shareable report, so preserve the distinction between private witnesses and projected data.
 
+## Running checks locally
+
+CI pins [Vite+](https://github.com/WebMCP-org/ui-verifier/blob/main/.github/workflows/ci.yml) separately so its bundled Vitest stays outside the Vitest 4 reporter project. Run `vp run typecheck` before `vp check` so the examples resolve the built declarations.
+
+The [packed consumer check](https://github.com/WebMCP-org/ui-verifier/blob/main/tests/pack.mjs) installs the archive outside the checkout. It checks the export map, strict TypeScript consumers, the CLI, the Vitest reporter and both Storybook renderers. Set `UI_VERIFIER_PNPM_STORE` to reuse a pnpm store.
+
 ## Changing the package
 
 1. Update [the export map](../package.json) when exposing a module. Import its public subpath in the [consumer fixture](https://github.com/WebMCP-org/ui-verifier/tree/main/tests/consumer).
