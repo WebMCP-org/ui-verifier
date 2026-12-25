@@ -11,7 +11,7 @@ function expectedFiles() {
   const files = ["LICENSE", "README.md", "package.json"];
   const tracked = execFileSync(
     "git",
-    ["ls-files", "-z", "--", "src", "assets", "docs", "examples"],
+    ["ls-files", "-z", "--", "src", "assets", "docs", "examples", "proofs"],
     {
       cwd: new URL("../", import.meta.url),
       encoding: "utf8",
@@ -22,6 +22,7 @@ function expectedFiles() {
       const base = file.replace(/^src\//, "dist/").replace(/\.tsx?$/, "");
       files.push(base + ".js", base + ".d.ts");
     } else if (
+      /^proofs\/(?:Verifier\.lean|lean-toolchain|setup-linux\.sh)$/.test(file) ||
       /^docs\/[\w-]+\.md$/.test(file) ||
       /^examples\/approval\.[\w-]+\.json$/.test(file) ||
       /^assets\/[\w-]+\.(?:css|css\.d\.ts|html)$/.test(file)

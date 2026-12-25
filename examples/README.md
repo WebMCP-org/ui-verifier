@@ -19,6 +19,10 @@ For the native build, open **Health → Verification → Markup**. The example i
 
 To see the raw finding, run `pnpm exec verify-ui stories build-react --story order--original --json`. This command exits with code 1. Change the story ID to `order--repaired` for a passing result.
 
+## Replay the model with Lean
+
+With [Lean 4.37.1](https://github.com/leanprover/lean4/releases/tag/v4.37.1) on your path, run `pnpm run prove` in `orders/`. The command writes the cart composition, repaired counter and original counter to `proofs/`. Each pair has readable JSON and a standalone theorem. Run `lean -DwarningAsError=true proofs/original.lean` to check the counterexample again. A checked counterexample means the original model is broken. Browser checks still verify what the form submits.
+
 ## Bring it to another Storybook
 
 For a lasting pin, use the [verified package from a successful main build](https://github.com/WebMCP-org/ui-verifier/blob/main/DISTRIBUTION.md). Use the [Storybook integration guide](https://github.com/WebMCP-org/ui-verifier/blob/main/docs/storybook.md). The policy, selectors, manifests and source inventory in `orders/config.ts` belong to the example. Replace them with one real interaction from your project. Keep a deliberately broken case to verify the check can fail.
