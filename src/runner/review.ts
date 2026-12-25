@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { parseStoryIndex } from "../storybook/story-index.ts";
+import { readHealthRevision } from "../health/builds.ts";
 import { isPreviewRequest, serveStorybook, type PreviewOptions } from "./preview-server.ts";
 import type { Browser, BrowserContextOptions, LaunchOptions, Page } from "playwright";
 import { withBrowser, type Engine } from "./browser.ts";
@@ -24,12 +24,6 @@ export interface ReviewOptions {
   scan?: RenderedOptions;
   /** Extend the same local visit with a screenshot or an independent DOM observation. */
   onRendered?: (page: Page, id: string) => Promise<void>;
-}
-interface Entry {
-  type: string;
-  id: string;
-  title?: string;
-  name?: string;
 }
 interface StartupError {
   source: "page" | "bootstrap";
@@ -93,7 +87,7 @@ export async function reviewStories({
   });
   if (!response.ok)
     throw new Error("Could not read the Storybook index (HTTP " + response.status + ").");
-  const { entries } = (await response.json()) as { entries: Record<string, Entry> };
+  const entries = parseStoryIndex(await response.json());
   const stories = Object.values(entries).filter(
     (entry) =>
       entry.type === "story" &&
@@ -107,7 +101,7 @@ export async function reviewStories({
   async function worker(browser: Browser, end: number, bootstrap: ReadonlySet<string>) {
     while (next < end) {
       const index = next++;
-      const { id } = stories[index]!;
+      const { id } = stories[index];
       const frame = new URL("iframe.html", base);
       frame.search = new URLSearchParams({ id, viewMode: "story", embed: "true" }).toString();
       const page = await browser.newPage({
@@ -120,7 +114,7 @@ export async function reviewStories({
         const current: StartupError = {
           source:
             e.name === "SecurityError" && e.stack && bootstrap.has(e.stack) ? "bootstrap" : "page",
-          message: e.message.split("\n")[0]!.slice(0, 200),
+          message: e.message.split("\n")[0].slice(0, 200),
         };
         if (!errors.some((v) => v.message === current.message && v.source === current.source))
           errors.push(current);
@@ -162,7 +156,7 @@ export async function reviewStories({
           id,
           errors,
           status: "skipped",
-          reason: String(error).split("\n")[0]!.slice(0, 160),
+          reason: String(error).split("\n")[0].slice(0, 160),
         };
       } finally {
         await page.close();
@@ -272,14 +266,7 @@ export async function reviewBuild(directory: string, options: BuildReviewOptions
     timezoneId,
     ...scan
   } = options;
-  const revision = () => {
-    const stored = JSON.parse(readFileSync(join(directory, "health.json"), "utf8")) as {
-      revision?: string;
-    };
-    if (typeof stored.revision !== "string" || !stored.revision)
-      throw new Error("Missing health revision in " + directory);
-    return stored.revision;
-  };
+  const revision = () => readHealthRevision(directory);
   const before = revision();
   const server = await serveStorybook(directory, { sandboxAssets });
   try {

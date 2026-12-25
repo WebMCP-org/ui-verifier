@@ -49,14 +49,19 @@ function renderer(node: ts.Node | undefined) {
  * the caller so it can surface gaps or fail a parity check. */
 export function storyInventory<Book extends string>(
   files: readonly Source[],
-  bookFor: (file: Source) => Book,
+  bookFor: (file: Source) => Book | undefined,
 ) {
   const stories: Story<Book>[] = [];
+  const ids = new Map<Book, Set<string>>();
   const unsupported: string[] = [];
   const duplicates: string[][] = [];
   const inline = inlineLayouts();
   const printer = ts.createPrinter({ removeComments: true });
   for (const file of files) {
+    const book = bookFor(file);
+    if (book === undefined) continue;
+    const known = ids.get(book) ?? new Set<string>();
+    ids.set(book, known);
     const sf = ts.createSourceFile(file.path, file.text, ts.ScriptTarget.Latest);
     inline.scan(sf);
     const bindings = new Map<string, ts.Expression>();
@@ -110,8 +115,7 @@ export function storyInventory<Book extends string>(
     ): ts.Node | undefined {
       const object = resolve(node, depth);
       if (!object || depth > 20 || !ts.isObjectLiteralExpression(object)) return;
-      for (let i = object.properties.length - 1; i >= 0; i--) {
-        const p = object.properties[i]!;
+      for (const p of object.properties.toReversed()) {
         if (ts.isSpreadAssignment(p)) {
           const nested = property(p.expression, name, depth + 1);
           if (nested) return nested;
@@ -187,7 +191,6 @@ export function storyInventory<Book extends string>(
     }
     const base = text(property(meta, "id")) ?? title;
     const signatures = new Map<string, string[]>();
-    const book = bookFor(file);
     const selection = (field: string) => {
       const list = property(meta, field);
       if (!list) return;
@@ -222,10 +225,11 @@ export function storyInventory<Book extends string>(
       const name = storyNameFromExport(key);
       const id = toId(base, name);
       const play = property(node, "play") ?? property(meta, "play");
-      if (stories.some((story) => story.book === book && story.id === id)) {
+      if (known.has(id)) {
         unsupported.push(file.path + " · duplicate story ID " + id);
         continue;
       }
+      known.add(id);
       stories.push({
         book,
         id,

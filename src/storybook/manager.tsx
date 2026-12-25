@@ -303,16 +303,21 @@ function Results({ run }: { run: Report }) {
         </span>
       </div>
       {categories
-        .filter((group) => groups[group]?.length)
-        .sort(
-          (a, b) => Math.min(...groups[a]!.map(severity)) - Math.min(...groups[b]!.map(severity)),
-        )
-        .map((group) => (
+        .flatMap((group) => {
+          const items = groups[group];
+          return items?.length
+            ? [{ group, items, priority: Math.min(...items.map(severity)) }]
+            : [];
+        })
+        .sort((a, b) => a.priority - b.priority)
+        .map(({ group, items }) => (
           <section key={group}>
             <h3>{group}</h3>
-            {groups[group]!.toSorted((a, b) => severity(a) - severity(b)).map((item, i) => (
-              <Detail key={item.ruleId + i} item={item} run={run} />
-            ))}
+            {items
+              .toSorted((a, b) => severity(a) - severity(b))
+              .map((item, i) => (
+                <Detail key={item.ruleId + i} item={item} run={run} />
+              ))}
           </section>
         ))}
       {!!inactive.length && (

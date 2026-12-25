@@ -11,6 +11,7 @@ import { serveAssets, changedPixels, measureAssets } from "@mcp-b/ui-verifier/ru
 import { checkStyleSupport } from "@mcp-b/ui-verifier/runner/css-support";
 import { reviewBuild, reviewStories, summarizeRendered } from "@mcp-b/ui-verifier/runner/review";
 import { runBrowserMatrix } from "@mcp-b/ui-verifier/runner/matrix";
+import { readEvidence } from "@mcp-b/ui-verifier/health/evidence";
 import { runScorecard } from "@mcp-b/ui-verifier/runner/scorecard";
 import { observeKeyboard, focusDestination } from "@mcp-b/ui-verifier/runner/keyboard";
 import { scoreSample } from "@mcp-b/ui-verifier/runner/score";
@@ -282,6 +283,17 @@ try {
     };
     const scored = await runScorecard(options);
     assert.equal(scored.exitCode, 1);
+    const evidence = readEvidence(folder, {
+      books: ["shop"],
+      plan: { engines: {}, suites: {} },
+      revision: health.revision,
+    });
+    assert.deepEqual(evidence.problems, []);
+    assert.equal(evidence.samples.length, 2);
+    assert.deepEqual(evidence.samples[0].summary.rules, scored.samples[0].summary.rules);
+    const issues = evidence.samples.flatMap((s) => s.issues);
+    assert.ok(issues.length > 0);
+    assert.ok(issues.every((issue) => !("witness" in issue)));
     assert.deepEqual(
       scored.samples.map((s) => s.summary.failed),
       [1, 1],

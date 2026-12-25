@@ -4,14 +4,8 @@ import type { UserConfig } from "vite";
 
 const entry = (file: string) => fileURLToPath(new URL(file, import.meta.url));
 
-export const managerEntries = (entries: string[] = []) => [
-  ...entries,
-  entry("./manager.js"),
-];
-export const previewAnnotations = (entries: string[] = []) => [
-  ...entries,
-  entry("./preview.js"),
-];
+export const managerEntries = (entries: string[] = []) => [...entries, entry("./manager.js")];
+export const previewAnnotations = (entries: string[] = []) => [...entries, entry("./preview.js")];
 
 export function viteFinal(config: UserConfig, options: Options): UserConfig {
   const id = "virtual:ui-verifier/inputs";
@@ -73,4 +67,3 @@ export function viteFinal(config: UserConfig, options: Options): UserConfig {
     ],
   };
 }
-

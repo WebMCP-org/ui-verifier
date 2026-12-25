@@ -32,7 +32,7 @@ export function summarizeStories(
   const rules = [...groups]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([, items]) => {
-      const { ruleId, ruleVersion, method } = items[0]!;
+      const { ruleId, ruleVersion, method } = items[0];
       const counts = {
         ruleId,
         ruleVersion,

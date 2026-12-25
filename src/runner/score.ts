@@ -1,5 +1,5 @@
 import { strict as assert } from "node:assert";
-import type { StoryIndex } from "storybook/internal/types";
+import { storyIds, type Entries } from "../storybook/story-index.ts";
 import { summarizeStories } from "./summary.ts";
 import type { scanStories } from "./stories.ts";
 
@@ -18,18 +18,15 @@ export interface Scenario {
  * witnesses local and use readEvidence to generate the shareable subset. */
 export function scoreSample(
   scan: Awaited<ReturnType<typeof scanStories>>,
-  index: StoryIndex["entries"],
+  index: Entries,
   scenario: Scenario,
 ) {
   const { kind, theme, width, height, name, command, revision, capturedAt } = scenario;
   const { schemaVersion, reports, coverage, elements } = scan;
-  const ids = Object.values(index)
-    .filter((e) => e.type === "story")
-    .map((e) => e.id)
-    .sort((a, b) => a.localeCompare(b));
+  const ids = storyIds(index);
   assert.equal(schemaVersion, 1);
   assert.deepEqual(
-    reports.map((r) => r.storyId).sort((a, b) => a.localeCompare(b)),
+    reports.map((r) => r.storyId).sort(),
     ids,
     "Sample must cover every story ID in " + kind,
   );

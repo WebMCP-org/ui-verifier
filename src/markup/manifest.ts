@@ -1,3 +1,5 @@
+import { isRecord, records } from "../json.ts";
+
 /** The public subset used by the source and browser checks. */
 export interface ElementContract {
   tag: string;
@@ -125,6 +127,67 @@ interface Manifest {
   package?: { name?: string };
   modules: { path?: string; declarations?: Declaration[] }[];
 }
+function optionalText(value: unknown) {
+  return value === undefined || typeof value === "string";
+}
+
+function field(value: Record<string, unknown>) {
+  return (
+    typeof value.name === "string" &&
+    [
+      value.kind,
+      value.fieldName,
+      value.default,
+      value.description,
+      value.attribute,
+      value.privacy,
+    ].every(optionalText) &&
+    [value.static, value.readonly].every(
+      (flag) => flag === undefined || typeof flag === "boolean",
+    ) &&
+    [value.type, value.parsedType].every(
+      (type) => type === undefined || (isRecord(type) && optionalText(type.text)),
+    )
+  );
+}
+
+function declaration(value: Record<string, unknown>) {
+  const base = value.superclass;
+  return (
+    optionalText(value.name) &&
+    optionalText(value.tagName) &&
+    (base === undefined ||
+      (isRecord(base) &&
+        typeof base.name === "string" &&
+        optionalText(base.module) &&
+        optionalText(base.package))) &&
+    [
+      value.attributes,
+      value.slots,
+      value.cssProperties,
+      value.events,
+      value.members,
+      value.requiredChildren,
+      value.exclusiveAttributes,
+    ].every((list) => list === undefined || (records(list) && list.every(field)))
+  );
+}
+
+function isManifest(value: unknown): value is Manifest {
+  return (
+    isRecord(value) &&
+    (value.package === undefined ||
+      (isRecord(value.package) && optionalText(value.package.name))) &&
+    records(value.modules) &&
+    value.modules.every(
+      (module) =>
+        optionalText(module.path) &&
+        (module.declarations === undefined ||
+          (records(module.declarations) && module.declarations.every(declaration))),
+    )
+  );
+}
+
 interface Entry {
   file: number;
   pkg?: string;
@@ -136,8 +199,8 @@ interface Entry {
 export function readManifests(documents: string[]): ElementContract[] {
   const entries: Entry[] = [];
   for (const [file, text] of documents.entries()) {
-    const manifest = JSON.parse(text) as Manifest;
-    if (!Array.isArray(manifest.modules)) throw new Error("Invalid Custom Elements Manifest.");
+    const manifest: unknown = JSON.parse(text);
+    if (!isManifest(manifest)) throw new Error("Invalid Custom Elements Manifest.");
     for (const mod of manifest.modules) {
       for (const declaration of mod.declarations ?? [])
         entries.push({ file, pkg: manifest.package?.name, path: mod.path, declaration });

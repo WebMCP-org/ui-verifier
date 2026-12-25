@@ -1,3 +1,4 @@
+import type { Node } from "postcss";
 import { tokenize, TokenType } from "@csstools/css-tokenizer";
 
 /** CSS function names ignore case. Custom property names preserve it.
@@ -24,4 +25,11 @@ export function propertyName(raw: string) {
   if (!raw.includes("\\")) return raw;
   const [first] = tokenize({ css: raw });
   return first?.[0] === TokenType.Ident ? first[4].value : raw;
+}
+
+/** A generated node has no trustworthy file location. Never attribute it to line one. */
+export function sourceLine(node: Node): number {
+  const line = node.source?.start?.line;
+  if (!line) throw new Error("A CSS node is missing its source location.");
+  return line;
 }

@@ -1,3 +1,4 @@
+import { sourceLine } from "../markup/css.ts";
 import type { Page } from "playwright";
 import postcss from "postcss";
 import type { Source } from "../health/source.ts";
@@ -30,7 +31,7 @@ export async function checkStyleSupport(page: Page, sources: readonly Source[]) 
         if (d.prop.startsWith("--") || d.parent?.type !== "rule") return;
         declarations.push({
           path: source.path,
-          line: offset + d.source!.start!.line,
+          line: offset + sourceLine(d),
           selector: d.parent.selector,
           property: d.prop,
           value: d.raws.value?.raw ?? d.value,
@@ -59,7 +60,9 @@ export async function checkStyleSupport(page: Page, sources: readonly Source[]) 
     accepted.set(rule, properties);
   });
   const rejected = indices.map((i): RejectedDeclaration => {
-    const { rule, ...row } = declarations[i]!;
+    const declaration = declarations[i];
+    if (!declaration) throw new Error("Received an unknown CSS declaration index.");
+    const { rule, ...row } = declaration;
     return { ...row, alternative: accepted.get(rule)?.has(row.property.toLowerCase()) ?? false };
   });
   return { checked: declarations.length, rejected };

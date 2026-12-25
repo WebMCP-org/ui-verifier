@@ -92,12 +92,13 @@ export async function measureAssets(page: Page, requests: readonly AssetRequest[
     await new Promise<void>((done) =>
       requestAnimationFrame(() => requestAnimationFrame(() => done())),
     );
-    const assets = (performance.getEntriesByType("resource") as PerformanceResourceTiming[]).filter(
-      (entry) => {
+    const assets = performance
+      .getEntriesByType("resource")
+      .filter((entry): entry is PerformanceResourceTiming => {
+        if (!(entry instanceof PerformanceResourceTiming)) return false;
         const url = new URL(entry.name);
         return url.origin === location.origin && /\.(css|m?js)$/.test(url.pathname);
-      },
-    );
+      });
     const sheets = [...document.styleSheets].filter(
       (sheet) => sheet.href && new URL(sheet.href).origin === location.origin,
     );

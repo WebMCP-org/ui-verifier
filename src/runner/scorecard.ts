@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { StoryIndex } from "storybook/internal/types";
+import { readStoryIndex } from "../storybook/story-index.ts";
+import { readHealthRevision } from "../health/builds.ts";
 import { exitCode, type Verdict } from "../policy/report.ts";
 import { scanStories } from "./stories.ts";
 import { scoreSample } from "./score.ts";
@@ -91,7 +92,7 @@ export async function runScorecard(options: ScorecardOptions) {
   for (const { book, kind, viewport, name } of targets) {
     const { directory, sandboxAssets = [] } = book;
     const { width, height, theme } = viewport;
-    const index = (read(join(directory, "index.json")) as StoryIndex).entries;
+    const index = readStoryIndex(directory);
     const file = join(folder, name);
     const command = [
       ...cli,
@@ -120,7 +121,7 @@ export async function runScorecard(options: ScorecardOptions) {
       log?.("Scanning " + kind + " at " + width + " × " + height + "…");
       const snapshot = join(directory, "health.json");
       const revision = (): string | undefined =>
-        existsSync(snapshot) ? read(snapshot).revision : undefined;
+        existsSync(snapshot) ? readHealthRevision(directory) : undefined;
       const before = revision();
       const run = await scanStories(directory, {
         ...viewport,

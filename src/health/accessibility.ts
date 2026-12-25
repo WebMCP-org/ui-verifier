@@ -31,12 +31,14 @@ export function readContexts(
   if (!witness || typeof witness !== "object" || !("contexts" in witness)) return;
   const { contexts } = witness;
   if (!contexts || typeof contexts !== "object") return;
-  const counts = Object.keys(contextNames).flatMap((name) => {
-    const key = name as keyof typeof contextNames;
-    const count: unknown = Reflect.get(contexts, key);
-    return typeof count === "number" && Number.isSafeInteger(count) && count > 0
-      ? [{ key, count }]
-      : [];
-  });
+  const known = (key: string): key is AxeContext => Object.hasOwn(contextNames, key);
+  const counts = Object.keys(contexts)
+    .filter(known)
+    .flatMap((key) => {
+      const count: unknown = Reflect.get(contexts, key);
+      return typeof count === "number" && Number.isSafeInteger(count) && count > 0
+        ? [{ key, count }]
+        : [];
+    });
   return counts.length ? counts : undefined;
 }

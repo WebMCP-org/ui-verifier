@@ -1,7 +1,15 @@
 import { readFileSync, writeFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import type { HealthReport } from "./report.ts";
-import type { StoryIndex } from "storybook/internal/types";
+import { isRecord } from "../json.ts";
+import { readStoryIndex, storyIds } from "../storybook/story-index.ts";
+
+export function readHealthRevision(directory: string) {
+  const value: unknown = JSON.parse(readFileSync(join(directory, "health.json"), "utf8"));
+  if (!isRecord(value) || typeof value.revision !== "string" || !value.revision.trim())
+    throw new Error("Missing health revision in " + directory);
+  return value.revision;
+}
 
 /** Verify every build's revision and actual story IDs before replacing
  * any snapshots. This only accepts complete, readable source inventories. */
@@ -9,7 +17,7 @@ export function updateHealthBuilds<Book extends string>(
   data: HealthReport<Book>,
   directories: Record<Book, string>,
 ) {
-  const books = Object.keys(directories) as Book[];
+  const books = Object.entries<string>(directories);
   if (
     !books.length ||
     !data.revision ||
@@ -17,17 +25,16 @@ export function updateHealthBuilds<Book extends string>(
     data.verification.problems.length
   )
     throw new Error("Resolve inventory or verification problems before updating health snapshots.");
-  const targets = books.map((book) => {
-    const dir = directories[book];
+  const targets = books.map(([book, dir]) => {
     const target = join(dir, "health.json");
-    const stored = JSON.parse(readFileSync(target, "utf8"));
-    if (stored.schemaVersion !== data.schemaVersion || stored.revision !== data.revision)
+    const stored: unknown = JSON.parse(readFileSync(target, "utf8"));
+    if (
+      !isRecord(stored) ||
+      stored.schemaVersion !== data.schemaVersion ||
+      stored.revision !== data.revision
+    )
       throw new Error("Rebuild the " + book + " Storybook before updating health.json");
-    const index: StoryIndex = JSON.parse(readFileSync(join(dir, "index.json"), "utf8"));
-    const ids = Object.values(index.entries)
-      .filter((e) => e.type === "story")
-      .map((e) => e.id)
-      .sort();
+    const ids = storyIds(readStoryIndex(dir));
     const actual = data.inventory.stories
       .filter((s) => s.book === book)
       .map((s) => s.id)

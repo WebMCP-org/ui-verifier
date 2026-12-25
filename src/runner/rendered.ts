@@ -71,7 +71,7 @@ export function scanRendered({
     root: HTMLElement | ShadowRoot,
     elements: NodeListOf<Element>,
   ) {
-    const blockOf = (className: string) => className.split("__")[0]!.split("--")[0]!;
+    const blockOf = (className: string) => className.replace(/(?:__|--).*$/, "");
     const own = (element: Element) =>
       [...element.classList].filter(
         (name) => /^[a-z]/.test(name) && !ignoreClasses.some((prefix) => name.startsWith(prefix)),
@@ -83,7 +83,7 @@ export function scanRendered({
         if ("cssRules" in rule && rule.cssRules instanceof CSSRuleList) collect(rule.cssRules);
         if (!(rule instanceof CSSStyleRule)) continue;
         for (const match of rule.selectorText.matchAll(/\.([a-zA-Z0-9_-]+)/g)) {
-          blocks.add(blockOf(match[1]!));
+          blocks.add(blockOf(match[0].slice(1)));
         }
       }
     }

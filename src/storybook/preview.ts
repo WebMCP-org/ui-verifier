@@ -11,7 +11,14 @@ import {
 import inputs from "virtual:ui-verifier/inputs";
 import { report, sameRun, type Finding, type Identity, type Report } from "../policy/report.ts";
 import { checkAction, painted } from "../behavior/action-dom.ts";
-import { checkCanvas, checkFocus, checkLayout, checkTextSpace, checkReferences, checkAxe } from "../browser/checks.ts";
+import {
+  checkCanvas,
+  checkFocus,
+  checkLayout,
+  checkTextSpace,
+  checkReferences,
+  checkAxe,
+} from "../browser/checks.ts";
 import { checkRenderedComposition } from "../composition/dom.ts";
 import { checkShadow } from "../browser/shadow.ts";
 import { checkElements } from "../browser/elements.ts";

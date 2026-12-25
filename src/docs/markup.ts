@@ -35,14 +35,16 @@ export function checkMarkup(
     tag?: string;
   },
 ) {
+  const unknown: Unverified[] = [];
+  const findings: Finding[] = [];
   const result = {
     elements: contracts.length,
     tokens: tokens.length,
     templates: 0,
     checked: 0,
     incomplete: 0,
-    unknown: [] as Unverified[],
-    findings: [] as Finding[],
+    unknown,
+    findings,
   };
   function sample(subject: string, source: string, offset: number, html: string | null) {
     const prefix = source.slice(0, offset),

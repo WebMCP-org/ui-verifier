@@ -1,3 +1,4 @@
+import { isCount, isRecord, records } from "../json.ts";
 import { parse, parseFragment, type DefaultTreeAdapterTypes } from "parse5";
 import postcss from "postcss";
 import { tokenize, TokenType } from "@csstools/css-tokenizer";
@@ -425,7 +426,8 @@ export function checkHtml(
   });
   const pending = [...doc.childNodes].reverse();
   while (pending.length) {
-    const node = pending.pop()!;
+    const node = pending.pop();
+    if (!node) break;
     if (!("tagName" in node)) continue;
     visit(node);
     for (let i = node.childNodes.length - 1; i >= 0; i--) pending.push(node.childNodes[i]);
@@ -469,13 +471,20 @@ export function checkHtml(
   return findings;
 }
 
-interface LintResult {
-  diagnostics: {
-    code?: string;
-    severity: string;
-    filename: string;
-    labels?: { span?: { line: number; column: number; offset: number; length: number } }[];
-  }[];
+function spanOf(labels: unknown) {
+  if (labels === undefined) return;
+  if (!records(labels)) throw new Error("Expected Oxlint diagnostic labels.");
+  const span = labels[0]?.span;
+  if (span === undefined) return;
+  if (
+    !isRecord(span) ||
+    !isCount(span.line) ||
+    !isCount(span.column) ||
+    !isCount(span.offset) ||
+    !isCount(span.length)
+  )
+    throw new Error("Expected an Oxlint diagnostic position.");
+  return { line: span.line, column: span.column, offset: span.offset, length: span.length };
 }
 
 /** Reuse the linter's evidence. Messages and source excerpts can contain user values. */
@@ -483,13 +492,20 @@ export function importOxlint(
   json: string,
   normalize = (path: string) => path.replaceAll("\\", "/"),
 ): Finding[] {
-  const { diagnostics } = JSON.parse(json) as LintResult;
-  if (!Array.isArray(diagnostics)) throw new Error("Expected Oxlint JSON diagnostics.");
+  const value: unknown = JSON.parse(json);
+  if (!isRecord(value) || !records(value.diagnostics))
+    throw new Error("Expected Oxlint JSON diagnostics.");
   const findings = new Map<string, Finding>();
-  for (const entry of diagnostics) {
-    const subject = normalize(entry.filename);
-    const span = entry.labels?.[0]?.span;
+  for (const entry of value.diagnostics) {
     const code = entry.code ?? "parse";
+    if (
+      typeof entry.filename !== "string" ||
+      typeof entry.severity !== "string" ||
+      typeof code !== "string"
+    )
+      throw new Error("Expected an Oxlint diagnostic with a filename and severity.");
+    const subject = normalize(entry.filename);
+    const span = spanOf(entry.labels);
     const key = JSON.stringify([
       subject,
       code,

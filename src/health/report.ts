@@ -56,13 +56,12 @@ export function collectHealth<Book extends string>(
     new Set(books).size !== books.length
   )
     throw new Error("Expected distinct nonempty Storybook names without slashes.");
-  const assigned = new Map<Source, Book>();
-  for (const file of files) {
+  const inventory = storyInventory<Book>(files, (file) => {
     const book = storyBook(file);
-    if (book === undefined) continue;
-    if (!books.includes(book)) throw new Error("Unknown Storybook for " + file.path);
-    assigned.set(file, book);
-  }
+    if (book !== undefined && !books.includes(book))
+      throw new Error("Unknown Storybook for " + file.path);
+    return book;
+  });
   const revision = options.revision ?? sourceRevision(files);
   const verification: Evidence<Book> = evidence
     ? readEvidence(evidence.folder, { books, plan, ...evidence, revision })
@@ -77,7 +76,7 @@ export function collectHealth<Book extends string>(
     schemaVersion: 1,
     collectedAt: new Date().toISOString(),
     revision,
-    inventory: storyInventory([...assigned.keys()], (file) => assigned.get(file)!),
+    inventory,
     styles: styleInventory(files, styles),
     ...(options.layout && { layout: layoutInventory(files, options.layout) }),
     verification,

@@ -87,9 +87,9 @@ export function previewPreferences({
   locales?: readonly Choice[];
 } = {}) {
   const initialGlobals = {
-    ...(locales?.length && { locale: locales[0]!.value }),
-    ...(styles?.length && { style: styles[0]!.value }),
-    ...(presets?.length && { preset: presets[0]! }),
+    ...(locales?.length && { locale: locales[0].value }),
+    ...(styles?.length && { style: styles[0].value }),
+    ...(presets?.length && { preset: presets[0] }),
     theme: "system",
     motion: "full",
   };
@@ -168,7 +168,7 @@ export function previewPreferences({
       else delete root.dataset.style;
     }
     if (locales?.length)
-      root.lang = locales.find((l) => l.value === locale)?.value ?? locales[0]!.value;
+      root.lang = locales.find((l) => l.value === locale)?.value ?? locales[0].value;
   }
   return { initialGlobals, globalTypes, apply };
 }

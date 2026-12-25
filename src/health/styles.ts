@@ -1,6 +1,6 @@
 import postcss from "postcss";
 import ts from "typescript";
-import { propertyName, variableReferences } from "../markup/css.ts";
+import { propertyName, sourceLine, variableReferences } from "../markup/css.ts";
 import type { Source } from "./source.ts";
 
 type Location = { path: string; line: number };
@@ -57,7 +57,7 @@ function literalKind(prop: string, value: string) {
   const dimensions = [...v.matchAll(/(?:^|[^\w.])((?:\d*\.)?\d+)(ms|s|px|rem|em)\b/gi)].filter(
     (m) => Number(m[1]) > 0,
   );
-  if (dimensions.some((m) => /s$/i.test(m[2]!))) return "motion";
+  if (dimensions.some((m) => /s$/i.test(m[0]))) return "motion";
   if (!dimensions.length) return null;
   if (/radius/.test(prop)) return "radius";
   if (/font|letter-spacing|line-height/.test(prop)) return "type";
@@ -68,8 +68,8 @@ function literalKind(prop: string, value: string) {
 }
 
 function bump(map: Map<string, Set<string>>, name: string, path: string) {
-  if (!map.has(name)) map.set(name, new Set());
-  map.get(name)!.add(path);
+  const paths = map.get(name) ?? new Set<string>();
+  map.set(name, paths.add(path));
 }
 export interface StyleOptions {
   /** Overrides contribute alias edges, but do not declare new public tokens. */
@@ -111,6 +111,11 @@ export function styleInventory(files: readonly Source[], options: StyleOptions) 
       custom: Definition[];
     }
   >();
+  function componentUnit(path: string) {
+    const unit = units.get(path);
+    if (!unit) throw new Error("Missing component stylesheet " + path);
+    return unit;
+  }
   const all = files.flatMap((file) => {
     const role = options.role(file);
     if (!role) return [];
@@ -131,7 +136,7 @@ export function styleInventory(files: readonly Source[], options: StyleOptions) 
         tokens.set(prop, {
           name: prop,
           path: file.path,
-          line: d.source!.start!.line + offset,
+          line: sourceLine(d) + offset,
           value: d.value,
         });
       for (const name of names(d)) bump(tokenGraph, prop, name);
@@ -157,7 +162,7 @@ export function styleInventory(files: readonly Source[], options: StyleOptions) 
       custom: [],
     };
     root.walkDecls((d) => {
-      const line = d.source!.start!.line + offset;
+      const line = sourceLine(d) + offset;
       const prop = propertyName(d.prop);
       unit.declarations++;
       const refs = names(d);
@@ -199,7 +204,7 @@ export function styleInventory(files: readonly Source[], options: StyleOptions) 
         .map((d) => d.prop + ": " + d.value + (d.important ? " !important" : ""))
         .join("; ");
       const block = blocks.get(key) ?? { declarations: ds.length, hits: [] };
-      block.hits.push({ path, line: rule.source!.start!.line + offset, selector: rule.selector });
+      block.hits.push({ path, line: sourceLine(rule) + offset, selector: rule.selector });
       blocks.set(key, block);
     });
   }
@@ -223,10 +228,10 @@ export function styleInventory(files: readonly Source[], options: StyleOptions) 
   }
   for (const d of definitions) {
     if (recipe(d.name)) recipes.add(d.name);
-    else if (!scoped.has(d.path) && globalNames.get(d.name)!.size > 1) shared.add(d.name);
+    else if (!scoped.has(d.path) && (globalNames.get(d.name)?.size ?? 0) > 1) shared.add(d.name);
     else if (!local.has(d.path + "#" + d.name)) {
       local.set(d.path + "#" + d.name, d);
-      units.get(d.path)!.custom.push(d);
+      componentUnit(d.path).custom.push(d);
     }
   }
 
@@ -244,7 +249,7 @@ export function styleInventory(files: readonly Source[], options: StyleOptions) 
   // Count all declarations in the matching rules, including the first
   // occurrence. Only the comparison with another file qualifies a block.
   for (const { declarations, hits } of repeated) {
-    for (const { path } of hits) units.get(path)!.repeated += declarations;
+    for (const { path } of hits) componentUnit(path).repeated += declarations;
   }
   const packages = [...Map.groupBy(units.values(), (f) => f.owner)]
     .map(([owner, files]) => ({

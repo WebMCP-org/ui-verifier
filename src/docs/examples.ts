@@ -128,7 +128,11 @@ export function checkExamples(tsconfig: string, publicModules: string[]): Findin
   const program = ts.createProgram(files, options);
   const symbols = modules(program, files);
   const virtual = new Map<string, { source: string; offset: number }>();
-  const blocks = files.flatMap((file) => examples(file, program.getSourceFile(file)!.text));
+  const blocks = files.flatMap((file) => {
+    const source = program.getSourceFile(file);
+    if (!source) throw new Error("Missing example source " + normalize(file));
+    return examples(file, source.text);
+  });
   if (!blocks.length)
     return [
       {
@@ -147,8 +151,10 @@ export function checkExamples(tsconfig: string, publicModules: string[]): Findin
   host.readFile = (file) => virtual.get(file)?.source ?? read(file);
   const docs = ts.createProgram([...virtual.keys(), ...files], options, host, program);
   return blocks.map((block) => {
-    const file = docs.getSourceFile(block.name)!;
-    const { offset } = virtual.get(block.name)!;
+    const file = docs.getSourceFile(block.name);
+    const example = virtual.get(block.name);
+    if (!file || !example) throw new Error("Missing generated example " + block.name);
+    const { offset } = example;
     const issues = [
       ...docs.getSyntacticDiagnostics(file),
       ...docs.getSemanticDiagnostics(file),

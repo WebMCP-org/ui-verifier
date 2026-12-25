@@ -1,4 +1,5 @@
-import type { ComponentsManifest, StoryIndex } from "storybook/internal/types";
+import { readStoryIndex } from "../storybook/story-index.ts";
+import type { ComponentsManifest } from "storybook/internal/types";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { compareInventories, readStorybookComponents } from "./components.ts";
@@ -29,9 +30,9 @@ function read<T>(file: string): T {
  * Malformed or missing inputs throw. Mismatches across usable artifacts
  * are collected so the caller can report them alongside local policy. */
 export function auditStorybook(build: string, options: AuditOptions = {}) {
-  const index = read<StoryIndex>(join(build, "index.json"));
+  const index = readStoryIndex(build);
   const { components, docgen } = readStorybookComponents(build);
-  const entries = Object.values(index.entries);
+  const entries = Object.values(index);
   const stories = entries.filter((e) => e.type === "story");
   const indexed = stories.filter((e) => options.stories === "all" || e.tags?.includes("manifest"));
   const pages = entries.filter(
@@ -50,9 +51,6 @@ export function auditStorybook(build: string, options: AuditOptions = {}) {
   const fail = (message: string) => failures.push(message);
   if (!stories.length) fail("No stories in the Storybook index.");
   if (!components.length) fail("No component entries in the Storybook manifest.");
-  for (const [key, entry] of Object.entries(index.entries)) {
-    if (key !== entry.id) fail(key + ": mismatched Storybook index ID");
-  }
   const owners = new Map<string, string>();
   for (const component of components) {
     if (component.error) fail(component.id + ": " + component.error.name);
@@ -61,7 +59,7 @@ export function auditStorybook(build: string, options: AuditOptions = {}) {
       const previous = owners.get(story.id);
       if (previous) fail(story.id + ": duplicate story in " + previous + " and " + component.id);
       owners.set(story.id, component.id);
-      const entry = index.entries[story.id];
+      const entry = index[story.id];
       if (entry?.type !== "story") continue;
       if (entry.name !== story.name) fail(story.id + ": story name differs from the index");
       if (entry.importPath !== component.path)
@@ -84,7 +82,7 @@ export function auditStorybook(build: string, options: AuditOptions = {}) {
   );
   for (const [key, doc] of Object.entries(docs)) {
     if (doc.error) fail(key + ": " + doc.error.name);
-    const entry = index.entries[key];
+    const entry = index[key];
     if (key !== doc.id || entry?.title !== doc.title || entry.name !== doc.name)
       fail(key + ": docs identity differs from the index");
   }

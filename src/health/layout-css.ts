@@ -1,6 +1,6 @@
 import postcss from "postcss";
 import { tokenize, TokenType as T, type CSSToken } from "@csstools/css-tokenizer";
-import { propertyName, variableReferences } from "../markup/css.ts";
+import { propertyName, sourceLine, variableReferences } from "../markup/css.ts";
 import type { Source } from "./source.ts";
 import type { LayoutOptions, ReportLayout } from "./layout.ts";
 
@@ -49,7 +49,7 @@ function checkBreakpoint(
   const matches: { value: string; line: number }[] = [];
   postcss.parse(file.text, { from: file.path }).walkDecls((d) => {
     if (propertyName(d.prop) === point.token)
-      matches.push({ value: d.value.trim(), line: d.source!.start!.line });
+      matches.push({ value: d.value.trim(), line: sourceLine(d) });
   });
   if (!matches.length) matches.push({ value: "(missing)", line: 1 });
   const drift = matches.filter((m) => singleLength(m.value) !== singleLength(point.value));
@@ -80,7 +80,7 @@ function query(
       tokens[i + 1]?.[0] !== T.OpenParen,
   );
   const excerpt = "@" + kind + " " + node.params;
-  const line = node.source!.start!.line;
+  const line = sourceLine(node);
   if (kind === "media") {
     if (physical)
       report(
@@ -202,7 +202,7 @@ function fillRule(node: postcss.Rule, name: string, recipe: string, report: Repo
   const values = new Map<string, string>();
   for (const d of node.nodes)
     if (d.type === "decl") values.set(propertyName(d.prop).toLowerCase(), d.value);
-  const line = node.source!.start!.line;
+  const line = sourceLine(node);
   for (const [inline, block] of [
     ["inline-size", "block-size"],
     ["width", "height"],
@@ -271,7 +271,7 @@ export function prepareLayoutCss(
     root.walkDecls((node) => {
       const key = propertyName(node.prop);
       const prop = key.startsWith("--") ? key : key.toLowerCase();
-      const line = node.source!.start!.line;
+      const line = sourceLine(node);
       const parent = selector(node);
       const note = comment(node);
       if (inset.test(prop) || size.test(prop)) {

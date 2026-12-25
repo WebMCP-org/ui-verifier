@@ -6,7 +6,8 @@ import { join } from "node:path";
 import { styleInventory as styles } from "../src/health/styles.ts";
 import { storyInventory as stories } from "../src/health/inventory.ts";
 import { browserCoverage } from "../src/health/behavior.ts";
-import { readEvidence, sameViewport } from "../src/health/evidence.ts";
+import { sameViewport } from "../src/health/scorecard.ts";
+import { readEvidence } from "../src/health/evidence.ts";
 import { collectHealth, sourceRevision } from "../src/health/report.ts";
 import { updateHealthBuilds } from "../src/health/builds.ts";
 
@@ -430,7 +431,7 @@ void test("refreshing two static sites never attaches results to a stale or inco
   });
   const write = (dir, name, data) => writeFileSync(join(dir, name + ".json"), JSON.stringify(data));
   const load = (dir) => JSON.parse(readFileSync(join(dir, "health.json"), "utf8"));
-  const index = { entries: { save: { id: "order--save", type: "story" } } };
+  const index = { entries: { "order--save": { id: "order--save", type: "story" } } };
   const valid = { schemaVersion: 1, revision: data.revision };
   for (const dir of Object.values(dirs)) {
     mkdirSync(dir);
@@ -441,7 +442,11 @@ void test("refreshing two static sites never attaches results to a stale or inco
   assert.throws(() => updateHealthBuilds(data, dirs), /Rebuild the shop/);
   assert.deepEqual(load(dirs.cart), valid);
   write(dirs.shop, "health", valid);
-  write(dirs.shop, "index", { entries: { save: { id: "order--stale", type: "story" } } });
+  // Correct values under the wrong key used to count as a complete inventory.
+  write(dirs.shop, "index", { entries: { previous: { id: "order--save", type: "story" } } });
+  assert.throws(() => updateHealthBuilds(data, dirs), /mismatched ID/);
+  assert.deepEqual(load(dirs.cart), valid);
+  write(dirs.shop, "index", { entries: { "order--stale": { id: "order--stale", type: "story" } } });
   assert.throws(() => updateHealthBuilds(data, dirs), /index.json/);
   assert.deepEqual(load(dirs.cart), valid);
   write(dirs.shop, "index", index);

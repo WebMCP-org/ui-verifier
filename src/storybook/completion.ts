@@ -30,8 +30,8 @@ export function interactionFailure(error: { name?: unknown; stack?: unknown }) {
     error.stack.match(
       /^\s*at [^\n]*\/([\w.-]{1,140}\.stories(?:-[\w-]+)?\.[jt]sx?)(?:\?[^\s:]*)?:(\d{1,9}):(\d{1,9})\)?$/mu,
     );
-  if (!site) return { kind };
-  return { kind, file: site[1]!, line: Number(site[2]), column: Number(site[3]) };
+  if (!site || !site[1]) return { kind };
+  return { kind, file: site[1], line: Number(site[2]), column: Number(site[3]) };
 }
 
 /** Storybook reports an error both for a thrown play function and for a

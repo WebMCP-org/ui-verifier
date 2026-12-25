@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import type { BuildReview } from "../runner/review.ts";
+import { isRecord, records, isStringList, isMember, isCount } from "../json.ts";
 import type { Engine } from "../runner/browser.ts";
 
 const engineNames = { chromium: "Chromium", firefox: "Firefox", webkit: "WebKit" } satisfies Record<
@@ -15,18 +15,30 @@ type Group = {
   variants: { detail: string; stories: string[] }[];
 };
 
-function label(value: string) {
+function label(value: unknown) {
   if (!value || typeof value !== "string") throw new Error("Expected a label.");
   return value;
 }
-function count(value: number) {
-  if (!Number.isSafeInteger(value) || value < 0) throw new Error("Expected a count.");
+function count(value: unknown) {
+  if (!isCount(value)) throw new Error("Expected a count.");
   return value;
 }
 
-function project<Book extends string>(sample: BuildReview & { book: Book }) {
+function project<Book extends string>(sample: Record<string, unknown>, books: readonly Book[]) {
   const { book, revision, capturedAt, viewport, checked, skipped, unreadableStylesheets } = sample;
-  if (!Object.hasOwn(engineNames, sample.engine)) throw new Error("Unknown browser.");
+  const isEngine = (engine: unknown): engine is Engine =>
+    typeof engine === "string" && Object.hasOwn(engineNames, engine);
+  if (!isEngine(sample.engine) || !isMember(books, book))
+    throw new Error("Unknown browser or Storybook.");
+  if (
+    !isRecord(viewport) ||
+    !records(skipped) ||
+    !records(sample.errors) ||
+    !records(sample.rows) ||
+    !records(sample.boundaries) ||
+    !records(sample.anatomy)
+  )
+    throw new Error("Incomplete structure review.");
   const pages = new Set<string>();
   const setup = new Set<string>();
   for (const { id, source } of sample.errors) {
@@ -35,11 +47,12 @@ function project<Book extends string>(sample: BuildReview & { book: Book }) {
     else throw new Error("Unknown error source.");
   }
   const groups: Group[] = [];
-  const variant = (detail: string, ids: string[]) => ({
-    detail: label(detail),
-    stories: [...new Set(ids.map(label))],
-  });
+  function variant(detail: unknown, ids: unknown) {
+    if (!isStringList(ids)) throw new Error("Expected story IDs.");
+    return { detail: label(detail), stories: [...new Set(ids.map(label))] };
+  }
   for (const row of sample.rows) {
+    if (!records(row.variants)) throw new Error("Missing row variants.");
     if (row.variants.length > 1)
       groups.push({
         kind: "Row sizes",
@@ -56,6 +69,8 @@ function project<Book extends string>(sample: BuildReview & { book: Book }) {
     }
     const pair = label(edge.outer) + " → " + label(edge.inner);
     const group: Group = nested.get(pair) ?? { kind: "Nested surfaces", label: pair, variants: [] };
+    if (!isStringList(edge.outerEffects) || !isStringList(edge.innerEffects))
+      throw new Error("Missing style effects.");
     const effects = [edge.outerEffects, edge.innerEffects]
       .map((e) => e.map(label).join(" + "))
       .join(" → ");
@@ -96,19 +111,18 @@ export function readStructure<Book extends string>(
 ): Structure<Book>[] {
   if (!existsSync(path)) return [];
   try {
-    const { schemaVersion, samples } = JSON.parse(readFileSync(path, "utf8")) as {
-      schemaVersion: number;
-      samples: (BuildReview & { book: Book })[];
-    };
-    const ids = samples.map((s) => JSON.stringify([s.book, s.engine]));
+    const value: unknown = JSON.parse(readFileSync(path, "utf8"));
     if (
-      schemaVersion !== 2 ||
-      !ids.length ||
-      new Set(ids).size !== ids.length ||
-      samples.some(({ book }) => !books.includes(book))
+      !isRecord(value) ||
+      value.schemaVersion !== 2 ||
+      !records(value.samples) ||
+      !value.samples.length
     )
       throw new Error("Invalid storybook sample.");
-    return samples.map(project<Book>);
+    const samples = value.samples.map((sample) => project(sample, books));
+    const ids = samples.map((s) => JSON.stringify([s.book, s.engine]));
+    if (new Set(ids).size !== ids.length) throw new Error("Duplicate storybook sample.");
+    return samples;
   } catch {
     problems.push("Could not read the structure report. Regenerate the rendered review.");
     return [];

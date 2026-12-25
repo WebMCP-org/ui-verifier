@@ -50,6 +50,7 @@
     "./health/inventory": "./dist/health/inventory.js",
     "./health/layout": "./dist/health/layout.js",
     "./health/plugin": "./dist/health/plugin.js",
+    "./health/scorecard": "./dist/health/scorecard.js",
     "./health/source": "./dist/health/source.js",
     "./health/structure": "./dist/health/structure.js",
     "./health/styles": "./dist/health/styles.js",

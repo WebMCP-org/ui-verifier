@@ -1,3 +1,4 @@
+import { readStoryIndex, storyIds } from "../storybook/story-index.ts";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -81,13 +82,7 @@ export async function scanStories(dir: string, values: ScanOptions = {}) {
   const workers = integer(values.workers ?? 4, 16);
   const timeout = integer(values.timeout ?? 15000, 120000);
   const root = resolve(dir);
-  const { entries } = JSON.parse(readFileSync(resolve(root, "index.json"), "utf8")) as {
-    entries: Record<string, { type: string; id: string }>;
-  };
-  const ids = Object.values(entries)
-    .filter((e) => e.type === "story")
-    .map((e) => e.id)
-    .sort();
+  const ids = storyIds(readStoryIndex(root));
   if (values.story?.length && values.filter) throw new Error("Choose --story or --filter.");
   const selected = values.story?.length
     ? [...new Set(values.story)].sort()

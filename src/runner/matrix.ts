@@ -1,6 +1,7 @@
+import { readHealthRevision } from "../health/builds.ts";
 import type { Browser, BrowserContextOptions, LaunchOptions, Page } from "playwright";
 import { isDeepStrictEqual } from "node:util";
-import { renameSync, mkdirSync, writeFileSync, existsSync, readFileSync } from "node:fs";
+import { renameSync, mkdirSync, writeFileSync, existsSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { isPreviewRequest, serveStorybook, type PreviewOptions } from "./preview-server.ts";
 import { browsers, withBrowser, type Engine } from "./browser.ts";
@@ -69,7 +70,9 @@ export async function runBrowserMatrix(options: MatrixOptions) {
   if (!Number.isSafeInteger(concurrency) || concurrency < 1)
     throw new Error("Expected a positive integer for concurrency.");
   const selected = options.selected ?? Object.keys(suites);
-  const engines = options.engines ?? (Object.keys(browsers) as Engine[]);
+  const engines =
+    options.engines ??
+    Object.keys(browsers).filter((key): key is Engine => Object.hasOwn(browsers, key));
   const valid = (names: readonly string[]) =>
     names.length > 0 &&
     new Set(names).size === names.length &&
@@ -85,8 +88,8 @@ export async function runBrowserMatrix(options: MatrixOptions) {
 
   // Publish only finished suites. An interruption must leave unfinished work
   // missing, even when part of a suite has already reported a passing check.
-  const plan = engines.flatMap((engine) =>
-    selected.map((suite) => ({ engine, suite, checks: [] as Check[] })),
+  const plan: { engine: Engine; suite: string; checks: Check[] }[] = engines.flatMap((engine) =>
+    selected.map((suite) => ({ engine, suite, checks: [] })),
   );
   const servers = new Map<string, ReturnType<typeof serveStorybook>>();
   const versions: Record<string, string> = {};
@@ -94,10 +97,11 @@ export async function runBrowserMatrix(options: MatrixOptions) {
   for (const [book, { directory, revision }] of Object.entries(books)) {
     const file = resolve(directory, "health.json");
     if (revision) revisions[book] = revision;
-    else if (existsSync(file)) revisions[book] = JSON.parse(readFileSync(file, "utf8")).revision;
+    else if (existsSync(file)) revisions[book] = readHealthRevision(directory);
   }
   Object.freeze(revisions);
   const started = new Date().toISOString();
+  const initial: Check[] = [];
   const report = {
     schemaVersion: 1,
     started,
@@ -105,7 +109,7 @@ export async function runBrowserMatrix(options: MatrixOptions) {
     engines,
     versions,
     revisions,
-    results: [] as Check[],
+    results: initial,
   };
   function save() {
     report.results = plan.flatMap((entry) => entry.checks);
@@ -164,11 +168,12 @@ export async function runBrowserMatrix(options: MatrixOptions) {
         // Pending metadata requests in WebKit reject on a second navigation.
         if (name === "webkit" && origin)
           await page.waitForLoadState("networkidle", { timeout: 24000 });
-        const config = books[kind]!;
+        const config = books[kind];
         // Register the pending server before yielding. Two suites can be
         // the first to open the same book.
-        if (!servers.has(kind)) servers.set(kind, serveStorybook(config.directory, config));
-        origin = (await servers.get(kind)!).base;
+        const pending = servers.get(kind) ?? serveStorybook(config.directory, config);
+        servers.set(kind, pending);
+        origin = (await pending).base;
         renderer = kind;
         storyId = id;
         const url = new URL("/iframe.html", origin);
@@ -207,7 +212,7 @@ export async function runBrowserMatrix(options: MatrixOptions) {
         await page.screenshot({ path, animations: "disabled" });
       }
       const tab = name === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
-      await suites[suite]!({ page, open, check, capture, engine: name, tab, error, revisions });
+      await suites[suite]({ page, open, check, capture, engine: name, tab, error, revisions });
       options.review?.(suite, [...rows], error);
       if (!rows.length) log("unknown", { reason: "No comparisons completed." });
     } catch (cause) {
@@ -250,7 +255,7 @@ export async function runBrowserMatrix(options: MatrixOptions) {
         write(name + " " + reason);
         const missing = jobs.filter((job) => !job.checks.length);
         // Closing the browser can also fail after the last comparison.
-        for (const job of missing.length ? missing : [jobs.at(-1)!])
+        for (const job of missing.length ? missing : jobs.slice(-1))
           job.checks.push({ browser: name, suite: job.suite, outcome: "error", reason });
       } finally {
         save();

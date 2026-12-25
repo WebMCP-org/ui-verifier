@@ -88,12 +88,12 @@ export function layoutInventory(files: readonly Source[], options: LayoutOptions
     }
   }
   for (const { file, line, name } of candidates) {
-    if (!owners.has(name))
+    if (options.fillHost && !owners.has(name))
       reporter(file)(
         line,
         "fill-host-candidate",
         "review",
-        "." + name + " fills both axes without a matching " + options.fillHost!.recipe + " owner",
+        "." + name + " fills both axes without a matching " + options.fillHost.recipe + " owner",
         "." + name,
       );
   }
