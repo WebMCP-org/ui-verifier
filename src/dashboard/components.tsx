@@ -46,7 +46,7 @@ export interface DashboardOptions {
   Action?: React.ComponentType<ActionProps>;
   Search?: React.ComponentType<FilterProps>;
   Navigation?: React.ComponentType<NavigationProps>;
-  /** Project charts in the expanded Overview report. */
+  /** Visible before reports open. A confirmed failure takes precedence. */
   Highlights?: React.ComponentType<{ data: Health; book: string }>;
   /** Replace both built-in bar groups with the host's chart component. */
   Comparison?: React.ComponentType<ComparisonProps>;

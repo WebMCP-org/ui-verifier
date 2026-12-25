@@ -50,9 +50,9 @@ The page links findings back to stories and source paths. If a refresh fails, th
 
 ### Decide what to do next
 
-The first screen shows one action. A failed check comes first, followed by warnings that need a person and then missing results. One story flagged at several widths appears once, with links to the examples the host can open. The [label check](https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html) asks you to compare the visible words with the accessible name. A warning alone cannot tell you whether to change a control.
+Host charts appear as soon as a report loads. A failed check stays above them so the fix is visible even on a small screen. With no failures, the next action below the charts covers a warning that needs review or missing results. One story flagged at several widths appears once, with links to the examples the host can open. The [label check](https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html) asks you to compare the visible words with the accessible name. A warning alone cannot tell you whether to change a control.
 
-Expand **What passed** entries to see the scope of a successful run. If more work remains, **Other checks** includes those items too. **All reports** opens the charts, inspection tools and JSON download. Use **Test results** to inspect unknowns, errors and deliberate counterexamples separately. **Refresh** reads the latest file without starting a browser run.
+Expand **What passed** entries to see the scope of a successful run. If more work remains, **Other checks** includes those items too. **All reports** opens the detailed comparisons, inspection tools and JSON download. Use **Test results** to inspect unknowns, errors and deliberate counterexamples separately. **Refresh** reads the latest file without starting a browser run.
 
 For project-specific checks, pass a `validate` type guard and an `extend` callback to `HealthDashboard`. Return `summary` as an array of `HealthCheck` from `@mcp-b/ui-verifier/dashboard/components`. Each item has a title and expandable details. Set `state: "passed"` only when the check covered the displayed build. Use `"failed"`, `"review"` or `"pending"` with an `explanation` and an `action` button label for work that remains. Return `setup` to show your own instructions when browser results are missing.
 
@@ -60,10 +60,16 @@ For project-specific checks, pass a `validate` type guard and an `extend` callba
 
 Pass components in `options` to use the same charts as your application. Both hooks are optional. The [orders example](../tests/consumer/orders/health.tsx) uses a small SVG and native meters.
 
-- `Highlights` receives `{ data, book }` and appears first in Overview. Read from this displayed report so refresh, download and visuals stay in sync.
+- `Highlights` receives `{ data, book }` on the landing page. It stays visible when you change report tabs. Put longer comparisons in the `overview` element returned by `extend`. Read from this displayed report so refresh, download and visuals stay in sync.
 - `Comparison` replaces the local property distribution and interaction coverage charts. It receives `{ label, rows }`. Each row supplies a label, count, total and formatted text. Scale each count against its own total and handle zero totals without division. Keep the exact text available to assistive technology.
 
 Import `DashboardOptions` and `ComparisonProps` from `@mcp-b/ui-verifier/dashboard/components`. Define the components outside the render function to preserve their local state across refreshes. Without a custom comparison the dashboard draws labeled bars with CSS.
+
+### Show component results
+
+Use `componentResults(data)` from `@mcp-b/ui-verifier/health/behavior` inside a chart or a table. It groups the report by book and full Storybook title, so two components called Button stay separate. Each group has `rows` containing the story and its linked browser checks. `played` counts stories with authored play functions. `passed`, `failed` and `pending` count individual checks, including errors under failed.
+
+A story with no checks has no browser result. Avoid showing it as a pass. Results need a matching renderer, story ID and current suite run. Checks for a whole page stay in the browser report. An interrupted run without a browser version cannot contribute a pass.
 
 ### Inspect HTML examples
 

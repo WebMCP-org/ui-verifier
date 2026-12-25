@@ -81,9 +81,11 @@ The CLI exits `0` when your [policy](docs/evidence.md#policy-and-ci) finds no bl
 
 ## Design system health
 
-[Add a Storybook Docs page](docs/health.md) that tells you what to check first. In this React and Lit example, a scan at two widths flagged nine stories. **Review labels** links to each example and tells you which width to try. **All reports** opens the charts, source locations and individual test results.
+[Add a Storybook Docs page](docs/health.md) to see which components need attention. In the React and Lit example below, select a ring to see the underlying checks or open a component to inspect its stories and layout flags. A failed check appears above the charts.
 
-![A Storybook health page asks for a label review in nine stories and lists the browser, layout and invoice checks that passed.](.github/media/health-overview.png)
+![Three rings summarize browser tests, layout rules and token usage above a searchable breakdown by component.](.github/media/health-overview.png)
+
+Use your own chart library with [the dashboard hooks](docs/health.md#use-your-own-charts). The [component results helper](docs/health.md#show-component-results) separates authored interaction steps from tests with recorded outcomes.
 
 ## What each check covers
 

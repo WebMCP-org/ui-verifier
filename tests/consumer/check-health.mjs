@@ -113,13 +113,10 @@ try {
       const reports = panel.getByText("All reports", { exact: true });
       await action.waitFor();
       assert.equal(await button("Overview").count(), 0);
-      assert.equal(await panel.getByRole("img").count(), 0);
       assert.match(
         await action.innerText(),
         native ? /Fix the HTML examples/ : /No browser results yet/,
       );
-      await reports.press("Enter");
-      await button("Overview").waitFor();
       const stories = health.inventory.stories;
       const count = stories.filter((s) => s.assertion).length;
       const plot = panel.getByRole("img", {
@@ -130,6 +127,14 @@ try {
         160,
         "Dashboard icons must not shrink host SVGs",
       );
+      assert.equal(
+        (await action.boundingBox()).y < (await plot.boundingBox()).y,
+        native,
+        "Only a failure should displace the host's landing chart",
+      );
+      await reports.press("Enter");
+      await button("Overview").waitFor();
+      assert.equal(await plot.count(), 1, "The host chart stays mounted once outside the tabs");
       const distribution = panel.getByRole("list", { name: "Stylesheets by local property count" });
       const bin = distribution.getByRole("meter", { name: "1–3" });
       assert.equal(await bin.getAttribute("value"), "1");
@@ -202,8 +207,8 @@ try {
       await button("Refresh").waitFor();
       assert.equal(await panel.getByRole("alert").count(), 0);
       assert.deepEqual(await downloadReport(), next);
-      await button("Overview").click();
       await panel.getByRole("img", { name: "1 of 2 order stories have direct checks" }).waitFor();
+      await button("Overview").click();
       assert.equal(await bin.getAttribute("value"), "0");
       assert.equal(await coverage.getByRole("meter").getAttribute("value"), "1");
       await page.unroute("**/health.json");

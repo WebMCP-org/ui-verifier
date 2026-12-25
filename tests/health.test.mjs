@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { styleInventory as styles } from "../src/health/styles.ts";
 import { storyInventory as stories } from "../src/health/inventory.ts";
-import { browserCoverage } from "../src/health/behavior.ts";
+import { browserCoverage, componentResults } from "../src/health/behavior.ts";
 import { sameViewport } from "../src/health/scorecard.ts";
 import { readEvidence } from "../src/health/evidence.ts";
 import { collectHealth, sourceRevision } from "../src/health/report.ts";
@@ -313,6 +313,50 @@ void test("the dashboard keeps stale successes, failed suites and absent engines
     coverage.suites.find((s) => s.suite === "forms").results.map((r) => r.state),
     ["Older", "Missing", "Missing"],
   );
+});
+
+void test("component results keep namesakes, authored steps and browser checks separate", () => {
+  const stories = ["react", "web"].map((book) => ({
+    book,
+    id: "button--basic",
+    title: "Controls/Button",
+    play: true,
+  }));
+  stories.push({ book: "react", id: "icon-button--default", title: "Icons/Button", play: false });
+  const check = { renderer: "react", storyId: "button--basic", outcome: "pass" };
+  const run = {
+    browser: "chromium",
+    suite: "threads",
+    version: "149",
+    revisions: { react: "new", web: "new" },
+    checks: [check, { ...check, renderer: "web", outcome: "fail" }, { outcome: "pass" }],
+  };
+  const platform = [
+    run,
+    { ...run, suite: "forms", revisions: { react: "new", web: "old" } },
+    { ...run, suite: "charts", version: undefined, checks: [check] },
+    {
+      ...run,
+      suite: "health",
+      checks: [{ ...check, outcome: "error", storyId: "icon-button--default" }],
+    },
+  ];
+  const groups = componentResults({
+    revision: "new",
+    inventory: { stories },
+    verification: { platform },
+    behavior: browserCoverage(platform, "new", books, plan),
+  });
+  assert.deepEqual(
+    groups.map(({ id, played, passed, failed, pending }) => [id, played, passed, failed, pending]),
+    [
+      ["react/Controls/Button", 1, 1, 0, 1],
+      ["web/Controls/Button", 1, 0, 1, 0],
+      ["react/Icons/Button", 0, 0, 1, 0],
+    ],
+  );
+  assert.equal(groups[0].rows[0].story, stories[0]);
+  assert.equal(groups[0].rows[0].checks[0], check);
 });
 
 void test("Story Controls count explicit controls after overrides and separate fixed renderers from direct checks", () => {
