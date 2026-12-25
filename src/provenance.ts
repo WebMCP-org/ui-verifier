@@ -19,7 +19,6 @@ export function normalize(path: string) {
 
 export async function choosePreset(value?: string): Promise<Preset> {
   if (!value || value === "recommended") return recommended;
-  if (value === "sigvelo") return (await import("./sigvelo.ts")).default;
   // Only an explicit, trusted config path is imported. Inputs and manifests are always parsed as data.
   return (await import(pathToFileURL(resolve(value)).href)).default;
 }

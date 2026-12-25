@@ -1,3 +1,4 @@
+import checkout from "../policy.ts";
 import { readFileSync } from "node:fs";
 import { recommended } from "@mcp-b/ui-verifier";
 import { collectHealth, healthPlugin } from "@mcp-b/ui-verifier/storybook/health";
@@ -94,13 +95,13 @@ export default {
   addons: [
     "@storybook/addon-docs",
     {
-      name: native ? "@mcp-b/ui-verifier/sigvelo/storybook" : "@mcp-b/ui-verifier/storybook",
+      name: "@mcp-b/ui-verifier/storybook",
       options: {
         manifests: native ? ["custom-elements.json"] : [],
         preset: {
           name: "orders",
           version: "1.0.0",
-          extends: native ? [] : [recommended],
+          extends: [native ? checkout : recommended],
           rules: { FC01: { targets: ["order--original", "order--repaired"] } },
         },
         targets: {

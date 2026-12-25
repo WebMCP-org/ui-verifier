@@ -6,10 +6,11 @@
     "rootDir": "..",
     "jsx": "react-jsx",
     "paths": {
+      "@mcp-b/ui-verifier/policy": ["../src/policy.ts"],
       "@mcp-b/ui-verifier": ["../src/index.ts"],
       "@mcp-b/ui-verifier/storybook": ["../src/storybook/preset.ts"],
       "@mcp-b/ui-verifier/storybook/*": ["../src/storybook/*"]
     }
   },
-  "include": ["consumer", "consumer/.storybook/*.ts", "performance", "../src"]
+  "include": ["consumer", "consumer/.storybook/*.ts", "../src"]
 }

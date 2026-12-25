@@ -2,23 +2,34 @@ import manifest from "../package.json" with { type: "json" };
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { resolvePolicy, report, sameRun, exitCode } from "../src/index.ts";
-import sigvelo from "../src/sigvelo.ts";
+import { recommended } from "../src/recommended.ts";
+
+const baseline = {
+  name: "baseline",
+  version: "1",
+  extends: [recommended],
+  rules: {
+    RC01: { locked: true },
+    ST08: { locked: true },
+    LY01: { locked: true },
+  },
+};
 
 function preset(overrides) {
-  return { name: "project", version: "1.0", extends: [sigvelo], ...overrides };
+  return { name: "project", version: "1.0", extends: [baseline], ...overrides };
 }
 
 void test("strict budgets preserve the lock and each effective origin", () => {
   const { rules } = resolvePolicy(preset({ rules: { LY01: { severity: "error", limit: 0 } } }));
   assert.equal(rules.LY01.limit, 0);
   assert.equal(rules.LY01.origins.limit, "project@1.0");
-  assert.equal(rules.LY01.origins.locked, "@mcp-b/ui-verifier/sigvelo@" + manifest.version);
+  assert.equal(rules.LY01.origins.locked, "baseline@1");
   assert.equal(rules.LY01.origins.definition, "ui-verifier@" + manifest.version);
 });
 
 void test("a later layer cannot bypass a lock through order, adapters, target selection or weaker minima", () => {
   const minimum = {
-    ...sigvelo.extends[0].definitions.find((rule) => rule.id === "RC01"),
+    ...recommended.definitions.find((rule) => rule.id === "RC01"),
     id: "contrast",
     budget: "min",
   };
@@ -51,7 +62,7 @@ void test("ambiguous rules, cycles and missing requirements fail closed", () => 
   const cycle = preset({});
   cycle.extends.push(cycle);
   assert.throws(() => resolvePolicy(cycle), /Cycle/);
-  const rule = sigvelo.extends[0].definitions.find((rule) => rule.id === "RC01");
+  const rule = recommended.definitions.find((rule) => rule.id === "RC01");
   assert.throws(
     () => resolvePolicy(preset({ definitions: [{ ...rule, version: "2.0.0" }] })),
     /Incompatible/,
@@ -109,7 +120,7 @@ void test("a reply must identify this run, story and revision", () => {
 });
 
 void test("the published preset cannot be bypassed by malformed policy, disabled dependencies or cycles between rules", () => {
-  const example = sigvelo.extends[0].definitions.find((rule) => rule.id === "RC01");
+  const example = recommended.definitions.find((rule) => rule.id === "RC01");
   const a = { ...example, id: "a", requires: ["b"] };
   const b = { ...example, id: "b", requires: ["a"] };
   assert.throws(() => resolvePolicy(preset({ definitions: [a, b] })), /Cycle/);

@@ -43,7 +43,7 @@ import uiVerifier from "@mcp-b/ui-verifier/storybook/addon";
 export default definePreview({ addons: [uiVerifier()] });
 ```
 
-An organization can supply a single addon of its own. The [example policy](./src/sigvelo.ts) and [its preset](./src/storybook/sigvelo.ts) show how to prepend locked rules to a project policy. To use that policy here, choose `@mcp-b/ui-verifier/sigvelo/storybook` as the addon name and leave `recommended` out of the project's parents.
+Keep organization rules in a [project preset](./tests/consumer/policy.ts) that extends `recommended`. Pass it as `options.preset` in Storybook or use `--preset ./policy.ts` in the CLI. The CLI executes that module, so use only trusted code.
 
 To opt in to a source proof and browser replay, replace that entry with the configured form. All file paths are relative to the Vite project root. Match keys to the story IDs in the built index.
 

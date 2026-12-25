@@ -115,6 +115,7 @@ function verifyQuality(consumer) {
 function fromTarball() {
   run(pkg, "pnpm", ["pack", "--pack-destination", temp]);
   const html = install("html");
+  cpSync(join(fixtures, "policy.ts"), join(html, "policy.ts"));
   run(html, "node", [
     "--input-type=module",
     "-e",
@@ -122,7 +123,7 @@ function fromTarball() {
     import assert from "node:assert/strict";
     import { resolvePolicy, checkActionTrace } from "@mcp-b/ui-verifier";
     import { proposeJsxComposition } from "@mcp-b/ui-verifier/composition";
-    import preset from "@mcp-b/ui-verifier/sigvelo";
+    import preset from "./policy.ts";
     for (const peer of ["react","vite","storybook","vitest"])
     assert.throws(() => import.meta.resolve(peer),{code:"ERR_MODULE_NOT_FOUND"});
     const plan = { records: ["order"], steps: [{action:"submit",target:"order"}] };
@@ -139,7 +140,7 @@ function fromTarball() {
     join(html, "consumer.ts"),
     `
     import { resolvePolicy, type Finding, type Preset } from "@mcp-b/ui-verifier";
-    import preset from "@mcp-b/ui-verifier/sigvelo";
+    import preset from "./policy.js";
     import { tokenNames, checkHtml } from "@mcp-b/ui-verifier/html";
     import { checkReferences } from "@mcp-b/ui-verifier/web";
     import { checkService } from "@mcp-b/ui-verifier/service";
@@ -174,7 +175,7 @@ function fromTarball() {
         "--tokens",
         "tokens.css",
         "--preset",
-        "sigvelo",
+        "./policy.ts",
         "--json",
       ],
       1,
@@ -295,7 +296,7 @@ function fromTarball() {
     assert.equal(fixed.policy.rules.FC01.origins.targets, "orders@1.0.0");
     assert.match(fixed.environment.treeDigest, /^[a-f0-9]{64}$/);
     assert.match(fixed.environment.viewportDigest, /^[a-f0-9]{64}$/);
-    if (renderer === "native") assert.match(fixed.policy.rules.RC01.origins.locked, /sigvelo@/);
+    if (renderer === "native") assert.match(fixed.policy.rules.RC01.origins.locked, /checkout@/);
     else assert.equal(fixed.policy.rules.RC01.origins.locked, undefined);
     if (renderer === "native") {
       const missing = original.findings.find(
