@@ -199,7 +199,8 @@ function verifyOrders() {
   copyExample(consumer);
   install(consumer);
   copyCheck(consumer, "public-api.ts");
-  copyCheck(consumer, "check-health.mjs");
+  for (const name of ["health", "matrix", "panel", "runtime", "scorecard", "shadow"])
+    copyCheck(consumer, "check-" + name + ".mjs");
   verifyQuality(consumer);
   run(consumer, "node", [
     join(pkg, "node_modules/typescript/bin/tsc"),
