@@ -5,6 +5,7 @@ import { storyInventory } from "./inventory.ts";
 import { styleInventory, type StyleOptions } from "./styles.ts";
 import { layoutInventory, type LayoutOptions } from "./layout.ts";
 import type { Source } from "./source.ts";
+import type { MarkupReport } from "../docs/markup.ts";
 
 export interface HealthOptions<Book extends string> {
   /** Stable names for the independent Storybook indexes in this report. */
@@ -27,6 +28,8 @@ export interface HealthReport<Book extends string = string> {
   inventory: ReturnType<typeof storyInventory<Book>>;
   styles: ReturnType<typeof styleInventory>;
   layout?: ReturnType<typeof layoutInventory>;
+  /** Omit for projects without markup checks. null means inputs are missing. */
+  markup?: MarkupReport | null;
   verification: Evidence<Book>;
   behavior: ReturnType<typeof browserCoverage>;
 }

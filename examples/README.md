@@ -14,6 +14,8 @@ pnpm run check:native
 
 Each command builds a Storybook, runs the installed CLI and checks that the broken story fails for the expected reason and the repair passes. The native example also checks a six-state model. Run `pnpm run dev` for React on port 6006 or `pnpm run dev:native` for custom elements on port 6007. Open **Order → Original** and the verifier panel. Compare **Repaired**, then open **Health**.
 
+For the native build, open **Health → Verification → Markup**. The example in `checkout.html` has two deliberate mistakes. Search for `hlp` to find a misspelled slot and `--orders-txt` to find an undeclared CSS token. These are independent of the reset behavior checked in the browser.
+
 To see the raw finding, run `pnpm exec verify-ui stories build-react --story order--original --json`. This command exits with code 1. Change the story ID to `order--repaired` for a passing result.
 
 ## Bring it to another Storybook

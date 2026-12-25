@@ -21,6 +21,7 @@ import { Tokens } from "./tokens.tsx";
 import { Reuse } from "./reuse.tsx";
 import { Stories } from "./stories.tsx";
 import { Scans, Platform } from "./platform.tsx";
+import { MarkupSummary } from "./markup.tsx";
 import { Verification } from "./verification.tsx";
 
 const tabs = ["Overview", "Tokens", "Reuse", "Stories", "Verification"] as const;
@@ -130,6 +131,7 @@ function Dashboard({ data, book }: { data: Health; book: string }) {
                   </div>
                   <Startup data={data} />
                   {extensions.overview}
+                  {data.markup !== undefined && <MarkupSummary report={data.markup} />}
                   <PackageStyles data={data} />
                   {data.layout && <LayoutRules report={data.layout} />}
                   <section>

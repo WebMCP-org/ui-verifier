@@ -43,11 +43,16 @@ export interface DashboardOptions {
   icons?: Partial<Record<"open" | "pass" | "refresh" | "download" | "warning", React.ReactNode>>;
 }
 
+export interface CheckView {
+  filter: string;
+  render: (query: string) => React.ReactNode;
+}
+
 export interface DashboardExtras {
   overview?: React.ReactNode;
   help?: React.ReactNode;
   stale?: boolean;
-  checks?: Record<string, { filter: string; render: (query: string) => React.ReactNode }>;
+  checks?: Record<string, CheckView>;
   focusReplay?: (sample: Health["verification"]["samples"][number], storyId: string) => boolean;
 }
 
@@ -143,7 +148,7 @@ export const date = (iso: string) =>
     minute: "2-digit",
   });
 export const shortFile = (path: string) => path.split("/").at(-1);
-export const keyFor = (story: Story) => story.book + "/" + story.id;
+export const keyFor = (story: Pick<Story, "book" | "id">) => story.book + "/" + story.id;
 export const matches = (query: string, value: string) =>
   value.toLowerCase().includes(query.trim().toLowerCase());
 export function Source({ path, line }: { path: string; line?: number }) {

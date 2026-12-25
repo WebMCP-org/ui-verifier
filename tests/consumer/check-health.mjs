@@ -227,6 +227,21 @@ try {
       for (const name of ["Overview", "Tokens", "Reuse", "Verification", "Stories"]) {
         await button(name).press("Enter");
         assert.equal(await button(name).getAttribute("aria-pressed"), "true");
+        if (name === "Verification") {
+          const native = process.argv[3] === "native";
+          assert.equal(await button("Markup").count(), native ? 1 : 0);
+          if (native) {
+            await button("Markup").press("Enter");
+            assert.deepEqual(health.markup.coverage, { complete: 1, partial: 0, skipped: 0 });
+            const rows = panel.locator(".health-rows details");
+            assert.equal(await rows.count(), 2);
+            await panel.getByRole("searchbox").fill("hlp");
+            await rows.locator("summary").press("Enter");
+            assert.match(await rows.innerText(), /Try help\./);
+            assert.equal(await rows.locator(".health-path").innerText(), "checkout.html:13");
+            assert.equal(await rows.getByRole("link").count(), 0);
+          }
+        }
         assert.ok(
           await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
           name + " overflows at 320px",
@@ -238,7 +253,8 @@ try {
       assert.equal(await panel.getByRole("link", { name: /Original/ }).count(), 0);
       // Simulate a partial rebuild between reading and exporting the page.
       const partial = structuredClone(health);
-      delete partial.styles.files;
+      if (partial.markup) delete partial.markup.coverage;
+      else delete partial.styles.files;
       await page.route("**/health.json", (route) => route.fulfill({ json: partial }));
       await button("Refresh").click();
       await panel

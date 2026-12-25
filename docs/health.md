@@ -48,6 +48,32 @@ import "@mcp-b/ui-verifier/storybook/health.css";
 
 The page links findings back to stories and source paths. If a refresh fails, the JSON download still contains the last report shown on the page. Duplicate story bodies, repeated rules, local custom properties and tokens with no reachable use in the supplied files are review leads. Consumers outside those files can still use the tokens. A source inventory alone supplies no browser passes. To include runs, pass a browser plan and evidence paths to `collectHealth`. Include build configuration and dependencies in `sourceRevision(files, extra)` when they affect the output.
 
+### Inspect HTML examples
+
+Attach the result of `checkMarkup` to the report returned by `collectHealth`. **Overview** shows coverage and **Verification → Markup** lists failures and incomplete checks. Projects without this input keep the existing views. Assign `null` if the checks are expected but definitions are missing.
+
+```ts
+import { readFileSync } from "node:fs";
+import { checkMarkup } from "@mcp-b/ui-verifier/docs/markup";
+import type { HealthReport } from "@mcp-b/ui-verifier/health";
+import { tokenNames } from "@mcp-b/ui-verifier/html";
+import { readManifests } from "@mcp-b/ui-verifier/manifest";
+
+export function addExamples(report: HealthReport) {
+  const text = (path: string) => readFileSync(path, "utf8");
+  const path = "checkout.html";
+  report.markup = checkMarkup([{ path, text: text(path), format: "html" }], {
+    contracts: readManifests([text("custom-elements.json")]),
+    tokens: tokenNames(text("tokens.css")),
+    stories: report.inventory.stories,
+  });
+}
+```
+
+Include the inputs in the source revision. The [Orders config](https://github.com/WebMCP-org/ui-verifier/blob/main/tests/consumer/orders/config.ts) reads each file once. Use `format: "markdown"` or `"jsdoc"` for fenced HTML, or `"template"` for tagged templates. The default tag is `html`. The optional `include` filter applies to both files and examples.
+
+The three `coverage` counts add up to the number of examples. A complete check can still find a defect. Partial checks inspect literal parts but leave some behavior unknown, for example when a script runs. Interpolated tagged templates are skipped. An example can contribute several observations. A diagnostic includes `story.book` and `story.id` only when one story owns the source line. A link lets you inspect that story and carries no browser verdict.
+
 ### Audit layout in source
 
 Pass a `layout` policy to `collectHealth` to add **Overview → Layout rules**. The standalone API takes the same array of sources. Each finding carries its file, line, rule, severity and source excerpt.
