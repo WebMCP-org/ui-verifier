@@ -1,7 +1,9 @@
-import type { Exception, Policy, Severity } from "./resolve.ts";
+import { isRecord } from "../json.ts";
+import type { EffectiveRule, Exception, Policy, Severity } from "./resolve.ts";
+import { isEvidence, isPolicy, type outcomes, type methods } from "./shape.ts";
 
-export type Outcome = "pass" | "fail" | "unknown" | "error" | "not_applicable";
-export type Method = "source" | "formula" | "model" | "bounded" | "browser" | "measurement";
+export type Outcome = (typeof outcomes)[number];
+export type Method = (typeof methods)[number];
 
 export interface Finding {
   ruleId: string;
@@ -42,8 +44,9 @@ export interface Report extends Identity {
   exitCode: number;
 }
 
-export function sameRun(current: Identity, reply: Identity) {
+export function sameRun(current: Identity, reply: unknown): reply is Identity {
   return (
+    isRecord(reply) &&
     current.storyId === reply.storyId &&
     current.inputRevision === reply.inputRevision &&
     current.runId === reply.runId
@@ -57,6 +60,39 @@ export function exitCode(findings: readonly Pick<Verdict, "outcome" | "severity"
   if (required.some((f) => f.outcome === "fail")) return 1;
   if (required.some((f) => f.outcome === "unknown")) return 2;
   return 0;
+}
+
+function requiredFor(rule: EffectiveRule, storyId: string) {
+  return rule.targets?.some((target) => target === "*" || target === storyId);
+}
+
+/** Validate a JSON report before using it for CI or display. An index
+ * describes the inventory. Only a subject owes per-story observations. */
+export function isReport(value: unknown, kind: "subject" | "index" = "subject"): value is Report {
+  if (
+    !isRecord(value) ||
+    value.schemaVersion !== 1 ||
+    !isPolicy(value.policy) ||
+    typeof value.storyId !== "string" ||
+    !value.storyId ||
+    typeof value.inputRevision !== "string" ||
+    !value.inputRevision ||
+    typeof value.policyRevision !== "string" ||
+    !value.policyRevision ||
+    typeof value.runId !== "string" ||
+    !value.runId ||
+    !isRecord(value.environment) ||
+    !Object.values(value.environment).every((v) => typeof v === "string" || Number.isFinite(v)) ||
+    !isEvidence(value.findings, value.policy, value.storyId) ||
+    exitCode(value.findings) !== value.exitCode
+  )
+    return false;
+  const { findings, policy, storyId } = value;
+  if (kind === "index") return storyId === "index" && findings.every((f) => f.ruleId === "CV01");
+  const observed = new Set(findings.map((finding) => finding.ruleId));
+  return Object.entries(policy.rules).every(
+    ([id, rule]) => !requiredFor(rule, storyId) || observed.has(id),
+  );
 }
 
 /** JSON round-trips restore Object.prototype. Only a configured rule can
@@ -86,8 +122,7 @@ export function report(
   const findings: Verdict[] = [];
   for (const [id, setting] of Object.entries(policy.rules)) {
     const selected = evidence.filter((f) => f.ruleId === id);
-    const required =
-      kind === "subject" && setting.targets?.some((t) => t === "*" || t === identity.storyId);
+    const required = kind === "subject" && requiredFor(setting, identity.storyId);
     if (required && !selected.length) {
       selected.push({
         ruleId: id,

@@ -28,6 +28,12 @@
 
 A `commits` target supplies a form selector, separate streams such as `[["input","change"],["shop-input","shop-change"]]` and `fields` keyed by control name. Each field has expected `entries` and may declare its own streams. Use unique named controls and one edit per field. The listener compares entries synchronously and again after play. It records the event name, count and match result. Actual submitted data and file names are discarded. The test does not simulate a backend.
 
+### Reading a report
+
+Call `isReport(value)` from `@mcp-b/ui-verifier/report` before using a downloaded story report. For the separate inventory result, call `isReport(value, "index")`. The reader checks the verdicts against the included rule versions, severities, exceptions, targets and exit code. It rejects missing evidence and inconsistent fields. The runner and panel also check the story, input revision and run ID.
+
+Use a trusted build. These checks detect inconsistent data. They cannot establish who produced a report or whether a dishonest recorder faithfully observed the browser.
+
 ### Policy and CI
 
 Import `recommended` from `@mcp-b/ui-verifier` and `resolvePolicy` from `@mcp-b/ui-verifier/policy`. A preset can extend other presets, supply versioned definitions and set severity, budgets and targets. Each project supplies its own preset. A target can add another `policy`. Compose intermediate organization or component layers through `extends`. Registering a definition describes the requirement. Its adapter still has to supply evidence.

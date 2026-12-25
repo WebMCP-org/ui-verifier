@@ -2,7 +2,7 @@ import manifest from "../package.json" with { type: "json" };
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { resolvePolicy } from "../src/policy/resolve.ts";
-import { report, sameRun, exitCode } from "../src/policy/report.ts";
+import { isReport, report, sameRun, exitCode } from "../src/policy/report.ts";
 import { recommended } from "../src/policy/recommended.ts";
 
 const baseline = {
@@ -153,4 +153,77 @@ void test("only literal severity strings may control the CI decision", () => {
       /Invalid severity/,
     );
   }
+});
+
+void test("a transported verdict must still agree with its rule, target, exception and exit code", () => {
+  const policy = resolvePolicy(
+    preset({ rules: { LY01: { severity: "error", targets: [identity.storyId] } } }),
+  );
+  const verdict = {
+    ruleId: "LY01",
+    outcome: "fail",
+    method: "browser",
+    scope: "document width",
+    subject: "document",
+    summary: "Overflow",
+  };
+  const baseline = report(
+    identity,
+    policy,
+    "policy",
+    [verdict, { ...verdict, ruleId: "LY03", outcome: "pass" }],
+    {},
+  );
+  const valid = JSON.parse(JSON.stringify(baseline));
+  assert.equal(valid.exitCode, 1);
+  assert.ok(isReport(valid));
+  assert.equal(isReport({ ...valid, exitCode: 0 }), false);
+  for (const damage of [
+    (run) => {
+      run.findings = [];
+    },
+    (run) => run.findings.shift(),
+    (run) => {
+      delete run.findings[0];
+    },
+    (run) => {
+      run.findings[0].outcome = "failed";
+    },
+    (run) => {
+      run.findings[0].severity = "warn";
+    },
+    (run) => {
+      run.findings[0].ruleVersion = "other";
+    },
+    (run) => {
+      run.findings[0].exception = { owner: "fixture" };
+    },
+    (run) => {
+      run.policy.rules.LY01.definition.category = "Other";
+    },
+  ]) {
+    const run = structuredClone(valid);
+    damage(run);
+    // Isolate the evidence check from the separate exit-code check above.
+    run.exitCode = exitCode(run.findings);
+    assert.equal(isReport(run), false);
+  }
+  const waived = resolvePolicy(
+    preset({
+      exceptions: [
+        {
+          ruleId: "LY01",
+          scope: identity.storyId,
+          owner: "orders",
+          reason: "Fix in review",
+          expires: "2030-06-01",
+        },
+      ],
+    }),
+    "2026-01-01",
+  );
+  const exception = report(identity, waived, "policy", [verdict], {}, { today: "2026-01-01" });
+  assert.ok(isReport(exception));
+  exception.findings[0].exception = { ...exception.findings[0].exception, owner: "other" };
+  assert.equal(isReport(exception), false);
 });

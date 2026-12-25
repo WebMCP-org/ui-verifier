@@ -1,14 +1,7 @@
+import { isRule, type categories } from "./shape.ts";
 import manifest from "../../package.json" with { type: "json" };
 
 export const engineVersion = manifest.version;
-const categories = [
-  "Behavior",
-  "Design system",
-  "Accessibility",
-  "Rendering",
-  "Speed",
-  "Data contracts",
-] as const;
 export type Category = (typeof categories)[number];
 export type Severity = "off" | "warn" | "error";
 export type Rule = {
@@ -89,21 +82,7 @@ function definitionKey(rule: Rule) {
 }
 
 function defineRule(rules: Policy["rules"], rule: Rule, origin: string) {
-  requireSetting(
-    rule.id?.trim() &&
-      !Object.hasOwn(Object.prototype, rule.id) &&
-      rule.version?.trim() &&
-      rule.adapter?.trim() &&
-      rule.claim?.trim() &&
-      ["consumer", "component", "fixture"].includes(rule.owner) &&
-      rule.remedy?.trim() &&
-      categories.includes(rule.category) &&
-      (rule.requires === undefined ||
-        (Array.isArray(rule.requires) &&
-          rule.requires.every((id) => typeof id === "string" && id.trim()))) &&
-      (rule.budget === undefined || ["min", "max"].includes(rule.budget)),
-    "Incomplete rule definition.",
-  );
+  requireSetting(isRule(rule), "Incomplete rule definition.");
   const previous = rules[rule.id];
   if (previous) {
     requireSetting(
