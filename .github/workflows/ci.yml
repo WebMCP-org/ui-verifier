@@ -1,12 +1,12 @@
 name: Verify
 on:
   pull_request:
+  merge_group:
   push:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.number || github.ref }}
@@ -16,6 +16,8 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -26,19 +28,62 @@ jobs:
           cache: true
           run-install: |
             - args: ['--frozen-lockfile', '--ignore-scripts']
-      - run: vp run typecheck
+      # prepack builds dist. Use those exact declarations and bytes for all checks.
+      - name: Build and pack once
+        run: pnpm pack --out "$RUNNER_TEMP/ui-verifier.tgz"
+      - name: Typecheck the consumers
+        run: vp exec tsc -p tests
       - run: vp check
       - name: Check dependency boundaries and unused code
         run: vp exec fallow dead-code --format json --quiet --fail-on-issues
       - run: vp run test
       - run: vp exec playwright install --with-deps chromium
       - name: Exercise the packed CLI and both Storybook renderers
-        run: vp run test:consumer
+        env:
+          UI_VERIFIER_TEST_NODE: "24.11.0 26"
+        run: node tests/pack.mjs "$RUNNER_TEMP/ui-verifier.tgz"
       - name: Save the verified package and runnable example
+        id: preview
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ui-verifier-preview
-          path: artifacts/
+          path: |
+            artifacts/LICENSE
+            artifacts/README.md
+            artifacts/ui-verifier.tgz
+            artifacts/ui-verifier.tgz.sha256
+            artifacts/orders/
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 14
+      - name: Retain the installable package from this main commit
+        if: github.repository == 'WebMCP-org/ui-verifier' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        id: package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-verifier-${{ github.sha }}
+          path: |
+            artifacts/ui-verifier.tgz
+            artifacts/ui-verifier.tgz.sha256
+          if-no-files-found: error
+          retention-days: 90
+      - name: Show the verified install command
+        if: steps.package.outcome == 'success'
+        env:
+          PACKAGE_URL: ${{ steps.package.outputs.artifact-url }}
+          PREVIEW_URL: ${{ steps.preview.outputs.artifact-url }}
+        run: |
+          (cd artifacts && sha256sum -c ui-verifier.tgz.sha256)
+          digest=$(cut -d' ' -f1 artifacts/ui-verifier.tgz.sha256)
+          version=$(node -p "require('./package.json').version")
+          {
+            echo "### @mcp-b/ui-verifier $version"
+            echo "[Package]($PACKAGE_URL) · [Orders example]($PREVIEW_URL) · [Source]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$GITHUB_SHA) · [Upgrade guide]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/DISTRIBUTION.md)"
+            echo
+            echo 'Run in the consuming project after this run succeeds.'
+            echo '```sh'
+            echo "gh run download $GITHUB_RUN_ID -R $GITHUB_REPOSITORY -n ui-verifier-$GITHUB_SHA -D vendor &&"
+            echo "echo '$digest  vendor/ui-verifier.tgz' | shasum -a 256 -c - &&"
+            echo 'pnpm add -D ./vendor/ui-verifier.tgz'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

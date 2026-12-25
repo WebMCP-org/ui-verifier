@@ -5,6 +5,7 @@ The two Order stories look alike after a reset. In **Original**, incrementing an
 Use Node 24.11 or newer and pnpm 11.9. In the downloaded preview, keep `orders/` beside `ui-verifier.tgz`. In a source checkout, first run the [packed consumer check](https://github.com/WebMCP-org/ui-verifier#working-on-the-verifier) and start from `artifacts/`.
 
 ```sh
+shasum -a 256 -c ui-verifier.tgz.sha256
 cd orders
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm exec playwright install chromium
@@ -20,4 +21,4 @@ To see the raw finding, run `pnpm exec verify-ui stories build-react --story ord
 
 ## Bring it to another Storybook
 
-Copy the tarball into that project and install it as a development dependency. Use the [Storybook integration guide](https://github.com/WebMCP-org/ui-verifier/blob/main/docs/storybook.md). The policy, selectors, manifests and source inventory in `orders/config.ts` belong to the example. Replace them with one real interaction from your project. Keep a deliberately broken case to verify the check can fail.
+For a lasting pin, use the [verified package from a successful main build](https://github.com/WebMCP-org/ui-verifier/blob/main/DISTRIBUTION.md). Use the [Storybook integration guide](https://github.com/WebMCP-org/ui-verifier/blob/main/docs/storybook.md). The policy, selectors, manifests and source inventory in `orders/config.ts` belong to the example. Replace them with one real interaction from your project. Keep a deliberately broken case to verify the check can fail.
