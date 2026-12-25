@@ -150,6 +150,56 @@ void test("CSS health reads var functions and follows private aliases without pu
   });
 });
 
+void test("component code supplies static token references without inflating declaration counts", () => {
+  const palette = file(
+    "tokens",
+    "theme.css",
+    `:root {
+    --order-color: var(--order-base);
+    --order-base: red;
+    --order-speed: 1s;
+    --order-slow: 2s;
+    --order-border: black;
+    --order-none: white;
+  }`,
+  );
+  const card = file(
+    "cart",
+    "Card.tsx",
+    [
+      '// Example: "var(--order-none)"',
+      'type Example = "var(--order-none)";',
+      'const name = "--order-none";',
+      'element.style.setProperty("--order-none", "var(--order-color)");',
+      'const props = {"var(--order-none)": "color-mix(in srgb, var(--order-color) 50%, var(--order-border))"};',
+      'const card = <div style={{color: "var(--order-color)"}} />;',
+      'const speed = readTime("--order-none", (fast ? "--order-speed" : "--order-slow") as string);',
+      "const value = getComputedStyle(card).getPropertyValue(`--order-border`);",
+      "const sheet = css`a { color: var(--order-color) }`;",
+    ].join("\n"),
+  );
+  const other = file("cart", "panel.js", "const color = `var(--order-color)`;");
+  const example = file("cart", "example.ts", 'const text = "var(--order-none)";');
+  const data = styles([card, other, example, palette], {
+    ...theme,
+    tokenReaders: new Map([["readTime", 1]]),
+    role: (f) => (f === example ? undefined : theme.role(f)),
+  });
+  assert.deepEqual(Object.fromEntries(data.tokens.map((t) => [t.name, [t.uses, t.reachable]])), {
+    "--order-color": [5, true],
+    "--order-base": [0, true],
+    "--order-speed": [1, true],
+    "--order-slow": [1, true],
+    "--order-border": [2, true],
+    "--order-none": [0, false],
+  });
+  assert.deepEqual(data.tokens[0].paths, [card.path, other.path]);
+  assert.deepEqual(
+    data.files.map((f) => [f.path, f.declarations, f.direct]),
+    [[card.path, 1, 1]],
+  );
+});
+
 void test("CSF groupings preserve args, local inheritance, IDs and deliberate play overrides", () => {
   const source = file(
     "cart",

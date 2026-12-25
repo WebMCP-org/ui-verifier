@@ -1,6 +1,7 @@
 import postcss from "postcss";
 import ts from "typescript";
 import { propertyName, sourceLine, variableReferences } from "../markup/css.ts";
+import { scriptTokenReads } from "./script-tokens.ts";
 import type { Source } from "./source.ts";
 
 type Location = { path: string; line: number };
@@ -13,10 +14,14 @@ function names(declaration: postcss.Declaration) {
   );
 }
 
-export function sheets(file: Source) {
+export function sheets(file: Source, inspectScript?: (source: ts.SourceFile) => void) {
   if (file.path.endsWith(".css")) return [{ css: file.text, offset: 0 }];
-  if (!/\bcss\s*`/.test(file.text)) return [];
+  const embedded = /\bcss\s*`/.test(file.text);
+  const script = inspectScript && /\.[cm]?[jt]sx?$/.test(file.path) && file.text.includes("--");
+  if (!embedded && !script) return [];
   const source = ts.createSourceFile(file.path, file.text, ts.ScriptTarget.Latest);
+  if (script && !source.isDeclarationFile) inspectScript(source);
+  if (!embedded) return [];
   const styles: { css: string; offset: number }[] = [];
   function visit(node: ts.Node) {
     if (
@@ -75,6 +80,8 @@ export interface StyleOptions {
   /** Overrides contribute alias edges, but do not declare new public tokens. */
   role(file: Source): "tokens" | "overrides" | "component" | undefined;
   tokenPrefix?: string;
+  /** Named JS/TS helpers that read a CSS property, mapped to the zero-based name argument. */
+  tokenReaders?: ReadonlyMap<string, number>;
   recipePrefix?: string;
   /** Suggest only base-value matches that the owner considers relevant to this property. */
   tokenFor?(property: string, tokenName: string): boolean;
@@ -116,10 +123,20 @@ export function styleInventory(files: readonly Source[], options: StyleOptions) 
     if (!unit) throw new Error("Missing component stylesheet " + path);
     return unit;
   }
+  function reference(name: string, path: string) {
+    bump(consumers, name, path);
+    uses.set(name, (uses.get(name) ?? 0) + 1);
+  }
+  const scriptReads = new Map<string, string[]>();
   const all = files.flatMap((file) => {
     const role = options.role(file);
     if (!role) return [];
-    return sheets(file).map(({ css, offset }) => ({
+    function inspect(source: ts.SourceFile) {
+      const names: string[] = [];
+      scriptTokenReads(source, options.tokenReaders, (name) => names.push(name));
+      if (names.length) scriptReads.set(file.path, names);
+    }
+    return sheets(file, role === "component" ? inspect : undefined).map(({ css, offset }) => ({
       role,
       file,
       offset,
@@ -168,10 +185,7 @@ export function styleInventory(files: readonly Source[], options: StyleOptions) 
       const refs = names(d);
       if (refs.some((name) => tokens.has(name))) unit.direct++;
       if (refs.some(recipe)) unit.recipes++;
-      for (const name of refs) {
-        bump(consumers, name, path);
-        uses.set(name, (uses.get(name) ?? 0) + 1);
-      }
+      for (const name of refs) reference(name, path);
       if (prop.startsWith("--")) {
         if (tokens.has(prop)) unit.overrides++;
         else definitions.push({ name: prop, path, line, value: d.value });
@@ -235,6 +249,10 @@ export function styleInventory(files: readonly Source[], options: StyleOptions) 
     }
   }
 
+  // Scripts contribute token references, never CSS declarations or stylesheet scope.
+  for (const [path, names] of scriptReads) {
+    for (const name of names) if (tokens.has(name) || tokenGraph.has(name)) reference(name, path);
+  }
   const reachable = new Set(consumers.keys());
   for (const token of reachable) {
     for (const child of tokenGraph.get(token) ?? []) reachable.add(child);

@@ -118,9 +118,9 @@ function Dashboard({ data, book, file }: { data: Health; book: string; file: Blo
                 that ran.
               </p>
               <p>
-                Token usage follows CSS references through theme and preset aliases. CSS includes
-                runtime stylesheets and Lit CSS templates. Inline values, dynamic styles and
-                consumer applications are outside that count.
+                Token counts include stylesheets, CSS templates, static var() strings and recognized
+                property reads in component code. References follow theme and preset aliases.
+                Dynamic names and consumer apps can still use other tokens.
               </p>
               {extensions.help}
               <p>

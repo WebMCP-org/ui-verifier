@@ -14,7 +14,7 @@ import type { UserConfig } from "vite";
 
 function viteFinal(config: UserConfig): UserConfig {
   const health = healthPlugin(() => {
-    const paths = ["src/Order.stories.ts", "src/tokens.css", "src/order.css"];
+    const paths = ["src/Order.stories.ts", "src/tokens.css", "src/order.css", "src/Order.tsx"];
     return collectHealth({
       books: ["shop"],
       files: paths.map((path) => ({ path, owner: "checkout", text: readFileSync(path, "utf8") })),
@@ -24,7 +24,7 @@ function viteFinal(config: UserConfig): UserConfig {
         role: (file) =>
           file.path.endsWith("tokens.css")
             ? "tokens"
-            : file.path.endsWith(".css")
+            : !file.path.includes(".stories.")
               ? "component"
               : undefined,
       },
@@ -33,6 +33,10 @@ function viteFinal(config: UserConfig): UserConfig {
   return { ...config, plugins: [...(config.plugins ?? []), health] };
 }
 ```
+
+For files with the `component` role, the token inventory follows `var()` references in CSS, static `css` templates and literal JavaScript or TypeScript strings. It also recognizes `.getPropertyValue("--orders-text")`. If your code wraps that API, set `styles.tokenReaders` to a map of function names to zero-based argument indexes. For example, `new Map([["readDuration", 1]])` counts the second argument of `readDuration(element, "--orders-delay")`. Matching uses the local function name. Assign that role only to files you want counted.
+
+These are static references. Dynamic names, interpolated templates and downstream applications can still use a token. Only stylesheets and static CSS templates contribute to CSS declaration totals.
 
 Include this MDX file in the `stories` glob with `@storybook/addon-docs` enabled.
 
