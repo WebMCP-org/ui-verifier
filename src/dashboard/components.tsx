@@ -29,6 +29,12 @@ export interface NavigationProps {
   panel: (value: string) => React.ReactNode;
 }
 
+export interface ComparisonProps {
+  label: string;
+  /** The denominator can be zero when the source inventory is empty. */
+  rows: readonly { label: string; count: number; total: number; text: string }[];
+}
+
 export interface DashboardOptions {
   books: Record<string, string>;
   ownerName?: (owner: string) => string;
@@ -40,6 +46,10 @@ export interface DashboardOptions {
   Action?: React.ComponentType<ActionProps>;
   Search?: React.ComponentType<FilterProps>;
   Navigation?: React.ComponentType<NavigationProps>;
+  /** Project summary above the detailed reports, bound to the displayed snapshot. */
+  Highlights?: React.ComponentType<{ data: Health; book: string }>;
+  /** Replace both built-in bar groups with the host's chart component. */
+  Comparison?: React.ComponentType<ComparisonProps>;
   icons?: Partial<Record<"open" | "pass" | "refresh" | "download" | "warning", React.ReactNode>>;
 }
 
@@ -70,7 +80,11 @@ export function useSettings() {
 
 export function Glyph({ name }: { name: keyof NonNullable<DashboardOptions["icons"]> }) {
   const glyph = useSettings().icons?.[name];
-  return glyph ? <>{glyph}</> : null;
+  return glyph ? (
+    <span className="health-glyph" aria-hidden="true">
+      {glyph}
+    </span>
+  ) : null;
 }
 
 export function Button({ kind, ...props }: ActionProps) {

@@ -26,7 +26,7 @@ import { Verification } from "./verification.tsx";
 
 const tabs = ["Overview", "Tokens", "Reuse", "Stories", "Verification"] as const;
 function Dashboard({ data, book }: { data: Health; book: string }) {
-  const { counterexample, books, Navigation = DefaultNavigation } = useSettings();
+  const { counterexample, books, Highlights, Navigation = DefaultNavigation } = useSettings();
   const extensions = React.useContext(Extensions);
   const stories = data.inventory.stories;
   const byId = React.useMemo(() => new Map(stories.map((s) => [keyFor(s), s])), [stories]);
@@ -121,6 +121,7 @@ function Dashboard({ data, book }: { data: Health; book: string }) {
             default:
               return (
                 <>
+                  {Highlights && <Highlights data={data} book={book} />}
                   <div className="health-grid">
                     <Platform data={data} />
                     <Scans data={data} />

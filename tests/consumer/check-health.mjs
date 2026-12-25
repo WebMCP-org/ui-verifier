@@ -64,6 +64,31 @@ try {
     const button = (name) => panel.getByRole("button", { name, exact: true });
     try {
       await button("Overview").waitFor();
+      const stories = health.inventory.stories;
+      const count = stories.filter((s) => s.assertion).length;
+      const plot = panel.getByRole("img", {
+        name: count + " of " + stories.length + " order stories have direct checks",
+      });
+      assert.equal(
+        (await plot.boundingBox()).width,
+        160,
+        "Dashboard icons must not shrink host SVGs",
+      );
+      const distribution = panel.getByRole("list", { name: "Stylesheets by local property count" });
+      const bin = distribution.getByRole("meter", { name: "1–3" });
+      assert.equal(await bin.getAttribute("value"), "1");
+      assert.equal(await bin.getAttribute("max"), String(health.styles.files.length));
+      const coverage = panel.getByRole("list", { name: "Stories with play functions by group" });
+      assert.equal(
+        await coverage.getByRole("meter").getAttribute("value"),
+        String(stories.filter((s) => s.play).length),
+      );
+      assert.equal(await coverage.getByRole("meter").getAttribute("max"), String(stories.length));
+      assert.equal(
+        await panel.locator(".health-bars").count(),
+        0,
+        "A custom chart replaces the defaults",
+      );
       for (const name of ["Overview", "Tokens", "Reuse", "Verification", "Stories"]) {
         await button(name).press("Enter");
         assert.equal(await button(name).getAttribute("aria-pressed"), "true");
@@ -111,12 +136,20 @@ try {
       };
       assert.deepEqual(await downloadReport(), health);
       await page.unroute("**/health.json");
-      const next = { ...health, revision: "new-source" };
+      const next = structuredClone(health);
+      next.revision = "new-source";
+      next.inventory.stories[0].play = true;
+      next.inventory.stories[0].assertion = true;
+      next.styles.files = [];
       await page.route("**/health.json", (route) => route.fulfill({ json: next }));
       await button("Refresh").click();
       await button("Refresh").waitFor();
       assert.equal(await panel.getByRole("alert").count(), 0);
       assert.deepEqual(await downloadReport(), next);
+      await button("Overview").click();
+      await panel.getByRole("img", { name: "1 of 2 order stories have direct checks" }).waitFor();
+      assert.equal(await bin.getAttribute("value"), "0");
+      assert.equal(await coverage.getByRole("meter").getAttribute("value"), "1");
       await page.unroute("**/health.json");
     } catch (error) {
       console.error(errors, (await page.locator("body").innerText()).slice(0, 1000));
