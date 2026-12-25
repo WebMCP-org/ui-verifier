@@ -1,7 +1,7 @@
 import { isStringList } from "../json.ts";
 import type { ElementContract } from "../markup/manifest.ts";
 import type { Finding } from "../policy/report.ts";
-import { locationOf, trees } from "./checks.ts";
+import { locationOf, trees } from "./tree.ts";
 
 interface Control extends HTMLElement {
   form?: string;

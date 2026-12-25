@@ -116,3 +116,9 @@ try {
 ```
 
 The loopback server gzips responses and caches assets with immutable URLs. HTML always reloads. Give concurrent trials separate servers. `js` and `css` count compressed body bytes that the server sent. `transfer` comes from browser resource timing and includes headers. The result also includes cache hits, linked stylesheets, layer names and horizontal overflow. Compare screenshots at equal dimensions. A different size needs its own review. The [independent consumer](https://github.com/WebMCP-org/ui-verifier/blob/main/tests/consumer/check-health.mjs) covers both paths.
+
+### Open shadow roots
+
+The browser checks in `@mcp-b/ui-verifier/web` follow slotted content and component hosts when looking for hidden ancestors and a narrow container that clips a live message. A disabled fieldset excludes its fields from the text-entry check. Structural locations use `::shadow` to mark each open boundary and omit page text, IDs and input values. The paths are diagnostic descriptions. Query each root separately to find a node.
+
+Local ID references stay in the tree that declares them. Closed roots and the contents of a focused iframe require their own checks. A layout measurement describes one rendered viewport.
