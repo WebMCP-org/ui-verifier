@@ -8,8 +8,8 @@
   },
   "scripts": {
     "prove": "node prove.mjs",
-    "dev": "storybook dev -p 6006 --no-open",
-    "dev:native": "storybook dev -p 6007 -c .storybook-native --no-open",
+    "dev": "storybook dev -p 6006",
+    "dev:native": "storybook dev -p 6007 -c .storybook-native",
     "build:react": "storybook build --quiet -o build-react",
     "build:native": "storybook build --quiet -c .storybook-native -o build-native",
     "check:react": "pnpm run build:react && node check.mjs react",

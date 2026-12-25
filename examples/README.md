@@ -2,7 +2,24 @@
 
 The two Order stories look alike after a reset. In **Original**, incrementing and then resetting shows zero but submits one. **Repaired** submits zero. The example checks the form value, component placement and the native element’s slots and events.
 
-Use Node 24.11 or newer and pnpm 11.9. In the downloaded preview, keep `orders/` beside `ui-verifier.tgz`. In a source checkout, first run the [packed consumer check](https://github.com/WebMCP-org/ui-verifier#working-on-the-verifier) and start from `artifacts/`.
+## Get the demo
+
+Use Node 24.11 or newer and pnpm 11.9. If you already downloaded the preview, skip to [Run the checks](#run-the-checks).
+
+With [GitHub CLI](https://cli.github.com/manual/gh_run_download) signed in to an account with read access, download the preview from the latest successful push to `main`. Run this in a directory where `ui-verifier-demo/` does not yet exist.
+
+```sh
+repo=WebMCP-org/ui-verifier
+run=$(gh run list -R "$repo" -w ci.yml -b main -e push -s success -L 1 \
+  --json databaseId --jq '.[0].databaseId // empty')
+test -n "$run" && gh run download "$run" -R "$repo" -n ui-verifier-preview -D ui-verifier-demo
+```
+
+Open `ui-verifier-demo/`. The preview expires after 14 days. To build locally from a source checkout, run the [packed consumer check](https://github.com/WebMCP-org/ui-verifier#working-on-the-verifier) and open `artifacts/` instead.
+
+## Run the checks
+
+Keep `orders/` beside `ui-verifier.tgz`. Start from the folder containing both.
 
 ```sh
 shasum -a 256 -c ui-verifier.tgz.sha256
@@ -13,7 +30,13 @@ pnpm run check:react
 pnpm run check:native
 ```
 
-Each command builds a Storybook, runs the installed CLI and checks that the broken story fails for the expected reason and the repair passes. The native example also checks a six-state model. Run `pnpm run dev` for React on port 6006 or `pnpm run dev:native` for custom elements on port 6007. Open **Order → Original** and the verifier panel. Compare **Repaired**, then open **Health**.
+Each `check:` script builds a Storybook, runs the installed CLI and checks that the original fails for the expected reason and the repair passes. The native example also checks a six-state model.
+
+## Open Storybook
+
+In `orders/`, run `pnpm run dev` for React on port 6006 or `pnpm run dev:native` for custom elements on port 6007. To [choose a different port](https://storybook.js.org/docs/api/cli-options), append `--port 6017` to either command. Open the URL Storybook prints.
+
+Select **Order → Original** and the **UI Verifier** panel. Expand **FC01** to see the reset, then select **Repaired**. Both stories display the same count. Compare the reported form entries and the replay steps.
 
 For the native build, open **Health → Verification → Markup**. The example in `checkout.html` has two deliberate mistakes. Search for `hlp` to find a misspelled slot and `--orders-txt` to find an undeclared CSS token. These are independent of the reset behavior checked in the browser.
 
