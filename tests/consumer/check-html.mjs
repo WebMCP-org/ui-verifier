@@ -4,6 +4,9 @@ import { checkActionTrace } from "@mcp-b/ui-verifier/behavior/actions";
 import { proposeJsxComposition } from "@mcp-b/ui-verifier/composition/jsx";
 import { existsSync, readFileSync } from "node:fs";
 import preset from "./orders/policy.ts";
+if (process.argv[2]) {
+  assert.ok((process.versions.node + ".").startsWith(process.argv[2] + "."), process.version);
+}
 const manifest = new URL(import.meta.resolve("@mcp-b/ui-verifier/package.json"));
 const metadata = JSON.parse(readFileSync(manifest, "utf8"));
 assert.equal(metadata.private, true);
@@ -27,6 +30,7 @@ assert.equal(
 const cart = proposeJsxComposition("function Cart(){ return <Form><Submit/></Form> }", "Cart");
 assert.equal(cart.occurrences[1].owner, "Form");
 const policy = resolvePolicy(preset);
+assert.equal(policy.engineVersion, metadata.version);
 assert.ok(policy.rules.RC01.locked);
 assert.equal(policy.rules.RC01.origins.definition, "ui-verifier@" + policy.engineVersion);
 assert.throws(
