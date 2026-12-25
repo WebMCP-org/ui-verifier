@@ -321,7 +321,7 @@ try {
     for (const item of await details.all()) await item.locator("summary").click();
     const evidenceText = await page.locator("#results").innerText();
     for (const method of methods) assert.ok(evidenceText.includes("FC01 · " + method), method);
-    assert.match(evidence, /--story order--original/);
+    assert.match(evidenceText, /--story order--original/);
     assert.deepEqual(errors, []);
     const sampleFile = folder + "/" + scored.samples[0].name;
     const other = JSON.parse(readFileSync(sampleFile, "utf8"));
