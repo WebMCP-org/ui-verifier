@@ -2,8 +2,14 @@ import type { Finding } from "../policy/report.ts";
 
 export const quantityContract = { id: "quantity/single-0-2", version: "1.0.0" } as const;
 
-const actions = ["increment", "decrement", "reset", "disable", "enable"] as const;
-export type Action = (typeof actions)[number];
+export const quantityActions = Object.freeze([
+  "increment",
+  "decrement",
+  "reset",
+  "disable",
+  "enable",
+] as const);
+export type Action = (typeof quantityActions)[number];
 
 export interface QuantityState {
   quantity: number;
@@ -81,7 +87,7 @@ export function checkQuantityModel(step: Transition, maxDepth = Infinity): Findi
       truncated = true;
       continue;
     }
-    for (const action of actions) {
+    for (const action of quantityActions) {
       const expected = goal(state, action);
       const next = step(Object.freeze({ ...state }), action);
       transitions++;

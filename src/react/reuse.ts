@@ -1,5 +1,21 @@
 /** A bit records whether the previous and next value differ under strict equality. */
-export type Reuse = (changed: number) => boolean;
+export type Reuse =
+  | { op: "constant"; value: boolean }
+  | { op: "compare"; index: number; changed: boolean }
+  | { op: "and" | "or"; left: Reuse; right: Reuse };
+
+function evaluate(expr: Reuse, mask: number): boolean {
+  switch (expr.op) {
+    case "constant":
+      return expr.value;
+    case "compare":
+      return Boolean(mask & (1 << expr.index)) === expr.changed;
+    case "and":
+      return evaluate(expr.left, mask) && evaluate(expr.right, mask);
+    case "or":
+      return evaluate(expr.left, mask) || evaluate(expr.right, mask);
+  }
+}
 
 export interface Binding {
   prop: string;
@@ -33,7 +49,7 @@ export function checkReuse({ component, props, bindings, reuse }: ReuseModel) {
   let witness = 0;
   let fewest = Infinity;
   for (let mask = 0; mask < patterns; mask++) {
-    if (!reuse(mask)) continue;
+    if (!evaluate(reuse, mask)) continue;
     reusePatterns++;
     if (!(mask & observed)) continue;
     unsafePatterns++;
