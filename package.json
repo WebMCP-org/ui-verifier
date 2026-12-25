@@ -57,6 +57,7 @@
     "./health/styles": "./dist/health/styles.js",
     "./html": "./dist/markup/html.js",
     "./manifest": "./dist/markup/manifest.js",
+    "./oxlint": "./dist/markup/oxlint.js",
     "./package.json": "./package.json",
     "./performance": "./dist/performance/latency.js",
     "./policy": "./dist/policy/resolve.js",

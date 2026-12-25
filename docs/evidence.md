@@ -56,7 +56,7 @@ pnpm exec verify-ui html checkout.html --manifest custom-elements.json --tokens 
 pnpm exec verify-ui contract approval.contract.json --fixtures approval.fixtures.json --json
 ```
 
-Repeat `--manifest` for inherited declarations and `--tokens` for additional local CSS. Reuse machine-readable lint output through `--oxlint report.json`. Pass `--preset` a trusted module exporting a default preset for local rules. Dynamic template expressions, unavailable interfaces and incomplete static inputs remain outside the validated scope. The [Custom Elements Manifest](https://github.com/webcomponents/custom-elements-manifest) is a declaration. Browser checks independently exercise registered elements.
+Repeat `--manifest` for inherited declarations and `--tokens` for additional local CSS. Reuse machine-readable lint output through `--oxlint report.json` or `importOxlint` from `@mcp-b/ui-verifier/oxlint`. Pass `--preset` a trusted module exporting a default preset for local rules. Dynamic template expressions, unavailable interfaces and incomplete static inputs remain outside the validated scope. The [Custom Elements Manifest](https://github.com/webcomponents/custom-elements-manifest) is a declaration. Browser checks independently exercise registered elements.
 
 Use `checkService`, `captureHttp` and the fixture schema in `node_modules/@mcp-b/ui-verifier/examples/` for local callbacks and controlled Request/Response exchanges. A newly legal unmapped variant produces a candidate fixture. Only an explicit mapping or approved fallback closes the gap. Storybook fixtures cannot verify deployed authorization.
 

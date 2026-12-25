@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkHtml, tokenNames, importOxlint } from "../src/markup/html.ts";
+import { checkHtml, tokenNames } from "../src/markup/html.ts";
+import { importOxlint } from "../src/markup/oxlint.ts";
 import { readManifests } from "../src/markup/manifest.ts";
 
 const options = {
