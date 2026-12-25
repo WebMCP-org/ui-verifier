@@ -223,8 +223,14 @@ function project({ source, declaration }: Body, component: string, contract?: Js
       else if (ts.isShorthandPropertyAssignment(property))
         visit(property.name, slot(parent, name), facts);
       else requireSyntax(!mayContainPart(property), "Use a fixed JSX value for " + name + ".");
-      if (parts.length > before)
+      if (parts.length > before) {
+        // Slot paths use dots for nesting. A literal key must never impersonate a path.
+        requireSyntax(
+          !name.includes("."),
+          "A literal dot in an object key makes the JSX slot ambiguous.",
+        );
         requireSyntax(!dynamic && !names.has(name), "A later property may overwrite " + name + ".");
+      }
       names.add(name);
     }
   }
