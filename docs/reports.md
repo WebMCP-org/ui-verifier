@@ -24,6 +24,18 @@ process.exitCode = report.exitCode;
 
 Set `read: true` on the same plan to rebuild the viewer from one complete capture. Reuse that folder in the health collector to see the results in Docs. Keep raw reports local. Witnesses may contain page text and identifiers. The HTML works offline with system colors. Optional `brand`, `note` and trusted `css` let a host supply its title, explain intentional failures and map its own tokens to the `--health-*` variables.
 
+### Check a smaller set of stories
+
+To rerun a family of stories, pass a story ID substring and a separate filename prefix. The scorer still checks that every selected story is present. A later replay must use the same filter and cover the matching IDs in the current index.
+
+```js
+const focused = { ...plan, filter: "order--", prefix: "orders" };
+const report = await runScorecard(focused);
+process.exitCode = report.exitCode;
+```
+
+Set `evidence.focusedScorecard` to `"orders-scorecard.json"` in `collectHealth`. The dashboard prefers the full scan for this revision. It uses the smaller scan when the full scan is missing or out of date. A focused scan never replaces `current-scorecard.json`.
+
 For one targeted input, call `observeKeyboard(page, { storyId, key: "Shift+Tab" })` on a mounted addon story inside a browser suite. The result separates hidden transitions from the final AX06 observation. Use `focusDestination(page)` to read a settled role or tag, including inside open shadow roots, without the addon. See the [Orders assertions](https://github.com/WebMCP-org/ui-verifier/blob/main/tests/consumer/check-health.mjs).
 
 ## Review an existing preview

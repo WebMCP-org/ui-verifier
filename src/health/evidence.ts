@@ -23,6 +23,8 @@ export interface EvidenceOptions<Book extends string> {
   books: readonly Book[];
   plan: BrowserPlan;
   scorecard?: string;
+  /** Use a focused result only when no full scan covers this revision. */
+  focusedScorecard?: string;
   structure?: string;
   /** Only pair captures from this build when supplied. */
   revision?: string;
@@ -144,10 +146,14 @@ function readPlatform<Book extends string>(
 export function readEvidence<Book extends string>(folder: string, options: EvidenceOptions<Book>) {
   const problems: string[] = [];
   let samples: Sample<Book>[] = [];
-  const score = join(folder, options.scorecard ?? "current-scorecard.json");
-  if (existsSync(score)) {
+  const paths = [options.scorecard ?? "current-scorecard.json", options.focusedScorecard];
+  for (const name of paths) {
+    if (!name || !existsSync(join(folder, name))) continue;
     try {
-      samples = readSamples(score, options.books);
+      const candidate = readSamples(join(folder, name), options.books);
+      const current = candidate.some((s) => s.revision === options.revision);
+      if (!samples.length || current) samples = candidate;
+      if (current || !options.revision) break;
     } catch {
       problems.push(
         "Could not read the verifier scorecard. Regenerate it from the static previews.",

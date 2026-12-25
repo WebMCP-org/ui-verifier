@@ -56,6 +56,42 @@ export async function checkScorecard(page, directory, native, revision) {
   const evidenceText = await page.locator("#results").innerText();
   for (const method of methods) assert.ok(evidenceText.includes("FC01 · " + method), method);
   assert.match(evidenceText, /--story order--original/);
+  if (!native) {
+    const scope = {
+      ...options,
+      scenarios: { phone: options.scenarios.phone },
+      filter: "--repaired",
+    };
+    await assert.rejects(runScorecard(scope), /separate prefix/);
+    const small = await runScorecard({ ...scope, prefix: "checkout" });
+    assert.equal(small.samples[0].summary.stories, 1);
+    assert.equal(small.exitCode, 0);
+    const paths = {
+      books: ["shop"],
+      revision,
+      plan: { engines: {}, suites: {} },
+      focusedScorecard: "checkout-scorecard.json",
+    };
+    assert.equal(readEvidence(folder, paths).samples[0].summary.stories, 2);
+    assert.equal(
+      readEvidence(folder, { ...paths, scorecard: "missing.json" }).samples[0].summary.stories,
+      1,
+    );
+    const old = {
+      ...scored,
+      samples: scored.samples.map((sample) => ({ ...sample, revision: "older" })),
+    };
+    writeFileSync(folder + "/old.json", JSON.stringify(old));
+    assert.equal(
+      readEvidence(folder, { ...paths, scorecard: "old.json" }).samples[0].summary.stories,
+      1,
+    );
+    await assert.rejects(runScorecard({ ...options, prefix: "checkout", read: true }), /selection/);
+    assert.deepEqual(
+      JSON.parse(readFileSync(folder + "/current-scorecard.json", "utf8")),
+      JSON.parse(JSON.stringify(scored)),
+    );
+  }
   const sampleFile = folder + "/" + scored.samples[0].name;
   const other = JSON.parse(readFileSync(sampleFile, "utf8"));
   writeFileSync(sampleFile, JSON.stringify({ ...other, captureId: "another-run" }));

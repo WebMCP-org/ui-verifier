@@ -18,7 +18,10 @@ export interface HealthOptions<Book extends string> {
   /** Include test harnesses, configuration and lockfiles in the build identity. */
   revision?: string;
   plan?: BrowserPlan;
-  evidence?: Pick<EvidenceOptions<Book>, "scorecard" | "runs" | "structure"> & { folder: string };
+  evidence?: Pick<
+    EvidenceOptions<Book>,
+    "scorecard" | "focusedScorecard" | "runs" | "structure"
+  > & { folder: string };
 }
 
 export interface HealthReport<Book extends string = string> {
