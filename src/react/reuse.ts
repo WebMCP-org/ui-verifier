@@ -66,7 +66,9 @@ export function checkReuse({ component, props, bindings, reuse }: ReuseModel) {
   }
   const changed = props.filter((_, index) => witness & (1 << index));
   const conflicts = bindings.filter(({ prop }) => changed.includes(prop));
-  const { prop, use, line, column } = conflicts[0];
+  const [first] = conflicts;
+  if (!first) throw new Error("Unsafe reuse has no conflicting binding.");
+  const { prop, use, line, column } = first;
   return {
     ...checked,
     outcome: "fail" as const,
