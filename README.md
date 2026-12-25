@@ -34,6 +34,7 @@ Substitute your story ID. Standard browser checks run automatically. For an inte
 | ----------------------------------------------------------------------------- | --------------------------------------- |
 | Install the panel, configure a project policy or replay one story             | [Storybook](docs/storybook.md)          |
 | Verify which record an action affects or constrain part ownership and slots   | [Contracts](docs/contracts.md)          |
+| Replay JSX, React memo and quantity model proofs with Lean 4                  | [Proofs](docs/proofs.md)                |
 | Inspect token usage, redundant stories, layout and evidence in Storybook Docs | [Health dashboard](docs/health.md)      |
 | Check keyboard input, reachability, browser support or delivered bytes        | [Browser suites](docs/browser.md)       |
 | Compare previews, audit documentation or detect missing Vitest cases          | [Reports and CI](docs/reports.md)       |

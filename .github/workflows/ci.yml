@@ -42,10 +42,20 @@ jobs:
         run: vp exec fallow dead-code --format json --quiet --fail-on-issues
       - run: vp run test
       - run: vp exec playwright install --with-deps chromium
-      - name: Exercise the packed CLI and both Storybook renderers
+      - name: Install the pinned Lean toolchain for the packed proof checks
+        run: bash proofs/setup-linux.sh
+      - name: Exercise the packed CLI, proofs and both Storybook renderers
         env:
+          UI_VERIFIER_TEST_LEAN: "1"
           UI_VERIFIER_TEST_NODE: "24.11.0 26"
         run: node tests/pack.mjs "$RUNNER_TEMP/ui-verifier.tgz"
+      - name: Keep replayable Orders proofs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: orders-proofs
+          path: artifacts/proofs/
+          if-no-files-found: error
+          retention-days: 14
       - name: Check the dependency lockfile shipped in the preview
         run: pnpm -C artifacts/orders audit --audit-level high
       - name: Save the verified package and runnable example

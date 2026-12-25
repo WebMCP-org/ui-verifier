@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { cart } from "./consumer/orders/composition.ts";
 import { checkArchive } from "./distribution.ts";
 
 const pkg = fileURLToPath(new URL("../", import.meta.url));
@@ -148,22 +149,13 @@ function verifyHtml() {
 }
 
 function verifyComposition(consumer) {
-  const slots = {
-    component: "Cart",
-    id: "order-form",
-    version: "1",
-    parts: [
-      { part: "form" },
-      { part: "fieldset", owner: "form" },
-      { part: "legend", owner: "fieldset" },
-    ],
-  };
+  const slots = cart.contract;
   function compositionCheck(contract, code) {
     writeFileSync(join(consumer, "contract.json"), JSON.stringify(contract));
     const json = run(
       consumer,
       "node_modules/.bin/verify-ui",
-      ["composition", "Cart.tsx", "--contract", "contract.json", "--json"],
+      ["composition", cart.file, "--contract", "contract.json", "--json"],
       code,
     );
     return JSON.parse(json).findings[0];
@@ -219,6 +211,11 @@ function verifyOrders() {
   ]);
 
   verifyComposition(consumer);
+  if (process.env.UI_VERIFIER_TEST_LEAN === "1") {
+    copyCheck(consumer, "check-lean.mjs");
+    console.log(run(consumer, "node", ["prove.mjs"]).trim());
+    console.log(run(consumer, "node", ["check-lean.mjs"]).trim());
+  }
   const contracts = ["native", "react"].map((renderer) => {
     run(consumer, "pnpm", ["run", "build:" + renderer]);
     const dir = "build-" + renderer;
@@ -234,6 +231,8 @@ function verifyOrders() {
 function savePreview(consumer, archive, digest) {
   const dir = join(artifacts, "orders");
   copyExample(dir);
+  if (process.env.UI_VERIFIER_TEST_LEAN === "1")
+    cpSync(join(consumer, "proofs"), join(artifacts, "proofs"), { recursive: true });
   cpSync(join(consumer, "pnpm-lock.yaml"), join(dir, "pnpm-lock.yaml"));
   cpSync(archive, join(artifacts, "ui-verifier.tgz"));
   writeFileSync(join(artifacts, "ui-verifier.tgz.sha256"), digest + "  ui-verifier.tgz\n");

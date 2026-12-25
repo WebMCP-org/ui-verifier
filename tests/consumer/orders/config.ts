@@ -7,6 +7,7 @@ import { readManifests } from "@mcp-b/ui-verifier/manifest";
 import { collectHealth } from "@mcp-b/ui-verifier/health";
 import { healthPlugin } from "@mcp-b/ui-verifier/health/plugin";
 import type { UserConfig } from "vite";
+import { cart } from "./composition.ts";
 import { fixed, stale } from "./counter.ts";
 
 function orderHealth(native: boolean) {
@@ -53,23 +54,7 @@ export function orders(renderer: "native" | "react") {
     slots: ["help"],
     event: { trigger: "#review", name: "order-review" },
   };
-  const composition = native
-    ? []
-    : [
-        {
-          file: "Cart.tsx",
-          contract: {
-            id: "checkout",
-            version: "1",
-            component: "Cart",
-            parts: [
-              { part: "form" },
-              { part: "fieldset", owner: "form" },
-              { part: "legend", owner: "fieldset" },
-            ],
-          },
-        },
-      ];
+  const composition = native ? [] : [cart];
   const renderedComposition = [
     {
       id: "order-controls",

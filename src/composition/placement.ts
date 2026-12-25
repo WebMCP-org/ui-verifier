@@ -228,7 +228,10 @@ export function verifyComposition(
       coverage: { predicates: keys.length, checked: total, failed: failures, parts: names.size },
       ...(witness ?? {
         outcome: "pass",
-        summary: `The declared parts match in all ${total} predicate assignments.`,
+        summary:
+          total === 1
+            ? "The declared parts match without any conditions."
+            : `The declared parts match in all ${total} predicate assignments.`,
       }),
     };
   } catch (error) {

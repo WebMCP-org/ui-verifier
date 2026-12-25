@@ -1,0 +1,216 @@
+/- The finite Boolean models share one coverage lemma. No solver, generated
+   axiom or native evaluation is needed to check a concrete instance. -/
+namespace FiniteCases
+
+abbrev Facts (n : Nat) := Fin n → Bool
+
+private def extend {n} (head : Bool) (tail : Facts n) : Facts (n + 1) :=
+  Fin.cases head tail
+
+def assignments : (n : Nat) → List (Facts n)
+  | 0 => [Fin.elim0]
+  | n + 1 => (assignments n).flatMap fun tail => [extend false tail, extend true tail]
+
+theorem covers {n} (facts : Facts n) : facts ∈ assignments n := by
+  induction n with
+  | zero =>
+    apply List.mem_singleton.mpr
+    funext i
+    exact Fin.elim0 i
+  | succ n ih =>
+    let tail : Facts n := fun i => facts i.succ
+    have splitFacts : facts = extend (facts 0) tail := by
+      funext i
+      cases i using Fin.cases <;> rfl
+    apply List.mem_flatMap.mpr
+    refine ⟨tail, ih tail, ?_⟩
+    rw [splitFacts]
+    cases facts 0 <;> simp
+
+end FiniteCases
+
+open FiniteCases
+
+/- The contract and the JSX projection supply separate lists. Numbers refer to
+   the same name, slot segment and predicate tables in the accompanying input.
+   Occurrences stay in lists because duplicates are evidence. -/
+namespace Composition
+
+structure Place where
+  part : Nat
+  owner : Option Nat
+  slot : List Nat
+  deriving DecidableEq
+
+structure Clause (n : Nat) where
+  place : Place
+  guards : List (Fin n × Bool)
+
+def active {n} (rules : List (Clause n)) (facts : Facts n) : List Place :=
+  (rules.filter fun r => r.guards.all fun (i, value) => facts i == value).map Clause.place
+
+def named (parts : List Place) (name : Nat) :=
+  parts.filter fun p => p.part == name
+
+/-- An owner must have a unique occurrence and a finite path to the root. -/
+inductive Rooted (parts : List Place) : Option Nat → Prop where
+  | root : Rooted parts none
+  | step {name p} : named parts name = [p] → Rooted parts p.owner → Rooted parts (some name)
+
+/-- Each active name occurs once at the required address. No observed occurrence
+    is allowed unless it is active in the independent contract. -/
+def Exact (expected observed : List Place) : Prop :=
+  (∀ p ∈ expected, named expected p.part = [p] ∧ named observed p.part = [p] ∧
+    Rooted expected p.owner) ∧
+  (∀ p ∈ observed, p ∈ expected)
+
+def Conforms {n} (contract model : List (Clause n)) : Prop :=
+  ∀ facts : Facts n, Exact (active contract facts) (active model facts)
+
+private def reachesRoot (parts : List Place) : Nat → Option Nat → Bool
+  | _, none => true
+  | 0, some _ => false
+  | fuel + 1, some name =>
+    match named parts name with
+    | [p] => reachesRoot parts fuel p.owner
+    | _ => false
+
+private theorem reachesRoot_sound (parts : List Place) (fuel : Nat) (owner : Option Nat)
+    (ok : reachesRoot parts fuel owner = true) : Rooted parts owner := by
+  induction fuel generalizing owner with
+  | zero =>
+    cases owner with
+    | none => exact .root
+    | some => contradiction
+  | succ fuel ih =>
+    cases owner with
+    | none => exact .root
+    | some name =>
+      simp only [reachesRoot] at ok
+      split at ok
+      · exact .step (by assumption) (ih _ ok)
+      · contradiction
+
+private def checkCase (expected observed : List Place) : Bool :=
+  expected.all (fun p =>
+    decide (named expected p.part = [p]) && decide (named observed p.part = [p]) &&
+      reachesRoot expected expected.length p.owner) &&
+  observed.all (fun p => decide (p ∈ expected))
+
+private theorem case_sound (expected observed : List Place)
+    (ok : checkCase expected observed = true) : Exact expected observed := by
+  simp only [checkCase, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at ok
+  refine ⟨?_, ok.2⟩
+  intro p hp
+  obtain ⟨⟨declared, found⟩, path⟩ := ok.1 p hp
+  exact ⟨declared, found, reachesRoot_sound _ _ _ path⟩
+
+def check {n} (contract model : List (Clause n)) : Bool :=
+  (assignments n).all fun facts => checkCase (active contract facts) (active model facts)
+
+/-- Soundness covers every Boolean assignment, including ones a particular UI
+    cannot reach. It assumes the projection faithfully represents the source. -/
+theorem sound {n} (contract model : List (Clause n)) (ok : check contract model = true) :
+    Conforms contract model := by
+  intro facts
+  exact case_sound _ _ (List.all_eq_true.mp ok facts (covers facts))
+
+/-- Exactness forces equality even for a name absent in this assignment. -/
+theorem Exact.same {expected observed : List Place} (ok : Exact expected observed)
+    (name : Nat) : named expected name = named observed name := by
+  by_cases present : ∃ p ∈ expected, p.part = name
+  · obtain ⟨p, hp, rfl⟩ := present
+    obtain ⟨declared, found, _⟩ := ok.1 p hp
+    exact declared.trans found.symm
+  · have absent (xs : List Place) (subset : ∀ p ∈ xs, p ∈ expected) : named xs name = [] := by
+      apply List.eq_nil_iff_forall_not_mem.mpr
+      intro p member
+      obtain ⟨inXs, sameName⟩ := List.mem_filter.mp member
+      exact present ⟨p, subset p inXs, eq_of_beq sameName⟩
+    exact (absent expected (fun _ h => h)).trans (absent observed ok.2).symm
+
+/-- A single concrete disagreement disproves universal conformance. -/
+theorem refute {n} (contract model : List (Clause n)) (facts : Facts n) (name : Nat)
+    (bad : named (active contract facts) name ≠ named (active model facts) name) :
+    ¬ Conforms contract model :=
+  fun h => bad ((h facts).same name)
+
+end Composition
+
+namespace Memo
+
+/-- A true bit means that input changed by strict comparison. -/
+def Safe {n} (reuse : Facts n → Bool) (observed : List (Fin n)) : Prop :=
+  ∀ facts, reuse facts = true → ∀ i ∈ observed, facts i = false
+
+def check {n} (reuse : Facts n → Bool) (observed : List (Fin n)) : Bool :=
+  (assignments n).all fun facts =>
+    if reuse facts then observed.all (fun i => !facts i) else true
+
+theorem sound {n} (reuse : Facts n → Bool) (observed : List (Fin n))
+    (ok : check reuse observed = true) : Safe reuse observed := by
+  intro facts reused i member
+  have unchanged := List.all_eq_true.mp ok facts (covers facts)
+  simp only [reused, ite_true, List.all_eq_true, Bool.not_eq_true'] at unchanged
+  exact unchanged i member
+
+theorem refute {n} (reuse : Facts n → Bool) (observed : List (Fin n))
+    (facts : Facts n) (i : Fin n)
+    (bad : reuse facts = true ∧ i ∈ observed ∧ facts i = true) : ¬ Safe reuse observed := by
+  intro safe
+  have kept := safe facts bad.1 i bad.2.1
+  exact Bool.false_ne_true (kept.symm.trans bad.2.2)
+
+end Memo
+
+namespace Quantity
+
+inductive Level | zero | one | two deriving DecidableEq
+inductive Action | increment | decrement | reset | disable | enable
+
+structure State where
+  shown : Level
+  stored : Level
+  disabled : Bool
+  deriving DecidableEq
+
+/-- The only predecessor states needed for induction have shown = stored. -/
+abbrev Table := Level → Bool → Action → State
+
+def goal (q : Level) (disabled : Bool) (action : Action) : State :=
+  let value := match action, disabled, q with
+    | .reset, _, _ => Level.zero
+    | .increment, false, .zero => .one
+    | .increment, false, _ => .two
+    | .decrement, false, .two => .one
+    | .decrement, false, _ => .zero
+    | _, _, _ => q
+  let flag := match action with
+    | .disable => true
+    | .enable => false
+    | _ => disabled
+  ⟨value, value, flag⟩
+
+def accepts (table : Table) (q : Level) (disabled : Bool) : List Action → Bool
+  | [] => true
+  | a :: rest =>
+    let next := table q disabled a
+    decide (next = goal q disabled a) && accepts table next.shown next.disabled rest
+
+/-- Every finite trace from the enabled, zero-valued start has the declared
+    effects and keeps the displayed and stored values equal at every step. -/
+def Safe (table : Table) := ∀ trace, accepts table .zero false trace = true
+
+theorem sound (table : Table) (closed : ∀ q d a, table q d a = goal q d a) :
+    Safe table := by
+  have all (trace : List Action) (q : Level) (d : Bool) : accepts table q d trace = true := by
+    induction trace generalizing q d with
+    | nil => rfl
+    | cons a rest ih => simp only [accepts, closed, decide_true, ih, Bool.and_self]
+  exact fun trace => all trace .zero false
+
+theorem refute (table : Table) (trace : List Action)
+    (bad : accepts table .zero false trace = false) : ¬ Safe table :=
+  fun h => Bool.false_ne_true (bad.symm.trans (h trace))
+
+end Quantity

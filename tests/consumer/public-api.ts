@@ -1,4 +1,7 @@
 import { createElement } from "react";
+import { proveJsxComposition } from "@mcp-b/ui-verifier/lean/composition";
+import { proveMemo } from "@mcp-b/ui-verifier/lean/memo";
+import { proveQuantityModel } from "@mcp-b/ui-verifier/lean/quantity";
 import type { Options } from "@mcp-b/ui-verifier/storybook/inputs";
 import { collectHealth } from "@mcp-b/ui-verifier/health";
 import { healthPlugin } from "@mcp-b/ui-verifier/health/plugin";
@@ -36,6 +39,9 @@ checkMarkup([{ path: "doc.html", format: "html", text: "<div></div>" }], { contr
 sourceStoryDocs({ packageName: "shop", subpaths: ["controls/"] });
 const suites: BrowserSuite[] = [];
 void [
+  proveJsxComposition,
+  proveMemo,
+  proveQuantityModel,
   auditElements,
   auditStorybook,
   runBrowserMatrix,

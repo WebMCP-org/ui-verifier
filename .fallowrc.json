@@ -10,7 +10,8 @@
     "tests/consumer/orders/Health.mdx",
     "tests/consumer/orders/*.stories.*",
     "tests/consumer/orders/*.css",
-    "tests/consumer/orders/check.mjs"
+    "tests/consumer/orders/check.mjs",
+    "tests/consumer/orders/prove.mjs"
   ],
   "boundaries": {
     "zones": [
@@ -39,7 +40,7 @@
       },
       {
         "name": "tools",
-        "patterns": ["src/commands/**", "src/cli.ts", "src/docs/**", "src/vitest/**"]
+        "patterns": ["src/commands/**", "src/lean/**", "src/cli.ts", "src/docs/**", "src/vitest/**"]
       }
     ],
     "rules": [
