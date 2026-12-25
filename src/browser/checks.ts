@@ -39,54 +39,65 @@ const references = [
   "for",
 ];
 
-export function checkReferences(doc: Document): Finding {
+const referencedNodes = references.map((attr) => "[" + attr + "]").join(",");
+
+function referenceIds(node: Element, attr: string) {
+  const value = node.getAttribute(attr)?.trim();
+  if (!value) return [];
+  if (attr === "for") return node instanceof HTMLLabelElement ? [value] : [];
+  if (attr === "list") return node instanceof HTMLInputElement ? [value] : [];
+  return value.split(/\s+/);
+}
+
+function referenceIssue(node: Element, attr: string, matches: number) {
+  if (matches !== 1) return "Expected one target in this tree.";
+  if (
+    (attr === "for" && node instanceof HTMLLabelElement && !node.control) ||
+    (attr === "list" && node instanceof HTMLInputElement && !node.list)
+  )
+    return "The target is ineligible for this association.";
+}
+
+function checkReferenceTree(tree: Document | ShadowRoot) {
   let checked = 0;
   let deferred = 0;
   const issues: { element: string; attribute: string; matches: number; reason: string }[] = [];
-  for (const tree of trees(doc)) {
-    const counts = new Map<string, number>();
-    for (const node of tree.querySelectorAll("[id]")) {
-      if (node.id) counts.set(node.id, (counts.get(node.id) ?? 0) + 1);
-    }
-    for (const node of tree.querySelectorAll(
-      references.map((attr) => "[" + attr + "]").join(","),
-    )) {
-      for (const attr of references) {
+
+  const counts = new Map<string, number>();
+  for (const node of tree.querySelectorAll("[id]")) {
+    if (node.id) counts.set(node.id, (counts.get(node.id) ?? 0) + 1);
+  }
+
+  for (const node of tree.querySelectorAll(referencedNodes)) {
+    for (const attr of references) {
+      for (const id of referenceIds(node, attr)) {
+        const matches = counts.get(id) ?? 0;
         if (
-          !node.hasAttribute(attr) ||
-          (attr === "for" && !(node instanceof HTMLLabelElement)) ||
-          (attr === "list" && !(node instanceof HTMLInputElement))
-        )
+          !matches &&
+          attr === "aria-controls" &&
+          node.getAttribute("aria-expanded") === "false"
+        ) {
+          deferred++;
           continue;
-        const value = node.getAttribute(attr)?.trim();
-        if (!value) continue;
-        for (const id of attr === "for" || attr === "list" ? [value] : value.split(/\s+/)) {
-          const matches = counts.get(id) ?? 0;
-          if (
-            !matches &&
-            attr === "aria-controls" &&
-            node.getAttribute("aria-expanded") === "false"
-          ) {
-            deferred++;
-            continue;
-          }
-          checked++;
-          const invalidLabel = attr === "for" && node instanceof HTMLLabelElement && !node.control;
-          const invalidList = attr === "list" && node instanceof HTMLInputElement && !node.list;
-          if (matches !== 1 || invalidLabel || invalidList) {
-            issues.push({
-              element: locationOf(node),
-              attribute: attr,
-              matches,
-              reason:
-                matches !== 1
-                  ? "Expected one target in this tree."
-                  : "The target is ineligible for this association.",
-            });
-          }
         }
+        checked++;
+        const reason = referenceIssue(node, attr, matches);
+        if (reason) issues.push({ element: locationOf(node), attribute: attr, matches, reason });
       }
     }
+  }
+  return { checked, deferred, issues };
+}
+
+export function checkReferences(doc: Document): Finding {
+  let checked = 0;
+  let deferred = 0;
+  const issues = [];
+  for (const tree of trees(doc)) {
+    const result = checkReferenceTree(tree);
+    checked += result.checked;
+    deferred += result.deferred;
+    issues.push(...result.issues);
   }
   const base = {
     ruleId: "AX01",
@@ -252,65 +263,67 @@ export function checkLayout(doc: Document, tolerance: number): Finding {
   };
 }
 
+function* proseInputs(tree: Document | ShadowRoot) {
+  for (const input of tree.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+    "input[placeholder], textarea[placeholder]",
+  )) {
+    if (
+      input instanceof HTMLInputElement &&
+      !["text", "url", "search", "email", "tel", "password"].includes(input.type)
+    )
+      continue;
+    if (input.placeholder.length < 3 || input.maxLength === 1 || input.disabled || input.readOnly)
+      continue;
+    yield input;
+  }
+}
+
+function* liveContainers(tree: Document | ShadowRoot) {
+  for (const item of tree.querySelectorAll<HTMLElement>(
+    '[role="status"], [role="alert"], [aria-live=polite], [aria-live=assertive]',
+  )) {
+    if (!item.textContent?.trim()) continue;
+    for (let box: HTMLElement | null = item; box; box = box.parentElement) {
+      if (box.scrollWidth > box.clientWidth + 1 && getComputedStyle(box).overflowX !== "visible")
+        yield box;
+    }
+  }
+}
+
+function visibleWidth(target: HTMLElement, viewportWidth: number) {
+  if (!target.getClientRects().length || target.closest('[inert], [aria-hidden="true"]')) return;
+  const style = getComputedStyle(target);
+  if (
+    style.visibility !== "visible" ||
+    style.opacity === "0" ||
+    style.clipPath !== "none" ||
+    style.clip !== "auto"
+  )
+    return;
+  const rect = target.getBoundingClientRect();
+  if (rect.height < 4 || rect.right <= 0 || rect.left >= viewportWidth) return;
+
+  return rect.width;
+}
 /**
  * A fitting document can still squeeze an input or a live message down to a sliver.
  * Limit this observation to visible prose inputs and overflowing status ancestors.
  */
 export function checkTextSpace(doc: Document, ruleId: "LY03" | "LY06", minimum: number): Finding {
   const targets = new Set<HTMLElement>();
+  const select = ruleId === "LY03" ? proseInputs : liveContainers;
   for (const tree of trees(doc)) {
-    if (ruleId === "LY03") {
-      for (const input of tree.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
-        "input[placeholder], textarea[placeholder]",
-      )) {
-        if (
-          input instanceof HTMLInputElement &&
-          !["text", "url", "search", "email", "tel", "password"].includes(input.type)
-        )
-          continue;
-        if (
-          input.placeholder.length < 3 ||
-          input.maxLength === 1 ||
-          input.disabled ||
-          input.readOnly
-        )
-          continue;
-        targets.add(input);
-      }
-    } else {
-      for (const item of tree.querySelectorAll<HTMLElement>(
-        '[role="status"], [role="alert"], [aria-live=polite], [aria-live=assertive]',
-      )) {
-        if (!item.textContent?.trim()) continue;
-        for (let box: HTMLElement | null = item; box; box = box.parentElement) {
-          if (
-            box.scrollWidth > box.clientWidth + 1 &&
-            getComputedStyle(box).overflowX !== "visible"
-          )
-            targets.add(box);
-        }
-      }
-    }
+    for (const target of select(tree)) targets.add(target);
   }
   const issues: { element: string; width: number }[] = [];
   let checked = 0;
+  const viewportWidth = doc.documentElement.clientWidth;
   for (const target of targets) {
-    if (!target.getClientRects().length || target.closest('[inert], [aria-hidden="true"]'))
-      continue;
-    const style = getComputedStyle(target);
-    if (
-      style.visibility !== "visible" ||
-      style.opacity === "0" ||
-      style.clipPath !== "none" ||
-      style.clip !== "auto"
-    )
-      continue;
-    const rect = target.getBoundingClientRect();
-    if (rect.height < 4 || rect.right <= 0 || rect.left >= doc.documentElement.clientWidth)
-      continue;
+    const width = visibleWidth(target, viewportWidth);
+    if (width === undefined) continue;
     checked++;
-    if (rect.width < minimum)
-      issues.push({ element: locationOf(target), width: Math.round(rect.width * 10) / 10 });
+    if (width < minimum)
+      issues.push({ element: locationOf(target), width: Math.round(width * 10) / 10 });
   }
   const scope =
     ruleId === "LY03"

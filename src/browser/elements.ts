@@ -68,12 +68,7 @@ async function checkOwner(tag: string, signal: AbortSignal): Promise<Finding> {
   }
 }
 
-export async function checkElements(
-  contracts: ElementContract[],
-  signal: AbortSignal,
-  enabled: (id: string) => boolean,
-) {
-  const findings: Finding[] = [];
+function renderedElements() {
   const rendered = new Map<string, Element[]>();
   for (const tree of trees(document))
     for (const el of tree.querySelectorAll("*")) {
@@ -83,92 +78,108 @@ export async function checkElements(
       group.push(el);
       rendered.set(tag, group);
     }
-  for (const { tag, attributes, slots, formOwner } of contracts) {
+
+  return rendered;
+}
+
+function registration(tag: string, instances: Element[]): Finding {
+  // Check the actual hosts, including those in open shadow roots. A global
+  // constructor alone would miss failed upgrades and scoped registries.
+  const missing = instances.filter((el) => !el.matches(":defined"));
+  return {
+    ruleId: "registration",
+    subject: tag,
+    scope: "rendered manifest hosts",
+    method: "browser",
+    outcome: missing.length ? "fail" : "pass",
+    coverage: { hosts: instances.length, defined: instances.length - missing.length },
+    summary: missing.length
+      ? "A declared custom element is still undefined in this story."
+      : "Every observed host for this tag matches :defined.",
+    assumptions: ["This mounted variant should be defined when the story completes."],
+    ...(missing[0] && {
+      expected: "All rendered hosts match :defined.",
+      observed: locationOf(missing[0]),
+      witness: { unregistered: missing.length },
+    }),
+  };
+}
+
+function observedAttributes({ tag, attributes }: ElementContract): Finding {
+  const ctor = customElements.get(tag);
+  const base = {
+    ruleId: "CE01",
+    subject: tag,
+    scope: "observed attributes",
+    method: "browser",
+  } as const;
+  if (!ctor)
+    return {
+      ...base,
+      outcome: "unknown",
+      summary: "No registered constructor.",
+      reason: "Wait for the element to be defined.",
+    };
+
+  const observed = "observedAttributes" in ctor ? ctor.observedAttributes : [];
+  if (!isStringList(observed)) throw new Error("Invalid observedAttributes for " + tag + ".");
+  const seen = new Set(observed);
+  const missing = attributes.filter((name) => !seen.has(name.toLowerCase()));
+  return {
+    ...base,
+    outcome: missing.length ? "fail" : "pass",
+    coverage: { declared: attributes.length },
+    summary: missing.length
+      ? "Declared HTML attributes are not observed."
+      : "The constructor observes the declared HTML attribute names.",
+    assumptions: ["HTML attribute case folding and the observedAttributes callback strategy."],
+    ...(missing.length && { witness: { missing } }),
+  };
+}
+
+function namedSlots({ tag, slots }: ElementContract, instances: Element[]): Finding {
+  const roots = instances.flatMap((el) => (el.shadowRoot ? [el.shadowRoot] : []));
+  const names = new Set(
+    roots.flatMap((root) => [...root.querySelectorAll("slot")].map((slot) => slot.name)),
+  );
+  const missing = slots.filter((name) => !names.has(name));
+  const unknown = missing.length > 0;
+  return {
+    ruleId: "SH01",
+    subject: tag,
+    scope: "named slots in this story",
+    method: "browser",
+    outcome: unknown ? "unknown" : "pass",
+    summary: unknown
+      ? "Some declared slots were not observed."
+      : "All named slots were seen in at least one instance.",
+    coverage: {
+      declared: slots.length,
+      observed: slots.length - missing.length,
+      openRoots: roots.length,
+    },
+    witness: { seen: slots.filter((name) => names.has(name)), missing },
+    ...(unknown && {
+      reason: "The slot may be conditional or private. Supply a fixture that requires it.",
+    }),
+  };
+}
+
+export async function checkElements(
+  contracts: ElementContract[],
+  signal: AbortSignal,
+  enabled: (id: string) => boolean,
+) {
+  const findings: Finding[] = [];
+
+  const rendered = renderedElements();
+  for (const contract of contracts) {
+    const { tag, attributes, slots, formOwner } = contract;
     const instances = rendered.get(tag);
     if (!instances) continue;
-    if (enabled("registration")) {
-      // Check the actual hosts, including those in open shadow roots. A global
-      // constructor alone would miss failed upgrades and scoped registries.
-      const missing = instances.filter((el) => !el.matches(":defined"));
-      findings.push({
-        ruleId: "registration",
-        subject: tag,
-        scope: "rendered manifest hosts",
-        method: "browser",
-        outcome: missing.length ? "fail" : "pass",
-        coverage: { hosts: instances.length, defined: instances.length - missing.length },
-        summary: missing.length
-          ? "A declared custom element is still undefined in this story."
-          : "Every observed host for this tag matches :defined.",
-        assumptions: ["This mounted variant should be defined when the story completes."],
-        ...(missing[0] && {
-          expected: "All rendered hosts match :defined.",
-          observed: locationOf(missing[0]),
-          witness: { unregistered: missing.length },
-        }),
-      });
-    }
-    const ctor = customElements.get(tag);
-    if (enabled("CE01") && attributes.length) {
-      const base = {
-        ruleId: "CE01",
-        subject: tag,
-        scope: "observed attributes",
-        method: "browser",
-      } as const;
-      if (!ctor)
-        findings.push({
-          ...base,
-          outcome: "unknown",
-          summary: "No registered constructor.",
-          reason: "Wait for the element to be defined.",
-        });
-      else {
-        const observed = "observedAttributes" in ctor ? ctor.observedAttributes : [];
-        if (!isStringList(observed)) throw new Error("Invalid observedAttributes for " + tag + ".");
-        const seen = new Set(observed);
-        const missing = attributes.filter((name) => !seen.has(name.toLowerCase()));
-        findings.push({
-          ...base,
-          outcome: missing.length ? "fail" : "pass",
-          coverage: { declared: attributes.length },
-          summary: missing.length
-            ? "Declared HTML attributes are not observed."
-            : "The constructor observes the declared HTML attribute names.",
-          assumptions: [
-            "HTML attribute case folding and the observedAttributes callback strategy.",
-          ],
-          ...(missing.length && { witness: { missing } }),
-        });
-      }
-    }
-    if (enabled("SH01") && slots.length) {
-      const roots = instances.flatMap((el) => (el.shadowRoot ? [el.shadowRoot] : []));
-      const names = new Set(
-        roots.flatMap((root) => [...root.querySelectorAll("slot")].map((slot) => slot.name)),
-      );
-      const missing = slots.filter((name) => !names.has(name));
-      const unknown = missing.length > 0;
-      findings.push({
-        ruleId: "SH01",
-        subject: tag,
-        scope: "named slots in this story",
-        method: "browser",
-        outcome: unknown ? "unknown" : "pass",
-        summary: unknown
-          ? "Some declared slots were not observed."
-          : "All named slots were seen in at least one instance.",
-        coverage: {
-          declared: slots.length,
-          observed: slots.length - missing.length,
-          openRoots: roots.length,
-        },
-        witness: { seen: slots.filter((name) => names.has(name)), missing },
-        ...(unknown && {
-          reason: "The slot may be conditional or private. Supply a fixture that requires it.",
-        }),
-      });
-    }
+    if (enabled("registration")) findings.push(registration(tag, instances));
+    if (enabled("CE01") && attributes.length) findings.push(observedAttributes(contract));
+    if (enabled("SH01") && slots.length) findings.push(namedSlots(contract, instances));
     if (formOwner && enabled("FC04")) findings.push(await checkOwner(tag, signal));
   }
   return findings;
