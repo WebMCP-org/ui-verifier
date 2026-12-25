@@ -3,8 +3,10 @@
 ## Install a verified build
 
 1. Pick a successful [Verify push to main](https://github.com/WebMCP-org/ui-verifier/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush). The run summary links to the source commit, package and Orders demo.
-2. Run the summary’s three lines in the consuming project. They use GitHub CLI to download that run’s package into `vendor/`, check the tarball against the SHA-256 from the run, and add the local file with pnpm. For a manual download, compare `shasum -a 256 ui-verifier.tgz` with the digest in the summary before installing.
-3. Commit the tarball and lockfile together. Record the run link and checksum with the upgrade. A fresh checkout can then install with `pnpm install --frozen-lockfile` without access to this repository. Revert the same change to roll back.
+2. Copy the install block into a shell in the consuming project. It downloads to a temporary directory, verifies the run’s SHA-256 and moves the files to a directory named for the first 16 digits of the digest. At a pnpm workspace root, change `-D` to `-Dw`. For a manual download, check `shasum -a 256 ui-verifier.tgz` against the summary and use the same directory and install command.
+3. Check that `node -p "require('@mcp-b/ui-verifier/package.json').version"` prints the expected version. Remove the previous pin once nothing references it. Commit the new directory, manifest and lockfile together with the run link in the change. A fresh checkout can then install with `pnpm install --frozen-lockfile` without access to this repository. Revert the same change to roll back.
+
+Replacing a `file:` tarball in place can update the lockfile while pnpm still loads the previous installation. Changing the path when the bytes change avoids that problem.
 
 The package artifact `ui-verifier-<commit>` lasts 90 days. The [Orders preview](examples/README.md) lasts 14 days and is available on pull requests too. Keep the archive you install. Repacking identical files on macOS and Linux can change the gzip header and invalidate a lockfile pin.
 
