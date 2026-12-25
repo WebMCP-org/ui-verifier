@@ -1,7 +1,7 @@
 import { painted } from "../behavior/action-dom.ts";
 import type { ElementContract } from "../markup/manifest.ts";
 import type { Finding } from "../policy/report.ts";
-import { locationOf } from "./checks.ts";
+import { locationOf } from "./tree.ts";
 
 export interface ShadowTarget {
   host: string;

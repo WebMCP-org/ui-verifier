@@ -11,14 +11,11 @@ import {
 import inputs from "virtual:ui-verifier/inputs";
 import { report, sameRun, type Finding, type Identity, type Report } from "../policy/report.ts";
 import { checkAction, painted } from "../behavior/action-dom.ts";
-import {
-  checkCanvas,
-  checkFocus,
-  checkLayout,
-  checkTextSpace,
-  checkReferences,
-  checkAxe,
-} from "../browser/checks.ts";
+import { checkAxe } from "../browser/axe.ts";
+import { checkFocus, inspectReferences } from "../browser/accessibility.ts";
+import { checkCanvas, checkLayout } from "../browser/layout.ts";
+import { inspectTextSpace } from "../browser/text-space.ts";
+import { trees, type Tree } from "../browser/tree.ts";
 import { checkRenderedComposition } from "../composition/dom.ts";
 import { checkShadow } from "../browser/shadow.ts";
 import { checkElements } from "../browser/elements.ts";
@@ -80,10 +77,22 @@ function ready(storyId: string, stage: Stage, completion: Finding[]) {
           findings.push(checkRenderedComposition(root, storyId, contract));
       if (enabled("canvas")) findings.push(checkCanvas(root));
       if (enabled("LY01")) findings.push(checkLayout(document, rules.LY01?.limit ?? 0));
+      // These synchronous observations share a single discovery of open roots.
+      // Start afresh for every run, including replays after a DOM replacement.
+      let roots: Tree[] | undefined;
+      const observedTrees = () => (roots ??= [...trees(document)]);
       for (const id of ["LY03", "LY06"] as const) {
-        if (enabled(id)) findings.push(checkTextSpace(document, id, rules[id]?.limit ?? 24));
+        if (enabled(id))
+          findings.push(
+            inspectTextSpace(
+              observedTrees(),
+              document.documentElement.clientWidth,
+              id,
+              rules[id]?.limit ?? 24,
+            ),
+          );
       }
-      if (enabled("AX01")) findings.push(checkReferences(document));
+      if (enabled("AX01")) findings.push(inspectReferences(observedTrees()));
       if (enabled("AX06")) findings.push(checkFocus(document));
       if (enabled("axe")) findings.push(...(await checkAxe(document)));
       signal.throwIfAborted();
