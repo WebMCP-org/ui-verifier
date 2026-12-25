@@ -104,6 +104,14 @@ void test("exceptions expire at midnight UTC, stay visible and never turn failur
   assert.throws(() => resolvePolicy(preset({ exceptions: [{ ...exception, owner: "" }] })));
 });
 
+void test("serialized policies reject evidence for inherited property names", () => {
+  const policy = JSON.parse(JSON.stringify(resolvePolicy(preset({}))));
+  for (const ruleId of ["constructor", "toString", "__proto__"]) {
+    const failure = { ruleId, outcome: "fail" };
+    assert.throws(() => report(identity, policy, "policy", [failure], {}), /Undefined rule/);
+  }
+});
+
 void test("missing required observations remain unknown, crashes outrank failures", () => {
   const policy = resolvePolicy(preset({ rules: { RC01: { targets: [identity.storyId] } } }));
   const run = report(identity, policy, "policy", [], {});

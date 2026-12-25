@@ -9,7 +9,14 @@ import {
   STORY_THREW_EXCEPTION,
 } from "storybook/internal/core-events";
 import { styled } from "storybook/theming/emotion";
-import { diagnostic, sameRun, type Report, type Identity, type Verdict } from "../policy/report.ts";
+import {
+  diagnostic,
+  ruleDefinition,
+  sameRun,
+  type Report,
+  type Identity,
+  type Verdict,
+} from "../policy/report.ts";
 import { events, type Ready } from "./channel.ts";
 
 const { useEffect, useRef, useState } = React;
@@ -162,7 +169,7 @@ function exportJSON(run: Report) {
 }
 
 function Detail({ item, run }: { item: Verdict; run: Report }) {
-  const rule = run.policy.rules[item.ruleId].definition;
+  const rule = ruleDefinition(run.policy, item.ruleId);
   const { outcome, source } = item;
   const changed = item.witness?.changed;
   const conflicts = item.witness?.conflicts;
@@ -268,7 +275,7 @@ function Detail({ item, run }: { item: Verdict; run: Report }) {
 function Results({ run }: { run: Report }) {
   const groups = Object.groupBy(
     run.findings.filter((f) => f.outcome !== "not_applicable"),
-    (f) => run.policy.rules[f.ruleId].definition.category,
+    (f) => ruleDefinition(run.policy, f.ruleId).category,
   );
   const { width, height, theme } = run.environment;
   const inactive = run.findings.filter((f) => f.outcome === "not_applicable");
