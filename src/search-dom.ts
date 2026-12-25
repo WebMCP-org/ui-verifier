@@ -94,24 +94,38 @@ export function searchDriver(
     async commit() {
       const input = unique<HTMLInputElement>(target.input);
       if (!input || input.disabled || !input.getClientRects().length || !commits()) return;
-      input.focus();
-      for (const key of ["ArrowDown", "Enter"]) {
+      const effects = () => {
+        const log = commits();
+        if (!log) return;
+        const ids: ("A" | "B")[] = [];
+        for (const entry of log) {
+          const value = entry.textContent?.trim();
+          if (value === target.B.value) ids.push("B");
+          else if (value === target.A.value) ids.push("A");
+          else return;
+        }
+        return ids;
+      };
+      const press = async (key: string) => {
         signal.throwIfAborted();
-        if (commits()?.length) return "premature";
-        if (root.ownerDocument.activeElement !== input) return;
         for (const type of ["keydown", "keyup"])
           input.dispatchEvent(
             new KeyboardEvent(type, { key, code: key, bubbles: true, cancelable: true }),
           );
         await settle();
-      }
-      const history = commits();
-      if (!history) return;
+      };
+      input.focus();
+      if (root.ownerDocument.activeElement !== input) return;
+      if (!commits()?.length) await press("ArrowDown");
+      const before = effects();
+      if (!before) return;
+      if (before.length) return { before, after: before };
+      if (root.ownerDocument.activeElement !== input) return;
+      await press("Enter");
+      const after = effects();
+      if (!after) return;
       finished = true;
-      if (!history.length) return "none";
-      if (history.length !== 1) return "multiple";
-      const value = history[0].textContent?.trim();
-      return value === target.B.value ? "B" : value === target.A.value ? "A" : undefined;
+      return { before, after };
     },
     async dispose() {
       if (!finished && reset?.isConnected && !signal.aborted) reset.click();

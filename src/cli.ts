@@ -54,6 +54,7 @@ try {
         "verify-ui stories <storybook-static> [--story <id> ...] [--filter <pattern>] [--width <px>] [--height <px>] [--theme dark|light] [--initial] [--motion reduce|no-preference] [--forced-colors] [--fingerprint] [--sandbox-assets <directory> ...] [--workers <count>] [--timeout <ms>]",
         "verify-ui html <file.html> [--manifest <file.json> ...] [--tokens <file.css> ...] [--oxlint <report.json>] [--preset <name-or-file>]",
         "verify-ui composition <component.tsx> --contract <slots.json> [--preset <name-or-file>]",
+        "verify-ui composition <component.tsx> --propose <component-name> [--json]",
         "verify-ui contract <schema.json> --fixtures <data.json> [--preset <name-or-file>]",
         "Append --json to emit machine-readable evidence. Exit 0 success, 1 required failure, 2 required unknown, 3 error.",
       ].join("\n"),

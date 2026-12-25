@@ -1,15 +1,16 @@
+import { checkActionTrace } from "./intent.ts";
 import type { Finding } from "./report.ts";
 
 type RequestId = "A" | "B";
-export const searchContract = { id: "search/latest-accepted", version: "2.0.0" };
+export const searchContract = { id: "search/latest-accepted", version: "2.1.0" };
 
 export interface SearchDriver {
   /** True for B only if both requests are now outstanding. */
   begin(id: RequestId): Promise<boolean>;
   deliver(id: RequestId): Promise<boolean>;
   visible(): Promise<RequestId | undefined>;
-  /** Press ArrowDown and Enter and read a callback result independent of the list. */
-  commit(): Promise<RequestId | "none" | "multiple" | "premature" | undefined>;
+  /** Read the independent callback log immediately before Enter and after settling. */
+  commit(): Promise<{ before: readonly RequestId[]; after: readonly RequestId[] } | undefined>;
   dispose(): Promise<void>;
 }
 
@@ -57,21 +58,32 @@ export async function replaySearch(
         coverage,
         witness: { schedule, visible },
       };
-    schedule.push("ArrowDown", "Enter");
-    const committed = await driver.commit();
-    if (!committed)
-      return unknown("Read a distinct callback identity separately from the highlighted option.");
+    const log = await driver.commit();
+    if (!log) return unknown("Read the callback history separately from the highlighted option.");
+    // A driver can stop before dispatching either key if a callback already ran.
+    if (log.before.length) schedule.push("Inspect callbacks before Enter");
+    else schedule.push("ArrowDown", "Enter");
+    const action = checkActionTrace(
+      subject,
+      {
+        records: ["A", "B"],
+        steps: [
+          { action: "Inspect callbacks before Enter", target: null },
+          { action: "Enter", target: "B" },
+        ],
+      },
+      [{ effects: log.before }, { displayed: observed, effects: log.after }],
+      method,
+    );
     return {
+      ...action,
       ...base,
-      outcome: committed === "B" ? "pass" : "fail",
       summary:
-        committed === "B"
+        action.outcome === "pass"
           ? "The newer result stayed visible and Enter committed it once."
-          : "The list stayed current but the selection did not commit the newer result exactly once.",
-      expected: "B",
-      observed: committed,
-      coverage,
-      witness: { schedule, visible, committed },
+          : action.summary,
+      coverage: { ...coverage, ...action.coverage },
+      witness: { ...action.witness, schedule, visible, committed: action.observed },
     };
   }
   try {

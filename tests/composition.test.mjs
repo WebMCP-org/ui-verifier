@@ -4,7 +4,11 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { checkComposition, verifyComposition } from "../src/composition.ts";
-import { checkJsxComposition } from "../src/jsx-composition.ts";
+import {
+  checkJsxComposition,
+  proposeJsxComposition,
+  inspectJsxImports,
+} from "../src/jsx-composition.ts";
 import { collect } from "../src/storybook/inputs.ts";
 import { report } from "../src/report.ts";
 
@@ -228,4 +232,74 @@ void test("aliases inside dynamic output and overwritten object or children slot
     verify("const View = () => <Shell bar={{ start:<Item/>, start:null }} />;", bar).outcome,
     "unknown",
   );
+});
+
+void test("closed child slots reject extra elements on any path without closing nested content", () => {
+  const contract = { ...shell, closedChildren: ["Shell"] };
+  const render = (body) =>
+    verify("function View({visible, other}) { return <Shell>" + body + "</Shell> }", contract);
+  assert.equal(render("<Item><aside /></Item>").outcome, "pass");
+  assert.equal(render("{visible ? <Item/> : <Item/>}").outcome, "pass");
+  assert.equal(view("<Item/><aside/>").outcome, "pass");
+  const broken = render("<Item/>{visible && <><aside/></>}");
+  assert.equal(broken.outcome, "fail");
+  assert.deepEqual(broken.witness, {
+    facts: { visible: true },
+    part: "aside",
+    expected: [],
+    observed: ["Shell.children"],
+  });
+  assert.equal(broken.source.line, 1);
+  assert.equal(render("{visible && <Item/>}").outcome, "fail");
+  assert.equal(render("<Item/>{other}").outcome, "unknown");
+  assert.equal(render("<Item/>{other()}").outcome, "unknown");
+  assert.equal(
+    verify("const View=()=> <Shell {...props}><Item/></Shell>", contract).outcome,
+    "unknown",
+  );
+  assert.equal(
+    verify("const View=()=> <Shell children={<Item/>} slot={<aside/>}/>", contract).outcome,
+    "pass",
+  );
+  assert.equal(
+    verify("const View=()=> <Shell><Item/></Shell>", { ...shell, closedChildren: ["Stray"] })
+      .outcome,
+    "error",
+  );
+});
+
+void test("proposals preserve conditional named slots without becoming verdicts", () => {
+  const proposal = proposeJsxComposition(source, "Account");
+  assert.equal(proposal.kind, "proposal");
+  assert(!("outcome" in proposal));
+  const panel = proposal.occurrences.find((p) => p.part === "Profile");
+  assert.equal(panel.owner, "Shell");
+  assert.equal(panel.slot, "panel");
+  assert.deepEqual(panel.when, { signedIn: true });
+  assert.equal(panel.source.line, 2);
+  assert.equal(
+    proposeJsxComposition("const View=()=> rows.map(r => <Item/>)", "View").kind,
+    "unknown",
+  );
+  assert.equal(proposeJsxComposition("const View = (<", "View").kind, "unknown");
+});
+
+void test("inventory keeps import aliases, render paths and conditional arms separate from runtime ownership", () => {
+  const text = `import {App as Root, Account as Card, type Unused} from "ui";
+import type {Screen} from "data";
+function Outer({enabled}) {
+  return <Root.Shell renderPane={() => <Slot>{items => enabled ? <Card.Body /> : null}</Slot>} />;
+}
+function Local({Card}) { return <Card.Body/> }`;
+  const result = inspectJsxImports(text);
+  assert.deepEqual(result.imports, ["ui"]);
+  assert.deepEqual(
+    result.uses.map((u) => u.tag),
+    ["App.Shell", "Account.Body"],
+  );
+  const [, card] = result.uses;
+  assert.deepEqual(card.path, ["Root.Shell.renderPane", "Slot.children"]);
+  assert.equal(card.component, "Outer");
+  assert.equal(card.callbacks, 2);
+  assert.deepEqual(card.branches, [{ line: 4, arm: "then" }]);
 });

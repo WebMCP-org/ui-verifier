@@ -121,10 +121,15 @@ function fromTarball() {
     "-e",
     `
     import assert from "node:assert/strict";
-    import { resolvePolicy } from "@mcp-b/ui-verifier";
+    import { resolvePolicy, checkActionTrace } from "@mcp-b/ui-verifier";
+    import { proposeJsxComposition } from "@mcp-b/ui-verifier/composition";
     import preset from "@mcp-b/ui-verifier/sigvelo";
     for (const peer of ["react","vite","storybook","vitest"])
     assert.throws(() => import.meta.resolve(peer),{code:"ERR_MODULE_NOT_FOUND"});
+    const plan = { records: ["order"], steps: [{action:"submit",target:"order"}] };
+    assert.equal(checkActionTrace("cart",plan,[{displayed:"order",effects:["order","order"]}]).outcome,"fail");
+    const cart=proposeJsxComposition("function Cart(){ return <Form><Submit/></Form> }","Cart");
+    assert.equal(cart.occurrences[1].owner,"Form");
     const policy=resolvePolicy(preset);
     assert.ok(policy.rules.RC01.locked);
     assert.equal(policy.rules.RC01.origins.definition, "ui-verifier@"+policy.engineVersion);

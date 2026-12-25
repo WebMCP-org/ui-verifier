@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
-import { parseArgs } from "node:util";
+import { parseArgs, type ParseArgsOptionsConfig } from "node:util";
 import { diagnostic, report } from "./report.ts";
 import { choosePreset, normalize, policyInput, revision } from "./provenance.ts";
 import { checkService } from "./service.ts";
-import { checkJsxComposition } from "./jsx-composition.ts";
+import { checkJsxComposition, proposeJsxComposition } from "./jsx-composition.ts";
 
 export async function contractCommand(
   command: "contract" | "composition",
@@ -12,15 +12,21 @@ export async function contractCommand(
 ) {
   const jsx = command === "composition";
   const option = jsx ? "contract" : "fixtures";
-  const { values } = parseArgs({
-    args,
-    options: {
-      [option]: { type: "string" },
-      preset: { type: "string" },
-      json: { type: "boolean" },
-    },
-  });
+  const options: ParseArgsOptionsConfig = {
+    [option]: { type: "string" },
+    preset: { type: "string" },
+    json: { type: "boolean" },
+  };
+  if (jsx) options.propose = { type: "string" };
+  const { values } = parseArgs({ args, options });
   const companion = values[option];
+  if (jsx && typeof values.propose === "string") {
+    if (companion || values.preset || !values.propose.trim())
+      throw new Error("Use --propose <component> separately from a policy or contract.");
+    const proposal = proposeJsxComposition(readFileSync(file, "utf8"), values.propose);
+    console.log(JSON.stringify(proposal, null, values.json ? 0 : 2));
+    return proposal.kind === "proposal" ? 0 : 2;
+  }
   if (typeof companion !== "string" || !companion)
     throw new Error(
       jsx

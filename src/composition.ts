@@ -15,6 +15,12 @@ export interface Composition {
   parts: readonly Placement[];
 }
 
+/** Only for projections that collect *every* direct child of the listed owners.
+ * Browser selectors enumerate named parts and cannot promise this. */
+export interface SourceComposition extends Composition {
+  closedChildren?: readonly string[];
+}
+
 export interface LocatedPart extends Placement {
   source?: Finding["source"];
 }
@@ -158,7 +164,7 @@ function violation(
  * assignment of independent predicates is reachable in an application. */
 export function verifyComposition(
   subject: string,
-  contract: Composition,
+  contract: SourceComposition,
   model: readonly LocatedPart[],
   maxCases = 256,
 ): Finding {
@@ -174,7 +180,14 @@ export function verifyComposition(
     if (!Number.isSafeInteger(maxCases) || maxCases < 1 || maxCases > 4096)
       throw new Error("Set maxCases to an integer from 1 to 4096.");
     const names = new Set(contract.parts.map(({ part }) => part));
-    const projected = model.filter(({ part }) => names.has(part));
+    const closed = contract.closedChildren ?? [];
+    if (!Array.isArray(closed) || closed.some((name) => !names.has(name)))
+      throw new Error("Close children only on declared owners.");
+    const projected = model.filter(
+      ({ part, owner, slot }) =>
+        names.has(part) || (owner && closed.includes(owner) && (slot ?? "children") === "children"),
+    );
+    const compared = new Set([...names, ...projected.map(({ part }) => part)]);
     const keys = [
       ...new Set([...contract.parts, ...projected].flatMap((part) => Object.keys(part.when ?? {}))),
     ].sort();
@@ -198,7 +211,7 @@ export function verifyComposition(
       const diff = difference(
         selected,
         projected.filter((part) => active(part, facts)),
-        names,
+        compared,
       );
       if (!diff) continue;
       failures++;

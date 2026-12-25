@@ -45,8 +45,14 @@ void test("late responses cannot replace either the visible result or the callba
         },
         async commit() {
           if (mode === "unobservable") return;
-          if (["none", "multiple", "premature"].includes(mode)) return mode;
-          return mode === "wrong" ? "A" : active;
+          const before = mode === "premature" ? [active] : [];
+          const after =
+            mode === "none"
+              ? []
+              : mode === "multiple"
+                ? [active, active]
+                : [mode === "wrong" ? "A" : active];
+          return { before, after };
         },
         async dispose() {
           disposed = true;
@@ -58,6 +64,18 @@ void test("late responses cannot replace either the visible result or the callba
     );
     assert.ok(disposed);
     assert.equal(row.outcome, outcome, mode);
+    if (mode === "premature") {
+      assert.deepEqual(row.witness.schedule, [
+        "start A",
+        "start B",
+        "resolve B",
+        "resolve A",
+        "Inspect callbacks before Enter",
+      ]);
+      assert.deepEqual(row.steps, row.witness.schedule);
+      assert.deepEqual(row.witness.effects, ["B"]);
+      assert.equal(row.witness.checkpoint, 1);
+    }
     if (mode === "wrong" || mode === "fixed") {
       assert.deepEqual(row.witness.visible, ["B", "B"]);
       assert.equal(row.witness.committed, mode === "wrong" ? "A" : "B");

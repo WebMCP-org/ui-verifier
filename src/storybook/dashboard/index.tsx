@@ -217,6 +217,7 @@ function hasCollections(data: Health) {
       data.behavior?.suites,
       data.behavior?.totals,
     ].every(Array.isArray) &&
+    data.styles.literals.every((l) => Array.isArray(l?.hits) && Array.isArray(l.candidates)) &&
     Number.isSafeInteger(data.inventory.inline?.checked) &&
     data.inventory.inline.checked >= 0 &&
     Array.isArray(data.inventory.inline.repeated) &&

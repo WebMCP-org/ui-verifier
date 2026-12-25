@@ -39,6 +39,10 @@ if (process.env.RENDERER === "native") {
       <div id="storybook-root"><p>Saved</p></div>
       <script>
         const id = new URL(location.href).searchParams.get("id");
+        if (id === "saved") {
+          const expires = new Date(Date.now() + 3600000);
+          document.querySelector("#storybook-root p").textContent = expires.toLocaleDateString();
+        }
         if (id === "receipt") {
           reportError(new Error("Receipt failed"));
           reportError(new Error("Receipt failed"));
@@ -62,12 +66,19 @@ if (process.env.RENDERER === "native") {
     );
     const preview = await serveStorybook(fixture);
     try {
+      let expires;
       const reports = await reviewStories({
         url: preview.base,
         engine: "chromium",
         localOnly: true,
+        fixedTime: new Date("2026-01-31T23:30:00Z"),
+        context: { locale: "en-GB", timezoneId: "UTC" },
+        async onRendered(page, id) {
+          if (id === "saved") expires = await page.locator("#storybook-root p").innerText();
+        },
         settleMs: 0,
       });
+      assert.equal(expires, "01/02/2026");
       assert.deepEqual(
         reports.map((r) => r.id),
         ids,

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isPreviewRequest, serveStorybook, type PreviewOptions } from "./preview-server.ts";
-import type { Browser, BrowserContextOptions, LaunchOptions } from "playwright";
+import type { Browser, BrowserContextOptions, LaunchOptions, Page } from "playwright";
 import { withBrowser, type Engine } from "./browser.ts";
 import { scanRendered, type RenderedOptions, type RenderedReview } from "./rendered.ts";
 
@@ -15,11 +15,15 @@ export interface ReviewOptions {
   settleMs?: number;
   timeout?: number;
   context?: BrowserContextOptions;
+  /** Set Date before story modules load. Timers and animation frames keep running. */
+  fixedTime?: Date;
   /** Restrict browser requests to the preview's origin. */
   localOnly?: boolean;
   /** A positive signal that a portal-only story has painted. */
   readySelector?: string;
   scan?: RenderedOptions;
+  /** Extend the same local visit with a screenshot or an independent DOM observation. */
+  onRendered?: (page: Page, id: string) => Promise<void>;
 }
 interface Entry {
   type: string;
@@ -71,9 +75,11 @@ export async function reviewStories({
   settleMs = 400,
   timeout = 30_000,
   context,
+  fixedTime,
   localOnly,
   readySelector = "#storybook-root > *",
   scan,
+  onRendered,
 }: ReviewOptions): Promise<ReviewedStory[]> {
   if (!Number.isFinite(settleMs) || settleMs < 0)
     throw new Error("Expected a non-negative settle time.");
@@ -128,6 +134,7 @@ export async function reviewStories({
                 ? route.continue()
                 : route.abort(),
             );
+        if (fixedTime) await page.clock.setFixedTime(fixedTime);
         const response = await page.goto(frame.href, { waitUntil: "domcontentloaded", timeout });
         if (!response?.ok()) throw new Error("Story request failed, HTTP " + response?.status());
         const error = page.locator("body.sb-show-errordisplay");
@@ -148,6 +155,7 @@ export async function reviewStories({
         if (settleMs) await page.waitForTimeout(settleMs);
         await checkDisplay();
         const observation = await page.evaluate(scanRendered, scan ?? {});
+        await onRendered?.(page, id);
         reports[index] = { id, status: "rendered", observation, errors };
       } catch (error) {
         reports[index] = {
@@ -240,14 +248,30 @@ export type ReviewSummary = ReturnType<typeof summarizeRendered>;
 
 export type BuildReviewOptions = Pick<
   ReviewOptions,
-  "engine" | "launchOptions" | "concurrency" | "timeout" | "settleMs" | "readySelector" | "scan"
+  | "engine"
+  | "launchOptions"
+  | "concurrency"
+  | "timeout"
+  | "settleMs"
+  | "readySelector"
+  | "scan"
+  | "onRendered"
+  | "fixedTime"
+  | "filter"
 > &
+  Pick<BrowserContextOptions, "locale" | "timezoneId"> &
   PreviewOptions & { viewport?: { width: number; height: number } };
 
 /** Measure a whole static build for the health page. Its identity comes from the build,
  * even when newer sources already exist on disk. */
 export async function reviewBuild(directory: string, options: BuildReviewOptions = {}) {
-  const { sandboxAssets, viewport = { width: 1440, height: 900 }, ...scan } = options;
+  const {
+    sandboxAssets,
+    viewport = { width: 1440, height: 900 },
+    locale,
+    timezoneId,
+    ...scan
+  } = options;
   const revision = () => {
     const stored = JSON.parse(readFileSync(join(directory, "health.json"), "utf8")) as {
       revision?: string;
@@ -263,7 +287,7 @@ export async function reviewBuild(directory: string, options: BuildReviewOptions
       ...scan,
       url: server.base,
       localOnly: true,
-      context: { viewport, reducedMotion: "reduce", colorScheme: "light" },
+      context: { viewport, reducedMotion: "reduce", colorScheme: "light", locale, timezoneId },
     });
     if (revision() !== before) throw new Error("The build changed during review.");
     return {

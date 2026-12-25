@@ -67,7 +67,7 @@ const options = {
         next: "#next-invoice",
         selected: "#current-invoice",
         invoke: "#approval button",
-        result: "#approved-invoice",
+        committed: "#approved-invoices",
         records: ["1042", "1043"],
       },
     },
@@ -89,7 +89,33 @@ Repeat `--story` or select a substring with `--filter`. The standalone defaults 
 
 The CLI serves a trusted static build on loopback. Every story gets a fresh Chromium context. External HTTP requests are blocked and counted, and service workers are disabled. Provide local assets and deterministic fixtures. A successful render alone does not exercise an interaction. The report distinguishes `rendered`, `initial`, `played` and `failed`. The runner checks the render phases as well as Storybook's final status. See [Storybook interaction tests](https://storybook.js.org/docs/writing-tests/interaction-testing).
 
+## Check which record an action affects
+
+The `action` adapter reads the selected ID before clicking. Give `committed` an independent log with one direct element per callback. Each element contains the synthetic record ID. A last-value label can hide two identical calls. Clear the log when resetting the fixture.
+
+For other interactions, use `checkActionTrace` from the package root. Choose the expected identity independently of the component. Observe the visible identity before activation and read the cumulative callback or navigation log after each step settles.
+
+```ts
+import { checkActionTrace } from "@mcp-b/ui-verifier";
+
+const result = checkActionTrace(
+  "Lookup",
+  {
+    records: ["A", "B"],
+    steps: [
+      { action: "Enter while searching", target: null },
+      { action: "Select the latest result", target: "B" },
+    ],
+  },
+  [{ effects: [] }, { displayed: "B", effects: ["B", "B"] }],
+);
+```
+
+This example fails on step two. The second commit violates the count even though its ID is correct. One step can group an accidental repeat. Give an intentional second decision its own step. The first failing prefix includes only declared IDs. Unmapped IDs are redacted. A missing log is unknown. Use `"browser"` as the fourth argument only for actual browser observations. Each result covers the supplied trace.
+
 ## Check how parts fit together
+
+To discover an existing return tree, run `pnpm exec verify-ui composition src/Account.tsx --propose Account`. The output lists locations, named slots and conditional arms, or a reason the projection is unknown. Review the evidence and author an independent contract before enforcing it. A proposal has no verdict. The `./composition` entry exports `proposeJsxComposition` and `inspectJsxImports` for local analysis. The latter counts lexical uses of named imports, including references inside callbacks. Invocation and reachability require separate evidence.
 
 Suppose a signed-out account needs one login in the shell. For a signed-in account the profile belongs in the shell's panel and the login must disappear. Save the contract as `account.json`.
 
@@ -111,6 +137,8 @@ pnpm exec verify-ui composition src/Account.tsx --contract account.json --json
 ```
 
 The [source adapter](./src/jsx-composition.ts) reads TSX without importing the app. Each named part must occur exactly once at its declared owner and slot whenever all its conditions hold. Otherwise it must be absent. Leave out `owner` for a root and `slot` for ordinary children. Include every owner as a part. Extra occurrences elsewhere fail. A component with two independently owned copies needs a smaller contract at the repeated component boundary.
+
+Source contracts can specify `"closedChildren": ["Shell"]` when every direct child of that owner must be declared. This also checks conditional children and fragments. It leaves other owners and named props open. Unresolvable children and spreads return unknown. A rendered selector contract only counts named matches.
 
 The [checker](./src/composition.ts) enumerates every assignment to the independent predicates in the contract and projected return tree. A misplaced profile produces a witness such as `signedIn=true`, expected `Shell.panel`, observed `Shell.children`. Among failing assignments it reports one with the fewest true conditions. Predicate combinations can include states the app cannot reach. A pass proves the stated placement property of this finite model.
 
@@ -236,6 +264,14 @@ const frame = { inlineSize: storyWidth("22rem") };
 ```
 
 `storyWidth` caps the example at the viewport's inline size less the total padding. Its second argument defaults to `"2rem"` for Storybook's centered and padded layouts. Supply the combined padding when the preview has its own spacing. A fullscreen example can usually fill its parent with `inline-size: 100%`.
+
+### Reuse a browser visit
+
+Both `reviewStories` and `reviewBuild` accept a `filter` and an asynchronous `onRendered(page, id)` callback from the trusted caller. The callback runs after the initial DOM scan and before the page closes. Save a local screenshot or check additional DOM facts without another navigation. A failed callback makes that story incomplete. The initial frame excludes play functions, so identical captures can have different interaction coverage.
+
+For time-sensitive fixtures, both functions accept `fixedTime` as a `Date`. The [Playwright clock](https://playwright.dev/docs/clock) sets wall time before the story loads and lets timers run normally. Set `locale` and `timezoneId` on `reviewBuild` or inside `context` on `reviewStories` to keep date formatting consistent.
+
+For literal review, supply `styles.tokenFor(property, tokenName)` to limit matching base values to relevant token families. Check overrides and component roles before applying suggestions. Numeric font weights count as typography literals.
 
 ## Add a browser suite
 
@@ -490,7 +526,7 @@ The host owns its framework configuration, file discovery, token rules, test sce
 | Observation                             | How to opt in                       | Limit of the evidence                                                                                                                                                         |
 | --------------------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | RC01 reuse                              | `memo.file` or `check`              | Exhaustive changed/unchanged patterns for supported strict equality comparators. Parent reachability and general behavior are outside this fragment.                          |
-| ST08 wrong target                       | `action`                            | One declared pair of records in an isolated, synchronous fixture. Only known identifiers are exported.                                                                        |
+| ST08 wrong target                       | `action`                            | A selected pair and its ordered effects. The trace API also supports blocked actions and repeated intent.                                                                     |
 | AS01 stale replies                      | `search`                            | Overlap two controlled requests. Deliver B then A. B must stay visible. ArrowDown and Enter must commit B once.                                                               |
 | FC01–03 and WR02                        | `quantity` and optionally `model`   | The named single-entry quantity fixture. The finite graph and browser are separate observations.                                                                              |
 | EV02, EV04, FC01                        | `commits`                           | One named edit per field during play. Counts, channel order and synchronous form entries are checked separately.                                                              |

@@ -576,3 +576,32 @@ void test("reuse counts static layouts in JSX and Lit once per source location",
     ],
   );
 });
+
+void test("literal review suggests only matching base values in the selected token family", () => {
+  const data = styles(
+    [
+      file(
+        "tokens",
+        "theme.css",
+        ":root{--order-weight-bold:700;--order-size:700;--order-weight-regular:400}",
+      ),
+      file(
+        "cart",
+        "price.css",
+        ".total{font-weight:700;z-index:700;line-height:1.5}.price{font-weight:500}",
+      ),
+    ],
+    {
+      ...theme,
+      tokenFor: (property, name) =>
+        property === "font-weight" && name.startsWith("--order-weight-"),
+    },
+  );
+  assert.deepEqual(
+    data.literals.map((l) => [l.value, l.candidates]),
+    [
+      ["font-weight: 700", ["--order-weight-bold"]],
+      ["font-weight: 500", []],
+    ],
+  );
+});

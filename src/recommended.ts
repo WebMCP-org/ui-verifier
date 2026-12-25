@@ -1,3 +1,4 @@
+import { intentContract } from "./intent.ts";
 import { searchContract } from "./search.ts";
 import { engineVersion, type Preset, type Rule } from "./policy.ts";
 
@@ -272,14 +273,17 @@ export const recommended: Preset = {
       "Memo reuse preserves checked bindings.",
       "Compare the missing inputs or remove the custom comparator.",
     ),
-    rule(
-      "ST08",
-      "Behavior",
-      "action",
-      "component",
-      "An action targets the selected record.",
-      "Read the current record and refresh captured callbacks on selection changes.",
-    ),
+    {
+      ...rule(
+        "ST08",
+        "Behavior",
+        "action",
+        "component",
+        "Each intent affects the displayed record once. Blocked actions have no effect.",
+        "Keep the selected identity stable and gate activation during updates and repeated input.",
+      ),
+      version: intentContract.version,
+    },
     rule(
       "LY01",
       "Rendering",

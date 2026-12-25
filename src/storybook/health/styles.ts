@@ -38,8 +38,15 @@ export function sheets(file: Source) {
 }
 
 // Deliberately conservative. Transparent, currentColor, CSS keywords, zero and
-// unitless numbers do not establish a reusable design-system value by themselves.
+// most unitless numbers do not establish a reusable design-system value by themselves.
 function literalKind(prop: string, value: string) {
+  if (
+    prop === "font-weight" &&
+    /^\d+(?:\.\d+)?$/.test(value) &&
+    Number(value) >= 1 &&
+    Number(value) <= 1000
+  )
+    return "type";
   const v = value.replace(/url\((?:[^()]|\([^)]*\))*\)|"[^"]*"|'[^']*'|--[\w-]+/gi, " ");
   if (
     /#[\da-f]{3,8}\b|\b(?:rgb|hsl|oklch|oklab|lab|lch|color|rgba|hsla)\(|\b(?:black|white)\b/i.test(
@@ -69,6 +76,8 @@ export interface StyleOptions {
   role(file: Source): "tokens" | "overrides" | "component" | undefined;
   tokenPrefix?: string;
   recipePrefix?: string;
+  /** Suggest only base-value matches that the owner considers relevant to this property. */
+  tokenFor?(property: string, tokenName: string): boolean;
   /** By default CSS in a tagged template belongs to its own element. */
   scoped?(file: Source): boolean;
 }
@@ -87,7 +96,7 @@ export function styleInventory(files: readonly Source[], options: StyleOptions) 
   const uses = new Map<string, number>();
   const definitions: Definition[] = [];
   const blocks = new Map<string, { declarations: number; hits: Hit[] }>();
-  const literals = new Map<string, { kind: string; hits: Hit[] }>();
+  const literals = new Map<string, { kind: string; hits: Hit[]; candidates: string[] }>();
   const units = new Map<
     string,
     {
@@ -128,6 +137,7 @@ export function styleInventory(files: readonly Source[], options: StyleOptions) 
       for (const name of names(d)) bump(tokenGraph, prop, name);
     });
   }
+  const byValue = Map.groupBy(tokens.values(), (token) => token.value);
   for (const {
     file: { path, owner },
     role,
@@ -165,7 +175,13 @@ export function styleInventory(files: readonly Source[], options: StyleOptions) 
       if (kind) {
         unit.literals++;
         const key = prop + ": " + d.value;
-        const entry = literals.get(key) ?? { kind, hits: [] };
+        const entry = literals.get(key) ?? {
+          kind,
+          hits: [],
+          candidates: (byValue.get(d.value) ?? [])
+            .filter((t) => options.tokenFor?.(prop, t.name))
+            .map((t) => t.name),
+        };
         entry.hits.push({
           path,
           line,

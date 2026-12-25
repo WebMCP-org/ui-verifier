@@ -2,13 +2,15 @@ import ts from "typescript";
 import {
   compositionRule,
   verifyComposition,
-  type Composition,
+  type SourceComposition,
   type LocatedPart,
 } from "./composition.ts";
 import type { Finding } from "./report.ts";
 import { parseTsx } from "./tsx.ts";
 
-export interface JsxComposition extends Composition {
+export { inspectJsxImports, type JsxUse } from "./jsx-uses.ts";
+
+export interface JsxComposition extends SourceComposition {
   /** The named, top-level function or arrow returning the JSX. */
   component: string;
   maxCases?: number;
@@ -87,12 +89,16 @@ type Parent = { owner?: string; slot?: string };
 /** Project explicit JSX occurrences from the return expression. Slot edges
  * cross fragments, parentheses and local const references. Never invoke a
  * component, imported helper, getter or render callback. */
-function project({ source, declaration }: Body, contract: JsxComposition) {
-  const body = componentBody(source, contract.component);
+function project({ source, declaration }: Body, component: string, contract?: JsxComposition) {
+  const body = componentBody(source, component);
   const parts: LocatedPart[] = [];
   const resolving = new Set<ts.Declaration>();
   let visits = 0;
-  const interesting = new Set(contract.parts.map((p) => p.part));
+  const interesting = contract && new Set(contract.parts.map((p) => p.part));
+  const selected = (part: string) => !interesting || interesting.has(part);
+  const closed = new Set(contract?.closedChildren);
+  const direct = ({ owner, slot }: Parent) =>
+    owner !== undefined && closed.has(owner) && (slot ?? "children") === "children";
   // Unsupported expressions must also account for aliases. For example,
   // rows.map(() => item) can repeat a single locally declared element.
   const inspected = new Map<ts.Node, boolean>();
@@ -113,7 +119,7 @@ function project({ source, declaration }: Body, contract: JsxComposition) {
     }
     if (
       (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
-      interesting.has(node.tagName.getText())
+      selected(node.tagName.getText())
     ) {
       inspected.set(node, true);
       return true;
@@ -126,13 +132,20 @@ function project({ source, declaration }: Body, contract: JsxComposition) {
     return { ...parent, slot: parent.slot ? parent.slot + "." + name : name };
   }
   function visit(input: ts.Expression | ts.JsxChild, parent: Parent, facts: Facts | null) {
-    if (!facts || ts.isJsxText(input)) return;
+    if (!facts) return;
+    if (ts.isJsxText(input)) {
+      requireSyntax(
+        !direct(parent) || !input.text.trim(),
+        "Expected named elements in the closed slot.",
+      );
+      return;
+    }
     requireSyntax(++visits <= 10000, "JSX expansion exceeded 10,000 visits.");
     if (ts.isJsxExpression(input)) {
       // Data props and opaque siblings in a fragment cannot change the
       // placement of an explicitly declared tag. Only split on a guard
       // when its expression contains a part or a possible alias.
-      if (input.expression && mayContainPart(input.expression))
+      if (input.expression && (direct(parent) || mayContainPart(input.expression)))
         visit(input.expression, parent, facts);
       return;
     }
@@ -143,7 +156,7 @@ function project({ source, declaration }: Body, contract: JsxComposition) {
       const open = ts.isJsxElement(node) ? node.openingElement : node;
       const part = open.tagName.getText();
       const { line, character } = source.getLineAndCharacterOfPosition(open.getStart());
-      if (interesting.has(part))
+      if (selected(part) || direct(parent))
         parts.push({
           ...parent,
           part,
@@ -153,10 +166,20 @@ function project({ source, declaration }: Body, contract: JsxComposition) {
       const attributes = open.attributes.properties;
       for (const [i, attr] of attributes.entries()) {
         if (ts.isJsxSpreadAttribute(attr)) {
+          requireSyntax(
+            !closed.has(part),
+            "A spread can supply unobserved children to " + part + ".",
+          );
           requireSyntax(!mayContainPart(attr), "Make JSX inside a spread an explicit named slot.");
           continue;
         }
-        if (!attr.initializer || ts.isStringLiteral(attr.initializer)) continue;
+        if (!attr.initializer || ts.isStringLiteral(attr.initializer)) {
+          requireSyntax(
+            !closed.has(part) || attr.name.getText() !== "children",
+            "Expected explicit JSX children.",
+          );
+          continue;
+        }
         const before = parts.length;
         const name = attr.name.getText();
         visit(attr.initializer, { owner: part, slot: name }, facts);
@@ -192,6 +215,10 @@ function project({ source, declaration }: Body, contract: JsxComposition) {
       const value = declaration(node);
       if (!value || !ts.isVariableDeclaration(value) || !ts.isIdentifier(value.name)) {
         requireSyntax(
+          !direct(parent) || (node.text === "undefined" && !value),
+          "Cannot enumerate the children supplied by " + node.text + ".",
+        );
+        requireSyntax(
           parent.owner || node.text === "undefined",
           "Return explicit JSX for the component root.",
         );
@@ -207,7 +234,7 @@ function project({ source, declaration }: Body, contract: JsxComposition) {
       resolving.add(value);
       visit(value.initializer, parent, facts);
       resolving.delete(value);
-    } else if (ts.isObjectLiteralExpression(node) && parent.slot) {
+    } else if (ts.isObjectLiteralExpression(node) && parent.slot && !direct(parent)) {
       // Work backwards to detect overwritten slots, including writes
       // through later spreads and computed names.
       let dynamic = false;
@@ -240,6 +267,10 @@ function project({ source, declaration }: Body, contract: JsxComposition) {
     } else if (ts.isArrayLiteralExpression(node)) {
       for (const element of node.elements) visit(element, parent, facts);
     } else {
+      requireSyntax(
+        !direct(parent) || [K.NullKeyword, K.FalseKeyword, K.TrueKeyword].includes(node.kind),
+        "Cannot enumerate children in " + K[node.kind] + ".",
+      );
       requireSyntax(
         !mayContainPart(node),
         "A declared part occurs in unsupported " + K[node.kind] + ". Extract a fixed JSX slot.",
@@ -282,6 +313,19 @@ function project({ source, declaration }: Body, contract: JsxComposition) {
   return parts;
 }
 
+/** Read-only discovery. These are syntactic observations, never obligations.
+ * A caller must separately decide what should be required and review guards. */
+export function proposeJsxComposition(text: string, component: string) {
+  try {
+    const parsed = parseTsx(text);
+    if ("error" in parsed) throw new Error(parsed.error);
+    const occurrences = project(parsed, component);
+    return { kind: "proposal" as const, component, occurrences };
+  } catch (error) {
+    return { kind: "unknown" as const, component, reason: (error as Error).message };
+  }
+}
+
 export function checkJsxComposition(
   text: string,
   subject: string,
@@ -298,7 +342,7 @@ export function checkJsxComposition(
       throw new Error("Supply a component and its declared parts.");
     const parsed = parseTsx(text);
     if ("error" in parsed) throw new Error(parsed.error);
-    const model = project(parsed, contract);
+    const model = project(parsed, contract.component, contract);
     const result = verifyComposition(subject, contract, model, contract.maxCases);
     return {
       ...result,

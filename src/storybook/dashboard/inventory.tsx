@@ -252,12 +252,19 @@ export function Tokens({ data }: { data: Health }) {
       ) : view === "Literals" ? (
         <>
           <p className="health-note">
-            Exact property and value pairs containing a color, duration or fixed length. A value can
-            be deliberate, especially for hairlines, icons and fallbacks.
+            Fixed lengths, colors, durations and numeric font weights.{" "}
+            {number(
+              literals.filter((l) => l.candidates.length).reduce((n, l) => n + l.hits.length, 0),
+            )}{" "}
+            declarations match a configured token family. Check the role and theme overrides before
+            replacing a value.
           </p>
           <Rows
             rows={literals.filter((l) =>
-              matches(query, l.kind + " " + l.value + " " + l.hits.map((h) => h.path).join(" ")),
+              matches(
+                query,
+                [l.kind, l.value, ...l.candidates, ...l.hits.map((h) => h.path)].join(" "),
+              ),
             )}
             identify={(l) => l.value}
             render={(l) => (
@@ -265,7 +272,11 @@ export function Tokens({ data }: { data: Health }) {
                 <summary>
                   <span>
                     <code>{l.value}</code>
-                    <small>{l.kind}</small>
+                    <small>
+                      {l.kind}
+                      {l.candidates.length > 0 &&
+                        " · same base value as " + l.candidates.join(", ")}
+                    </small>
                   </span>
                   <strong>× {l.hits.length}</strong>
                 </summary>
