@@ -6,7 +6,11 @@ import { existsSync, readFileSync } from "node:fs";
 import preset from "./orders/policy.ts";
 const manifest = new URL(import.meta.resolve("@mcp-b/ui-verifier/package.json"));
 const metadata = JSON.parse(readFileSync(manifest, "utf8"));
+assert.equal(metadata.private, true);
+assert.equal(metadata.license, "MIT");
 assert.ok(existsSync(new URL("./LICENSE", manifest)));
+assert.ok(!existsSync(new URL("./src", manifest)));
+assert.ok(!existsSync(new URL("./tests", manifest)));
 for (const [subpath, target] of Object.entries(metadata.exports)) {
   const name = subpath.replace(/^\./, metadata.name);
   const path = import.meta.resolve(name);
