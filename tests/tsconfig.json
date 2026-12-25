@@ -7,6 +7,7 @@
     "jsx": "react-jsx"
   },
   "include": [
+    "distribution.ts",
     "consumer/*.ts",
     "consumer/orders",
     "consumer/orders/.storybook/*.ts",

@@ -1,20 +1,11 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import {
-  cpSync,
-  readFileSync,
-  renameSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { cpSync, lstatSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { publint } from "publint";
+import { checkArchive } from "./distribution.ts";
 
 const pkg = fileURLToPath(new URL("../", import.meta.url));
 const checks = join(pkg, "tests/consumer");
@@ -49,15 +40,10 @@ function install(dir) {
   ]);
 }
 
-async function pack() {
-  run(pkg, "pnpm", ["pack", "--pack-destination", temp]);
-  const archives = readdirSync(temp).filter((n) => n.endsWith(".tgz"));
-  assert.equal(archives.length, 1);
+function prepareArchive(input) {
   const archive = join(temp, "ui-verifier.tgz");
-  renameSync(join(temp, archives[0]), archive);
-  const tarball = new Uint8Array(readFileSync(archive)).buffer;
-  const { messages } = await publint({ pack: { tarball }, strict: true, level: "error" });
-  assert.deepEqual(messages, []);
+  if (input) cpSync(input, archive, { dereference: true });
+  else run(pkg, "pnpm", ["pack", "--out", archive]);
   return archive;
 }
 
@@ -116,7 +102,13 @@ function verifyHtml() {
   cpSync(join(orders, "policy.ts"), join(html, "orders/policy.ts"));
   copyCheck(html, "check-html.mjs");
   copyCheck(html, "html-api.ts");
-  run(html, "node", ["check-html.mjs"]);
+  const versions = process.env.UI_VERIFIER_TEST_NODE?.split(" ") ?? [];
+  if (!versions.length) run(html, "node", ["check-html.mjs"]);
+  for (const version of versions) {
+    // Reuse this peer-free install. Browser builds run only on the repository pin.
+    run(html, "vp", ["env", "exec", "--node", version, "node", "check-html.mjs", version]);
+    console.log("Checked the installed API without UI peers on Node " + version + ".");
+  }
   run(html, "node", [
     join(pkg, "node_modules/typescript/bin/tsc"),
     "--strict",
@@ -190,7 +182,15 @@ function verifyComposition(consumer) {
 function copyExample(dir) {
   mkdirSync(dir, { recursive: true });
   const files = run(orders, "git", ["ls-files", "-z", "--", "."]).split("\0").filter(Boolean);
-  for (const file of files) cpSync(join(orders, file), join(dir, file));
+  for (const file of files) {
+    // Uploading the Storybook configs requires include-hidden-files on the preview.
+    assert.match(
+      file,
+      /^(?:\.storybook(?:-native)?\/)?[\w-]+(?:\.stories)?\.(?:tsx?|mjs|css|html|json|mdx)$/,
+    );
+    assert.ok(lstatSync(join(orders, file)).isFile(), file);
+    cpSync(join(orders, file), join(dir, file));
+  }
   cpSync(join(checks, "orders.package.json"), join(dir, "package.json"));
 }
 
@@ -231,22 +231,24 @@ function verifyOrders() {
   return consumer;
 }
 
-function savePreview(consumer, archive) {
+function savePreview(consumer, archive, digest) {
   const dir = join(artifacts, "orders");
   copyExample(dir);
   cpSync(join(consumer, "pnpm-lock.yaml"), join(dir, "pnpm-lock.yaml"));
   cpSync(archive, join(artifacts, "ui-verifier.tgz"));
+  writeFileSync(join(artifacts, "ui-verifier.tgz.sha256"), digest + "  ui-verifier.tgz\n");
   cpSync(join(pkg, "examples/README.md"), join(artifacts, "README.md"));
   cpSync(join(pkg, "LICENSE"), join(artifacts, "LICENSE"));
   console.log("Saved the checked package, Orders example and lockfile in artifacts/.");
 }
 
 try {
+  const archive = prepareArchive(process.argv[2]);
   rmSync(artifacts, { recursive: true, force: true });
-  const archive = await pack();
+  const digest = await checkArchive(archive);
   verifyHtml();
   const consumer = verifyOrders();
-  savePreview(consumer, archive);
+  savePreview(consumer, archive, digest);
 } finally {
   if (process.env.KEEP_UI_CONSUMER) console.log("Packed test directory", temp);
   else rmSync(temp, { recursive: true, force: true });
