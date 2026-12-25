@@ -231,6 +231,23 @@ void test("aliases inside dynamic output and overwritten object or children slot
   );
 });
 
+void test("a literal key cannot certify a nested JSX slot", () => {
+  const contract = {
+    ...shell,
+    parts: [{ part: "Shell" }, { part: "Item", owner: "Shell", slot: "bar.actions.primary" }],
+  };
+  const render = (bar) => "const View = () => <Shell bar={{ " + bar + " }} />;";
+  const nested = render("actions: { primary: <Item/> }");
+  const literal = render("'actions.primary': <Item/>");
+  assert.equal(verify(nested, contract).outcome, "pass");
+  assert.equal(verify(literal, contract).outcome, "unknown");
+  assert.equal(proposeJsxComposition(literal, "View").kind, "unknown");
+  assert.equal(
+    verify(render("'other.key': 0, actions: {primary: <Item/>}"), contract).outcome,
+    "pass",
+  );
+});
+
 void test("closed child slots reject extra elements on any path without closing nested content", () => {
   const contract = { ...shell, closedChildren: ["Shell"] };
   const render = (body) =>
