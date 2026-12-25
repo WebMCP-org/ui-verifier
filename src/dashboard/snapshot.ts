@@ -1,4 +1,4 @@
-import { isCount, isRecord, isStringList, records } from "../json.ts";
+import { isCount, isMember, isRecord, isStringList, records } from "../json.ts";
 import type { HealthReport } from "../health/report.ts";
 
 function inventory(value: unknown) {
@@ -6,8 +6,12 @@ function inventory(value: unknown) {
   if (!Array.isArray(value.duplicates) || !value.duplicates.every(isStringList)) return false;
   const { inline } = value;
   return (
-    value.stories.every((s) =>
-      [s.id, s.book, s.name, s.title, s.path, s.owner].every((field) => typeof field === "string"),
+    value.stories.every(
+      (s) =>
+        typeof s.play === "boolean" &&
+        [s.id, s.book, s.name, s.title, s.path, s.owner].every(
+          (field) => typeof field === "string",
+        ),
     ) &&
     isRecord(inline) &&
     isCount(inline.checked) &&
@@ -29,6 +33,13 @@ function styles(value: unknown) {
   return (
     isRecord(value) &&
     records(value.tokens) &&
+    value.tokens.every(
+      (t) =>
+        typeof t.name === "string" &&
+        typeof t.path === "string" &&
+        isCount(t.line) &&
+        typeof t.reachable === "boolean",
+    ) &&
     records(value.packages) &&
     records(value.repeated) &&
     isStringList(value.recipeProperties) &&
@@ -46,6 +57,7 @@ function layout(value: unknown) {
     isCount(value.files) &&
     (value.scope === undefined || typeof value.scope === "string") &&
     records(value.findings) &&
+    new Set(value.findings.map((f) => f.file)).size <= value.files &&
     value.findings.every(
       (f) =>
         typeof f.file === "string" &&
@@ -145,7 +157,18 @@ function verification(value: unknown) {
         isCount(s.summary.stories),
     ) &&
     records(value.platform) &&
-    value.platform.every((run) => records(run.checks)) &&
+    value.platform.every(
+      (run) =>
+        records(run.checks) &&
+        run.checks.every(
+          (c) =>
+            isMember(["pass", "fail", "error", "unknown"], c.outcome) &&
+            typeof c.browser === "string" &&
+            typeof c.suite === "string" &&
+            (c.label === undefined || typeof c.label === "string") &&
+            (c.reason === undefined || typeof c.reason === "string"),
+        ),
+    ) &&
     isStringList(value.problems)
   );
 }
@@ -167,7 +190,20 @@ export function hasCollections(value: unknown): value is HealthReport {
     (value.markup == null || markup(value.markup)) &&
     isRecord(value.behavior) &&
     records(value.behavior.suites) &&
-    value.behavior.suites.every((s) => records(s.results)) &&
-    records(value.behavior.totals)
+    value.behavior.suites.every(
+      (s) =>
+        typeof s.name === "string" &&
+        typeof s.suite === "string" &&
+        records(s.results) &&
+        s.results.every(
+          (r) =>
+            typeof r.browser === "string" &&
+            typeof r.engine === "string" &&
+            isMember(["Older", "Missing", "Passed", "Failed", "Unknown", "Error"], r.state),
+        ),
+    ) &&
+    isCount(value.behavior.passed) &&
+    records(value.behavior.totals) &&
+    value.behavior.totals.every((t) => isCount(t.passed) && isCount(t.failed) && isCount(t.open))
   );
 }

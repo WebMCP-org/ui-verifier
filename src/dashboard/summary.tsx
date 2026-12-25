@@ -34,16 +34,15 @@ function Mark({ state }: { state: HealthCheck["state"] }) {
 function NextAction({ check }: { check: Actionable | undefined }) {
   const [open, toggle] = React.useState(false);
   const id = React.useId();
+  const { Highlights } = useSettings();
   return (
     <section className="health-next" aria-labelledby={id + "-title"}>
       <h2 id={id + "-title"} aria-live="polite" aria-atomic="true">
         <Mark state={check?.state ?? "passed"} />
         {check?.title ?? "No issues to review"}
       </h2>
-      <p>
-        {check?.explanation ??
-          "The completed checks found nothing that needs a fix. You can still explore the results below."}
-      </p>
+      {!check && <p>The completed checks found nothing that needs a fix.</p>}
+      {check && !Highlights && <p>{check.explanation}</p>}
       {check && (
         <>
           <Button
@@ -56,7 +55,12 @@ function NextAction({ check }: { check: Actionable | undefined }) {
             {!open && <Glyph name="next" />}
           </Button>
           <div id={id} className="health-review" hidden={!open}>
-            {open && check.details}
+            {open && (
+              <>
+                {Highlights && <p>{check.explanation}</p>}
+                {check.details}
+              </>
+            )}
           </div>
         </>
       )}
@@ -66,7 +70,7 @@ function NextAction({ check }: { check: Actionable | undefined }) {
 
 export function Summary({ stale, ...props }: Inspect & { stale: boolean }) {
   const { data } = props;
-  const { counterexample, verifyCommand, books } = useSettings();
+  const { counterexample, verifyCommand, books, Highlights } = useSettings();
   const { summary, setup } = React.useContext(Extensions);
   const current = data.verification.samples.filter((s) => s.revision === data.revision);
   const hasCurrentRuns = data.verification.platform.some((run) =>
@@ -131,24 +135,34 @@ export function Summary({ stale, ...props }: Inspect & { stale: boolean }) {
   const lead = sorted[0]?.state === "passed" ? undefined : sorted[0];
   const rest = lead ? sorted.slice(1) : sorted;
   const onlyPassed = rest.every((check) => check.state === "passed");
+  const action = <NextAction key={data.revision + "/" + lead?.title} check={lead} />;
+  const failed = lead?.state === "failed";
   return (
-    <div className="health-summary">
-      <NextAction key={data.revision + "/" + lead?.title} check={lead} />
-      {rest.length > 0 && (
-        <section className="health-checklist">
-          <h2>{onlyPassed ? "What passed" : "Other checks"}</h2>
-          {rest.map((check, i) => (
-            <details key={check.title + i}>
-              <summary>
-                <Mark state={check.state} />
-                {check.title}
-              </summary>
-              {check.state !== "passed" && <p>{check.explanation}</p>}
-              {check.details}
-            </details>
-          ))}
-        </section>
+    <>
+      {failed && action}
+      {Highlights && (
+        <div className="health-highlights">
+          <Highlights data={data} book={props.book} />
+        </div>
       )}
-    </div>
+      <div className="health-summary">
+        {!failed && action}
+        {rest.length > 0 && (
+          <details className="health-checklist" open={!onlyPassed}>
+            <summary>{onlyPassed ? "What passed" : "Other checks"}</summary>
+            {rest.map((check, i) => (
+              <details key={check.title + i}>
+                <summary>
+                  <Mark state={check.state} />
+                  {check.title}
+                </summary>
+                {check.state !== "passed" && <p>{check.explanation}</p>}
+                {check.details}
+              </details>
+            ))}
+          </details>
+        )}
+      </div>
+    </>
   );
 }

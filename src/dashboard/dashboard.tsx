@@ -26,7 +26,7 @@ import { Verification } from "./verification.tsx";
 
 const tabs = ["Overview", "Styles", "Reuse", "Stories", "Test results"] as const;
 function Dashboard({ data, book, file }: { data: Health; book: string; file: Blob }) {
-  const { books, Highlights, Navigation = DefaultNavigation } = useSettings();
+  const { books, Navigation = DefaultNavigation } = useSettings();
   const [expanded, setExpanded] = React.useState(false);
   const extensions = React.useContext(Extensions);
   const stories = data.inventory.stories;
@@ -75,13 +75,12 @@ function Dashboard({ data, book, file }: { data: Health; book: string; file: Blo
                   default:
                     return (
                       <>
-                        {Highlights && <Highlights data={data} book={book} />}
+                        {extensions.overview}
                         <div className="health-grid">
                           <LocalDistribution data={data} />
                           <Coverage data={data} />
                         </div>
                         <Startup data={data} />
-                        {extensions.overview}
                         {data.markup !== undefined && <MarkupSummary report={data.markup} />}
                         <PackageStyles data={data} />
                         {data.layout && <LayoutRules report={data.layout} />}
