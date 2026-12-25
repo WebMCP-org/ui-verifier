@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkSelection, compareLatency, distribution } from "../src/performance.ts";
+import { checkSelection, compareLatency, distribution } from "../src/performance/latency.ts";
 
 void test("the subscriber budget is checked on an independent selection, never inferred from DOM mutation counts", () => {
   const before = { query: "", tenant: "A" };

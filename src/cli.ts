@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
-import { normalize } from "./provenance.ts";
-import { checkMemo, inputError } from "./react-memo.ts";
+import { normalize } from "./policy/revision.ts";
+import { checkMemo, inputError } from "./react/memo.ts";
 
 const [command, file, ...flags] = process.argv.slice(2);
 const subject = file ? normalize(file) : "";
@@ -64,13 +64,13 @@ try {
     file &&
     !file.startsWith("--")
   ) {
-    const { contractCommand } = await import("./contract-command.ts");
+    const { contractCommand } = await import("./commands/contract.ts");
     process.exitCode = await contractCommand(command, file, flags);
   } else if (command === "stories" && file && !file.startsWith("--")) {
-    const { stories } = await import("./stories.ts");
+    const { stories } = await import("./runner/stories.ts");
     process.exitCode = await stories(file, flags);
   } else if (command === "html" && file && !file.startsWith("--")) {
-    const { htmlCommand } = await import("./html-command.ts");
+    const { htmlCommand } = await import("./commands/html.ts");
     process.exitCode = await htmlCommand(file, flags);
   } else check();
 } catch (error) {

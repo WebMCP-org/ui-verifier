@@ -1,20 +1,20 @@
-import type { RenderedComposition } from "../composition-dom.ts";
-import { type CommitTarget, validateCommits } from "../commit.ts";
-import type { SearchTarget } from "../search-dom.ts";
-import { checkService } from "../service.ts";
-import type { ShadowTarget } from "../shadow.ts";
-import { revision, policyInput } from "../provenance.ts";
+import type { RenderedComposition } from "../composition/dom.ts";
+import { type CommitTarget, validateCommits } from "../behavior/commits.ts";
+import type { SearchTarget } from "../behavior/search-dom.ts";
+import { checkService } from "../behavior/service.ts";
+import type { ShadowTarget } from "../browser/shadow.ts";
+import { revision, policyInput } from "../policy/revision.ts";
 import { readFileSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
-import type { ActionTarget } from "../action.ts";
-import { checkMemo, type Scope } from "../react-memo.ts";
-import { checkJsxComposition, type JsxComposition } from "../jsx-composition.ts";
-import type { Preset, Policy } from "../policy.ts";
-import type { Finding } from "../report.ts";
-import { recommended } from "../recommended.ts";
-import { readManifests, type ElementContract } from "../manifest.ts";
-import { checkQuantityModel, type Transition } from "../quantity.ts";
-import type { QuantityTarget } from "../quantity-dom.ts";
+import type { ActionTarget } from "../behavior/action-dom.ts";
+import { checkMemo, type Scope } from "../react/memo.ts";
+import { checkJsxComposition, type JsxComposition } from "../composition/jsx.ts";
+import type { Preset, Policy } from "../policy/resolve.ts";
+import type { Finding } from "../policy/report.ts";
+import { recommended } from "../policy/recommended.ts";
+import { readManifests, type ElementContract } from "../markup/manifest.ts";
+import { checkQuantityModel, type Transition } from "../behavior/quantity.ts";
+import type { QuantityTarget } from "../behavior/quantity-dom.ts";
 
 export interface Target {
   service?: { contract: string; fixtures: string };

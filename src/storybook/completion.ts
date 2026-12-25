@@ -1,4 +1,4 @@
-import type { Finding } from "../report.ts";
+import type { Finding } from "../policy/report.ts";
 
 export interface Completion {
   storyId: string;

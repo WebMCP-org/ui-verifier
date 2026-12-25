@@ -1,7 +1,8 @@
 import checkout from "../policy.ts";
 import { readFileSync } from "node:fs";
 import { recommended } from "@mcp-b/ui-verifier";
-import { collectHealth, healthPlugin } from "@mcp-b/ui-verifier/storybook/health";
+import { collectHealth } from "@mcp-b/ui-verifier/health";
+import { healthPlugin } from "@mcp-b/ui-verifier/health/plugin";
 import type { UserConfig } from "vite";
 import { fixed, stale } from "../counter.ts";
 

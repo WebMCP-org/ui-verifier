@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { replaySearch } from "../src/search.ts";
+import { replaySearch } from "../src/behavior/search.ts";
 
 void test("late responses cannot replace either the visible result or the callback target", async () => {
   const outcomes = {

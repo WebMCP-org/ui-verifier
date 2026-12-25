@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { runShard, selectShards } from "../src/storybook/shards.ts";
+import { runShard, selectShards } from "../src/vitest/shards.ts";
 
 await test("takes the shard count from the workflow and runs one suite process without it", () => {
   assert.deepEqual(selectShards({}), { shardCount: 1, shards: [1] });

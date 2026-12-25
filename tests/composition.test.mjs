@@ -3,14 +3,11 @@ import { test } from "node:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { checkComposition, verifyComposition } from "../src/composition.ts";
-import {
-  checkJsxComposition,
-  proposeJsxComposition,
-  inspectJsxImports,
-} from "../src/jsx-composition.ts";
+import { checkComposition, verifyComposition } from "../src/composition/placement.ts";
+import { checkJsxComposition, proposeJsxComposition } from "../src/composition/jsx.ts";
+import { inspectJsxImports } from "../src/composition/imports.ts";
 import { collect } from "../src/storybook/inputs.ts";
-import { report } from "../src/report.ts";
+import { report } from "../src/policy/report.ts";
 
 const account = {
   id: "account",

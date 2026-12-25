@@ -1,8 +1,9 @@
 import manifest from "../package.json" with { type: "json" };
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { resolvePolicy, report, sameRun, exitCode } from "../src/index.ts";
-import { recommended } from "../src/recommended.ts";
+import { resolvePolicy } from "../src/policy/resolve.ts";
+import { report, sameRun, exitCode } from "../src/policy/report.ts";
+import { recommended } from "../src/policy/recommended.ts";
 
 const baseline = {
   name: "baseline",

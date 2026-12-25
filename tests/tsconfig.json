@@ -3,14 +3,11 @@
   "compilerOptions": {
     "noEmit": true,
     "declaration": false,
-    "rootDir": "..",
-    "jsx": "react-jsx",
-    "paths": {
-      "@mcp-b/ui-verifier/policy": ["../src/policy.ts"],
-      "@mcp-b/ui-verifier": ["../src/index.ts"],
-      "@mcp-b/ui-verifier/storybook": ["../src/storybook/preset.ts"],
-      "@mcp-b/ui-verifier/storybook/*": ["../src/storybook/*"]
-    }
+    "rootDir": ".",
+    "jsx": "react-jsx"
   },
-  "include": ["consumer", "consumer/.storybook/*.ts", "../src"]
+  "include": [
+    "consumer",
+    "consumer/.storybook/*.ts"
+  ]
 }

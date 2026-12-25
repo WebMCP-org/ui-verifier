@@ -3,14 +3,11 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import {
-  auditElements,
-  auditStorybook,
-  checkMarkup,
-  combineElements,
-  readStorybookComponents,
-  writeElements,
-} from "../src/storybook/docs/index.ts";
+import { auditElements } from "../src/docs/audit-elements.ts";
+import { auditStorybook } from "../src/docs/audit.ts";
+import { checkMarkup } from "../src/docs/markup.ts";
+import { combineElements, writeElements } from "../src/docs/elements.ts";
+import { readStorybookComponents } from "../src/docs/components.ts";
 import { previewPreferences } from "../src/storybook/workbench.ts";
 
 function temporary(t) {

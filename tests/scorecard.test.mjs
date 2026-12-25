@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { summarizeStories } from "../src/scorecard.ts";
-import { recommended, report, resolvePolicy } from "../src/index.ts";
+import { summarizeStories } from "../src/runner/summary.ts";
+import { recommended } from "../src/policy/recommended.ts";
+import { report } from "../src/policy/report.ts";
+import { resolvePolicy } from "../src/policy/resolve.ts";
 
 const policy = resolvePolicy(recommended);
 function observed(id, ...outcomes) {

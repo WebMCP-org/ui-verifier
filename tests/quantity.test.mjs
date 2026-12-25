@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkQuantityModel, replayQuantity } from "../src/quantity.ts";
+import { checkQuantityModel, replayQuantity } from "../src/behavior/quantity.ts";
 
 function step(state, action) {
   const next = { ...state };

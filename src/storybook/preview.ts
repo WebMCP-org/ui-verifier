@@ -1,6 +1,6 @@
-import { observeCommits, commitEvidence } from "../commit.ts";
-import { replaySearch } from "../search.ts";
-import { searchDriver } from "../search-dom.ts";
+import { observeCommits, commitEvidence } from "../behavior/commits.ts";
+import { replaySearch } from "../behavior/search.ts";
+import { searchDriver } from "../behavior/search-dom.ts";
 import { addons } from "storybook/preview-api";
 import {
   PLAY_FUNCTION_THREW_EXCEPTION,
@@ -9,21 +9,14 @@ import {
   STORY_CHANGED,
 } from "storybook/internal/core-events";
 import inputs from "virtual:ui-verifier/inputs";
-import { report, sameRun, type Finding, type Identity, type Report } from "../report.ts";
-import { checkAction, painted } from "../action.ts";
-import {
-  checkCanvas,
-  checkFocus,
-  checkLayout,
-  checkTextSpace,
-  checkReferences,
-  checkAxe,
-} from "../web.ts";
-import { checkRenderedComposition } from "../composition-dom.ts";
-import { checkShadow } from "../shadow.ts";
-import { checkElements } from "../elements.ts";
-import { replayQuantity } from "../quantity.ts";
-import { quantityDriver } from "../quantity-dom.ts";
+import { report, sameRun, type Finding, type Identity, type Report } from "../policy/report.ts";
+import { checkAction, painted } from "../behavior/action-dom.ts";
+import { checkCanvas, checkFocus, checkLayout, checkTextSpace, checkReferences, checkAxe } from "../browser/checks.ts";
+import { checkRenderedComposition } from "../composition/dom.ts";
+import { checkShadow } from "../browser/shadow.ts";
+import { checkElements } from "../browser/elements.ts";
+import { replayQuantity } from "../behavior/quantity.ts";
+import { quantityDriver } from "../behavior/quantity-dom.ts";
 import { completionEvidence, interactionFailure, type Completion } from "./completion.ts";
 import { events, type Ready } from "./channel.ts";
 

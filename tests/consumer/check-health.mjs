@@ -5,25 +5,18 @@ import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { storyWidth } from "@mcp-b/ui-verifier/storybook/workbench";
-import { checkReachability } from "@mcp-b/ui-verifier/web";
-import {
-  serveStorybook,
-  serveAssets,
-  changedPixels,
-  checkStyleSupport,
-  measureAssets,
-  reviewBuild,
-  reviewStories,
-  summarizeRendered,
-  runBrowserMatrix,
-  runScorecard,
-  observeKeyboard,
-  focusDestination,
-  scoreSample,
-  scanStories,
-} from "@mcp-b/ui-verifier/storybook/testing";
+import { checkReachability } from "@mcp-b/ui-verifier/browser/controls";
+import { serveStorybook } from "@mcp-b/ui-verifier/runner/preview-server";
+import { serveAssets, changedPixels, measureAssets } from "@mcp-b/ui-verifier/runner/delivery";
+import { checkStyleSupport } from "@mcp-b/ui-verifier/runner/css-support";
+import { reviewBuild, reviewStories, summarizeRendered } from "@mcp-b/ui-verifier/runner/review";
+import { runBrowserMatrix } from "@mcp-b/ui-verifier/runner/matrix";
+import { runScorecard } from "@mcp-b/ui-verifier/runner/scorecard";
+import { observeKeyboard, focusDestination } from "@mcp-b/ui-verifier/runner/keyboard";
+import { scoreSample } from "@mcp-b/ui-verifier/runner/score";
+import { scanStories } from "@mcp-b/ui-verifier/runner/stories";
 
-import { auditStorybook } from "@mcp-b/ui-verifier/storybook/docs";
+import { auditStorybook } from "@mcp-b/ui-verifier/docs";
 
 // A painted story can still throw. A failure before paint uses Storybook's
 // error display rather than a rejected navigation or an uncaught exception.

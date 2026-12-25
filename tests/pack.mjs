@@ -80,7 +80,7 @@ function verifyQuality(consumer) {
       [
         "run",
         "cart.test.mjs",
-        "--reporter=@mcp-b/ui-verifier/storybook/quality-reporter",
+        "--reporter=@mcp-b/ui-verifier/vitest/reporter",
         "--outputFile=" + name + ".json",
       ],
       name === "stale" ? 1 : 0,
@@ -92,7 +92,7 @@ function verifyQuality(consumer) {
     `
     import assert from "node:assert/strict";
     import { readFileSync } from "node:fs";
-    import { compareBaseline, requiredCases, summarize } from "@mcp-b/ui-verifier/storybook/quality";
+    import { compareBaseline, requiredCases, summarize } from "@mcp-b/ui-verifier/vitest/results";
     const cases=requiredCases({surfaces:["cart"],environments:[{id:"reset"}],controls:["stale entry"]});
     function report(name,code) {
       const raw=JSON.parse(readFileSync(name+".json","utf8"));
@@ -121,8 +121,9 @@ function fromTarball() {
     "-e",
     `
     import assert from "node:assert/strict";
-    import { resolvePolicy, checkActionTrace } from "@mcp-b/ui-verifier";
-    import { proposeJsxComposition } from "@mcp-b/ui-verifier/composition";
+    import { resolvePolicy } from "@mcp-b/ui-verifier/policy";
+    import { checkActionTrace } from "@mcp-b/ui-verifier/behavior/actions";
+    import { proposeJsxComposition } from "@mcp-b/ui-verifier/composition/jsx";
     import preset from "./policy.ts";
     for (const peer of ["react","vite","storybook","vitest"])
     assert.throws(() => import.meta.resolve(peer),{code:"ERR_MODULE_NOT_FOUND"});
@@ -139,7 +140,8 @@ function fromTarball() {
   writeFileSync(
     join(html, "consumer.ts"),
     `
-    import { resolvePolicy, type Finding, type Preset } from "@mcp-b/ui-verifier";
+    import { resolvePolicy, type Preset } from "@mcp-b/ui-verifier/policy";
+    import { type Finding } from "@mcp-b/ui-verifier/report";
     import preset from "./policy.js";
     import { tokenNames, checkHtml } from "@mcp-b/ui-verifier/html";
     import { checkReferences } from "@mcp-b/ui-verifier/web";

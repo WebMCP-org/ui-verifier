@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import test from "node:test";
-import { layoutInventory, collectHealth } from "../src/storybook/health/index.ts";
+import { layoutInventory } from "../src/health/layout.ts";
+import { collectHealth } from "../src/health/report.ts";
 
 const source = (path, text) => ({ path, text, owner: "shop" });
 const theme = source("theme.css", ":root { --shop-collapse: 42rem }");

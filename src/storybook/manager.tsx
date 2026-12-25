@@ -9,7 +9,7 @@ import {
   STORY_THREW_EXCEPTION,
 } from "storybook/internal/core-events";
 import { styled } from "storybook/theming/emotion";
-import { diagnostic, sameRun, type Report, type Identity, type Verdict } from "../report.ts";
+import { diagnostic, sameRun, type Report, type Identity, type Verdict } from "../policy/report.ts";
 import { events, type Ready } from "./channel.ts";
 
 const { useEffect, useRef, useState } = React;

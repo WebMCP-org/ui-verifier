@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkActionTrace } from "../src/intent.ts";
+import { checkActionTrace } from "../src/behavior/actions.ts";
 
 const check = (targets, observations) =>
   checkActionTrace(

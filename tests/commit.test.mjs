@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { commitEvidence, validateCommits } from "../src/commit.ts";
+import { commitEvidence, validateCommits } from "../src/behavior/commits.ts";
 
 const streams = [
   ["input", "change"],

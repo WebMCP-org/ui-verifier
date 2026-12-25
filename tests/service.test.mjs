@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkService, captureCallback, captureHttp } from "../src/service.ts";
+import { checkService, captureCallback, captureHttp } from "../src/behavior/service.ts";
 import contract from "../examples/approval.contract.json" with { type: "json" };
 import broken from "../examples/approval.broken.json" with { type: "json" };
 import fixed from "../examples/approval.fixtures.json" with { type: "json" };

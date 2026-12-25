@@ -1,0 +1,77 @@
+{
+  "$schema": "./node_modules/fallow/schema.json",
+  "entry": [
+    "src/storybook/manager.tsx",
+    "src/storybook/preview.ts",
+    "tests/consumer/.storybook/main.ts",
+    "tests/consumer/Health.mdx",
+    "tests/consumer/check-health.mjs",
+    "tests/consumer/public-api.ts",
+    "tests/consumer/*.css"
+  ],
+  "boundaries": {
+    "zones": [
+      {
+        "name": "checks",
+        "patterns": [
+          "src/{behavior,browser,composition,markup,performance,policy,react}/**"
+        ]
+      },
+      {
+        "name": "storybook",
+        "patterns": [
+          "src/storybook/**"
+        ]
+      },
+      {
+        "name": "dashboard",
+        "patterns": [
+          "src/dashboard/**"
+        ]
+      },
+      {
+        "name": "health",
+        "patterns": [
+          "src/health/**"
+        ]
+      },
+      {
+        "name": "runner",
+        "patterns": [
+          "src/runner/**"
+        ]
+      },
+      {
+        "name": "tools",
+        "patterns": [
+          "src/commands/**",
+          "src/cli.ts",
+          "src/docs/**",
+          "src/vitest/**"
+        ]
+      }
+    ],
+    "rules": [
+      {
+        "from": "checks",
+        "allow": [
+          "checks"
+        ]
+      },
+      {
+        "from": "dashboard",
+        "allow": [
+          "dashboard",
+          "health"
+        ]
+      },
+      {
+        "from": "storybook",
+        "allow": [
+          "storybook",
+          "checks"
+        ]
+      }
+    ]
+  }
+}

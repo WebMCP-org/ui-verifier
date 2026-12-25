@@ -1,11 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  checkBaseline,
-  compareBaseline,
-  requiredCases,
-  summarize,
-} from "../src/storybook/quality.ts";
+import { checkBaseline, compareBaseline, requiredCases, summarize } from "../src/vitest/results.ts";
 
 await test("requires every composition/environment and verifier control exactly once", () => {
   assert.deepEqual(

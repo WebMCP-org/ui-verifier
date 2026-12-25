@@ -3,16 +3,12 @@ import { test } from "node:test";
 import { readFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  styleInventory as styles,
-  storyInventory as stories,
-  browserCoverage,
-  readEvidence,
-  sameViewport,
-  collectHealth,
-  sourceRevision,
-  updateHealthBuilds,
-} from "../src/storybook/health/index.ts";
+import { styleInventory as styles } from "../src/health/styles.ts";
+import { storyInventory as stories } from "../src/health/inventory.ts";
+import { browserCoverage } from "../src/health/behavior.ts";
+import { readEvidence, sameViewport } from "../src/health/evidence.ts";
+import { collectHealth, sourceRevision } from "../src/health/report.ts";
+import { updateHealthBuilds } from "../src/health/builds.ts";
 
 const plan = {
   engines: { chromium: "Chromium", firefox: "Firefox", webkit: "WebKit" },

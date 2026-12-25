@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkHtml, tokenNames, importOxlint, readManifests } from "../src/html.ts";
+import { checkHtml, tokenNames, importOxlint } from "../src/markup/html.ts";
+import { readManifests } from "../src/markup/manifest.ts";
 
 const options = {
   subject: "invoice.html",

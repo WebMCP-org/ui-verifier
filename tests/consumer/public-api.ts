@@ -1,33 +1,21 @@
 import { createElement } from "react";
-import type { Options } from "@mcp-b/ui-verifier/storybook";
-import { collectHealth, healthPlugin, layoutInventory } from "@mcp-b/ui-verifier/storybook/health";
-import { HealthDashboard } from "@mcp-b/ui-verifier/storybook/dashboard";
+import type { Options } from "@mcp-b/ui-verifier/storybook/inputs";
+import { collectHealth } from "@mcp-b/ui-verifier/health";
+import { healthPlugin } from "@mcp-b/ui-verifier/health/plugin";
+import { layoutInventory } from "@mcp-b/ui-verifier/health/layout";
+import { HealthDashboard } from "@mcp-b/ui-verifier/dashboard";
 import "@mcp-b/ui-verifier/storybook/canvas.css";
 import "@mcp-b/ui-verifier/storybook/health.css";
-import {
-  checkStyleSupport,
-  runBrowserMatrix,
-  type BrowserSuite,
-} from "@mcp-b/ui-verifier/storybook/testing";
-import {
-  auditElements,
-  auditStorybook,
-  sourceStoryDocs,
-  compareInventories,
-  checkMarkup,
-} from "@mcp-b/ui-verifier/storybook/docs";
-import {
-  previewPreferences,
-  managerConfig,
-  storyWidth,
-} from "@mcp-b/ui-verifier/storybook/workbench";
-import {
-  checkBaseline,
-  compareBaseline,
-  requiredCases,
-  summarize,
-} from "@mcp-b/ui-verifier/storybook/quality";
-import { runShard } from "@mcp-b/ui-verifier/storybook/shards";
+import { checkStyleSupport } from "@mcp-b/ui-verifier/runner/css-support";
+import { runBrowserMatrix, type BrowserSuite } from "@mcp-b/ui-verifier/runner/matrix";
+import { auditElements } from "@mcp-b/ui-verifier/docs/audit-elements";
+import { auditStorybook } from "@mcp-b/ui-verifier/docs";
+import { sourceStoryDocs } from "@mcp-b/ui-verifier/docs/imports";
+import { compareInventories } from "@mcp-b/ui-verifier/docs/components";
+import { checkMarkup } from "@mcp-b/ui-verifier/docs/markup";
+import { previewPreferences, managerConfig, storyWidth } from "@mcp-b/ui-verifier/storybook/workbench";
+import { checkBaseline, compareBaseline, requiredCases, summarize } from "@mcp-b/ui-verifier/vitest/results";
+import { runShard } from "@mcp-b/ui-verifier/vitest/shards";
 
 const options = { manifests: ["custom-elements.json"] } satisfies Options;
 const ui = createElement(HealthDashboard, { book: "shop", options: { books: { shop: "Orders" } } });
@@ -57,6 +45,6 @@ void [
   options,
 ];
 
-import { scanRendered, type RenderedOptions } from "@mcp-b/ui-verifier/storybook/rendered";
+import { scanRendered, type RenderedOptions } from "@mcp-b/ui-verifier/runner/rendered";
 const review: RenderedOptions = { slots: ["list"] };
 void scanRendered(review);

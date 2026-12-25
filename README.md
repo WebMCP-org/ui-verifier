@@ -49,7 +49,7 @@ To opt in to a source proof and browser replay, replace that entry with the conf
 
 ```ts
 import { recommended } from "@mcp-b/ui-verifier";
-import type { Options } from "@mcp-b/ui-verifier/storybook";
+import type { Options } from "@mcp-b/ui-verifier/storybook/inputs";
 
 const options = {
   preset: {
@@ -98,7 +98,7 @@ The `action` adapter reads the selected ID before clicking. Give `committed` an 
 For other interactions, use `checkActionTrace` from the package root. Choose the expected identity independently of the component. Observe the visible identity before activation and read the cumulative callback or navigation log after each step settles.
 
 ```ts
-import { checkActionTrace } from "@mcp-b/ui-verifier";
+import { checkActionTrace } from "@mcp-b/ui-verifier/behavior/actions";
 
 const result = checkActionTrace(
   "Lookup",
@@ -138,11 +138,11 @@ Suppose a signed-out account needs one login in the shell. For a signed-in accou
 pnpm exec verify-ui composition src/Account.tsx --contract account.json --json
 ```
 
-The [source adapter](./src/jsx-composition.ts) reads TSX without importing the app. Each named part must occur exactly once at its declared owner and slot whenever all its conditions hold. Otherwise it must be absent. Leave out `owner` for a root and `slot` for ordinary children. Include every owner as a part. Extra occurrences elsewhere fail. A component with two independently owned copies needs a smaller contract at the repeated component boundary.
+The [source adapter](./src/composition/jsx.ts) reads TSX without importing the app. Each named part must occur exactly once at its declared owner and slot whenever all its conditions hold. Otherwise it must be absent. Leave out `owner` for a root and `slot` for ordinary children. Include every owner as a part. Extra occurrences elsewhere fail. A component with two independently owned copies needs a smaller contract at the repeated component boundary.
 
 Source contracts can specify `"closedChildren": ["Shell"]` when every direct child of that owner must be declared. This also checks conditional children and fragments. It leaves other owners and named props open. Unresolvable children and spreads return unknown. A rendered selector contract only counts named matches.
 
-The [checker](./src/composition.ts) enumerates every assignment to the independent predicates in the contract and projected return tree. A misplaced profile produces a witness such as `signedIn=true`, expected `Shell.panel`, observed `Shell.children`. Among failing assignments it reports one with the fewest true conditions. Predicate combinations can include states the app cannot reach. A pass proves the stated placement property of this finite model.
+The [checker](./src/composition/placement.ts) enumerates every assignment to the independent predicates in the contract and projected return tree. A misplaced profile produces a witness such as `signedIn=true`, expected `Shell.panel`, observed `Shell.children`. Among failing assignments it reports one with the fewest true conditions. Predicate combinations can include states the app cannot reach. A pass proves the stated placement property of this finite model.
 
 - Use a named top-level function or arrow, a final return, and optional guarded early returns. The projection follows fragments, constant JSX values, arrays, explicit JSX props and object fields such as `bar.actions`. Tags use their local JSX names.
 - Name conditions as they appear in TypeScript, for example `viewer`, `items.length` or `view.kind === "home"`. Negation flips the value of the same predicate. The checker assumes a predicate stays stable during one evaluation.
@@ -180,9 +180,9 @@ const targets = {
 };
 ```
 
-The [browser adapter](./src/composition-dom.ts) checks the mounted canvas, including hidden elements. It follows open shadow roots and assigned slots, counting a distributed child once. Use `openRoots` for the names of hosts whose shadow trees are required, and `scope: "document"` to include portals. A portal outside its trigger has its own physical owner. A missing selector, required shadow tree or condition leaves the observation unknown. Overlapping selectors are ambiguous and produce an error.
+The [browser adapter](./src/composition/dom.ts) checks the mounted canvas, including hidden elements. It follows open shadow roots and assigned slots, counting a distributed child once. Use `openRoots` for the names of hosts whose shadow trees are required, and `scope: "document"` to include portals. A portal outside its trigger has its own physical owner. A missing selector, required shadow tree or condition leaves the observation unknown. Overlapping selectors are ambiguous and produce an error.
 
-Play functions can also call `checkRenderedComposition(canvasElement, id, contract)` from `@mcp-b/ui-verifier/web` before and after an action. Verify focus, reachability, visible text and outcomes separately. See the [packed multi-renderer example](./tests/consumer/.storybook/main.ts) for a native slot and a React form.
+Play functions can also call `checkRenderedComposition(canvasElement, id, contract)` from `@mcp-b/ui-verifier/composition/dom` before and after an action. Verify focus, reachability, visible text and outcomes separately. See the [packed multi-renderer example](./tests/consumer/.storybook/main.ts) for a native slot and a React form.
 
 ## Add a health page
 
@@ -190,7 +190,8 @@ The project chooses the sources, ownership, book IDs and token prefix. Supply a 
 
 ```ts
 import { readFileSync } from "node:fs";
-import { collectHealth, healthPlugin } from "@mcp-b/ui-verifier/storybook/health";
+import { collectHealth } from "@mcp-b/ui-verifier/health";
+import { healthPlugin } from "@mcp-b/ui-verifier/health/plugin";
 import type { UserConfig } from "vite";
 
 function viteFinal(config: UserConfig): UserConfig {
@@ -219,7 +220,7 @@ Include this MDX file in the `stories` glob with `@storybook/addon-docs` enabled
 
 ```mdx
 import { Meta } from "@storybook/addon-docs/blocks";
-import { HealthDashboard } from "@mcp-b/ui-verifier/storybook/dashboard";
+import { HealthDashboard } from "@mcp-b/ui-verifier/dashboard";
 import "@mcp-b/ui-verifier/storybook/health.css";
 
 <Meta title="Health" />
@@ -234,7 +235,8 @@ The page links findings back to stories and source paths. If a refresh fails, th
 Pass a `layout` policy to `collectHealth` to add **Overview → Layout rules**. The standalone API takes the same array of sources. Each finding carries its file, line, rule, severity and source excerpt.
 
 ```ts
-import { layoutInventory, type Source } from "@mcp-b/ui-verifier/storybook/health";
+import { layoutInventory } from "@mcp-b/ui-verifier/health/layout";
+import { type Source } from "@mcp-b/ui-verifier/health/source";
 
 export function checkCheckout(files: Source[]) {
   return layoutInventory(files, {
@@ -277,10 +279,10 @@ For literal review, supply `styles.tokenFor(property, tokenName)` to limit match
 
 ## Add a browser suite
 
-Use the [matrix runner](./src/storybook/matrix.ts) for product-specific actions. It serves builds on loopback, creates a context for each suite and browser, and records a result for each check. Comparisons use strict deep equality. Pass only non-sensitive observations. The report can include labels, expected and observed values.
+Use the [matrix runner](./src/runner/matrix.ts) for product-specific actions. It serves builds on loopback, creates a context for each suite and browser, and records a result for each check. Comparisons use strict deep equality. Pass only non-sensitive observations. The report can include labels, expected and observed values.
 
 ```js
-import { runBrowserMatrix } from "@mcp-b/ui-verifier/storybook/testing";
+import { runBrowserMatrix } from "@mcp-b/ui-verifier/runner/matrix";
 
 const { exitCode } = await runBrowserMatrix({
   books: { shop: { directory: "storybook-static" } },
@@ -310,7 +312,7 @@ Omit `engines` to run Chromium, Firefox and WebKit. Use `launchOptions(engine)` 
 An automated tap can scroll a clipped control into view. In a Playwright suite, sample its position first. This also works on a page without the addon.
 
 ```js
-import { checkReachability } from "@mcp-b/ui-verifier/web";
+import { checkReachability } from "@mcp-b/ui-verifier/browser/controls";
 
 const save = page.getByRole("button", { name: "Save" });
 const result = await save.evaluate(checkReachability);
@@ -323,7 +325,7 @@ In a story's play function, call `await checkReachability(button, panel)` with t
 For controls that use a single CSS outline, capture the resting control or wrapper just before moving keyboard focus to it.
 
 ```js
-import { captureOutline, checkKeyboardOutline } from "@mcp-b/ui-verifier/web";
+import { captureOutline, checkKeyboardOutline } from "@mcp-b/ui-verifier/browser/controls";
 
 const before = captureOutline(wrapper);
 await userEvent.tab();
@@ -335,10 +337,10 @@ Omit the third argument when the control paints its own outline. These checks me
 
 ### Check which CSS a browser accepts
 
-For a suite that checks source alongside an installed preview, compare `revisions.shop` from the suite context with the source revision from your health report. Rebuild when they differ. Pass the same files to the [CSS probe](./src/storybook/css-support.ts).
+For a suite that checks source alongside an installed preview, compare `revisions.shop` from the suite context with the source revision from your health report. Rebuild when they differ. Pass the same files to the [CSS probe](./src/runner/css-support.ts).
 
 ```js
-import { checkStyleSupport } from "@mcp-b/ui-verifier/storybook/testing";
+import { checkStyleSupport } from "@mcp-b/ui-verifier/runner/css-support";
 
 const { checked, rejected } = await checkStyleSupport(page, [
   { owner: "shop", path: "cart.css", text: ".cart { margin-block: -var(--gap) }" },
@@ -360,7 +362,7 @@ Use the same browser context for a cold visit and a return visit. Supply the act
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright";
-import { serveAssets, measureAssets, changedPixels } from "@mcp-b/ui-verifier/storybook/testing";
+import { serveAssets, measureAssets, changedPixels } from "@mcp-b/ui-verifier/runner/delivery";
 
 const dir = "./dist";
 const files = readdirSync(dir).map((name) => ({
@@ -395,7 +397,7 @@ The loopback server gzips responses and caches assets with immutable URLs. HTML 
 A full scan writes a raw JSON file for each viewport and book. Open `current-scorecard.html` in the output folder to filter failures, unknowns and errors, inspect the witness or copy a replay command.
 
 ```js
-import { runScorecard } from "@mcp-b/ui-verifier/storybook/testing";
+import { runScorecard } from "@mcp-b/ui-verifier/runner/scorecard";
 
 const plan = {
   folder: "test-results/quality",
@@ -419,7 +421,7 @@ For one targeted input, call `observeKeyboard(page, { storyId, key: "Shift+Tab" 
 These geometry checks also work on a book that has no addon. The browser visits each initial frame without autoplay. Supply the host's BEM slots and known part pairs to distinguish expected component structure from candidates worth inspecting.
 
 ```js
-import { reviewStories, summarizeRendered } from "@mcp-b/ui-verifier/storybook/testing";
+import { reviewStories, summarizeRendered } from "@mcp-b/ui-verifier/runner/review";
 
 const reports = await reviewStories({
   url: "http://localhost:6006",
@@ -441,7 +443,7 @@ For a build that includes the health page, save a layout review alongside the ot
 
 ```js
 import { writeFile } from "node:fs/promises";
-import { reviewBuild } from "@mcp-b/ui-verifier/storybook/testing";
+import { reviewBuild } from "@mcp-b/ui-verifier/runner/review";
 
 const sample = await reviewBuild("storybook-static", {
   scan: { slots: ["list"], parts: ["toggle>thumb"] },
@@ -462,7 +464,7 @@ Set `evidence: { folder: "." }` in `collectHealth` to read this file. Include on
 A matching story count can hide an outdated label, a duplicate ID or docs that point to yesterday's file. In a project that generates [Storybook 11 manifests](https://storybook.js.org/docs/ai/reference/manifests), build a static preview and run the audit from Node.
 
 ```ts
-import { auditStorybook } from "@mcp-b/ui-verifier/storybook/docs";
+import { auditStorybook } from "@mcp-b/ui-verifier/docs";
 
 const report = auditStorybook("storybook-static");
 for (const problem of report.failures) console.error(problem);
@@ -478,16 +480,11 @@ For web components, use `auditElements(packageManifest, servedManifest, report.c
 The optional [Vitest 4.1 reporter](https://vitest.dev/api/advanced/reporters.html#ontestrunend) records the completion reason and any unhandled errors alongside Vitest's JSON results. Install Vitest in the host project to use it. A project owns its test files, browser setup and case names. For example, a cart can promise that reset clears the submitted quantity. A control can check that the same assertion detects a deliberately stale entry.
 
 ```sh
-pnpm exec vitest run cart.test.ts --reporter=@mcp-b/ui-verifier/storybook/quality-reporter --outputFile=cases.json
+pnpm exec vitest run cart.test.ts --reporter=@mcp-b/ui-verifier/vitest/reporter --outputFile=cases.json
 ```
 
 ```ts
-import {
-  requiredCases,
-  summarize,
-  checkBaseline,
-  compareBaseline,
-} from "@mcp-b/ui-verifier/storybook/quality";
+import { requiredCases, summarize, checkBaseline, compareBaseline } from "@mcp-b/ui-verifier/vitest/results";
 
 const cases = requiredCases({
   surfaces: ["cart"],
@@ -502,7 +499,7 @@ const current = { ...context, result };
 const { resolved, regressed } = compareBaseline(previous, current, cases);
 ```
 
-Use a fresh output file for every run. Pass the JSON and the process outcome (`code`, `signal` and `timedOut` from `runCommand` in `/storybook/shards`). Store the result alongside `schemaVersion: 1`, a `verifier` map of file names to content hashes, and an `environment` map with browser, platform and runtime details. Keep product sources outside the verifier hash so fixes can be compared. See the [packed example](./tests/pack.mjs) for a passing, failing and skipped run.
+Use a fresh output file for every run. Pass the JSON and the process outcome (`code`, `signal` and `timedOut` from `runCommand` in `/vitest/shards`). Store the result alongside `schemaVersion: 1`, a `verifier` map of file names to content hashes, and an `environment` map with browser, platform and runtime details. Keep product sources outside the verifier hash so fixes can be compared. See the [packed example](./tests/pack.mjs) for a passing, failing and skipped run.
 
 A failed product assertion can be compared. A failed verifier control, missing or skipped case, unexpected assertion, duplicate, timeout or unhandled error makes a run incomplete. Comparison rejects either incomplete run and requires matching verifier and environment data. Review a changed test contract before recording a new baseline.
 
@@ -512,14 +509,14 @@ A failed product assertion can be compared. A failed verifier control, missing o
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | package root                                        | Browser-safe policies, rule definitions, reports and finite models                                                       |
 | `/react`, `/web`, `/html`, `/service`, `/examples`  | Source adapters, DOM checks, markup checks, fixture validation and TypeScript examples                                   |
-| `/storybook/rendered`                               | Inspect a rendered DOM tree and open shadows without connecting to Storybook                                             |
+| `/runner/rendered`                               | Inspect a rendered DOM tree and open shadows without connecting to Storybook                                             |
 | `/storybook/workbench`                              | Configure the manager and toolbar, reset theme and locale, constrain story widths, detect browser button chrome          |
-| `/storybook/docs`                                   | Preserve public imports, verify Storybook and CLI inventories, merge and audit element manifests, check literal examples |
-| `/storybook/quality`, `/storybook/quality-reporter` | Collect Vitest completion data, verify a case matrix and compare complete runs                                           |
-| `/storybook/shards`                                 | Select CI shards, run bounded commands and retry interrupted workers                                                     |
-| `/storybook/testing`                                | Serve builds, scan stories, probe CSS support, run Playwright suites, measure transfers and compare pixels               |
-| `/storybook/health`                                 | Collect inventory, fingerprint sources, match run evidence and serve a report                                            |
-| `/storybook/dashboard`, `/storybook/health.css`     | Render the report, with optional controls and extra sections supplied by the host                                        |
+| `/docs`                                   | Preserve public imports, verify Storybook and CLI inventories, merge and audit element manifests, check literal examples |
+| `/vitest/results`, `/vitest/reporter` | Collect Vitest completion data, verify a case matrix and compare complete runs                                           |
+| `/vitest/shards`                                 | Select CI shards, run bounded commands and retry interrupted workers                                                     |
+| `/runner/matrix`                                | Serve builds, scan stories, probe CSS support, run Playwright suites, measure transfers and compare pixels               |
+| `/health`                                 | Collect inventory, fingerprint sources, match run evidence and serve a report                                            |
+| `/dashboard`, `/storybook/health.css`     | Render the report, with optional controls and extra sections supplied by the host                                        |
 
 The host owns its framework configuration, file discovery, token rules, test scenarios, and CI decisions. No host alias or component import is needed by the kit. To move the directory out of this workspace, replace `catalog:` dependency versions with the selected workspace versions and install dependencies. Run `pnpm run build`, `pnpm test` and `pnpm run test:consumer` in that directory. The package's Vite development dependency can use the same stock Vite as the packed example.
 
@@ -551,7 +548,7 @@ A `commits` target supplies a form selector, separate streams such as `[["input"
 
 ### Policy and CI
 
-Import `recommended` and `resolvePolicy` from `@mcp-b/ui-verifier`. A preset can extend other presets, supply versioned definitions and set severity, budgets and targets. The Sigvelo entry prepends its locked defaults to a project preset. A target can add another `policy`. Compose intermediate organization or component layers through `extends`. Registering a definition describes the requirement. Its adapter still has to supply evidence.
+Import `recommended` from `@mcp-b/ui-verifier` and `resolvePolicy` from `@mcp-b/ui-verifier/policy`. A preset can extend other presets, supply versioned definitions and set severity, budgets and targets. The Sigvelo entry prepends its locked defaults to a project preset. A target can add another `policy`. Compose intermediate organization or component layers through `extends`. Registering a definition describes the requirement. Its adapter still has to supply evidence.
 
 Locks survive extension order. A smaller maximum or a larger minimum is stricter. The resolver rejects cycles, conflicting definitions, missing dependencies and attempts to drop required targets or disable a locked adapter. An exception needs `ruleId`, `owner`, `reason`, one exact `scope` and `expires` in YYYY-MM-DD format. Expiry is checked at resolution and when the report is created. Inspect `policy.layers`, `policy.rules[id].origins`, `exceptions` and `policyRevision`. Only trusted code may supply a preset module or a transition function.
 
@@ -566,7 +563,7 @@ Errors take precedence, then failures, then unknowns. The detailed report retain
 
 ### Check a proposed repair
 
-Use [`createRepairReview`](./src/repair.ts) from the package root to evaluate changes against fixed observations and independent negative controls. Supply the baseline, the names of every deliberately broken variant that must be caught and a callback that checks for a stop request. Call `review.guard()` before an edit and `review.record(observed)` after the checks. The [tests](./tests/repair.test.mjs) show accepted, stalled and rejected changes.
+Use [`createRepairReview`](./src/policy/repair.ts) from `@mcp-b/ui-verifier/repair` to evaluate changes against fixed observations and independent negative controls. Supply the baseline, the names of every deliberately broken variant that must be caught and a callback that checks for a stop request. Call `review.guard()` before an edit and `review.record(observed)` after the checks. The [tests](./tests/repair.test.mjs) show accepted, stalled and rejected changes.
 
 The host supplies the protected revision, executes trusted checks and controls which edits are allowed. The reviewer closes on a changed revision, lost evidence, a missing negative control, an inconclusive result, a regression or an operator stop. Two stalled attempts or three unsuccessful attempts end the trial. An accepted result means the specified checks passed. It grants no authority to merge or publish.
 

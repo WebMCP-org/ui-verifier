@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { completionEvidence, interactionFailure } from "../src/storybook/completion.ts";
-import { checkCoverage } from "../src/stories.ts";
-import { resolvePolicy, recommended, report } from "../src/index.ts";
+import { checkCoverage } from "../src/runner/stories.ts";
+import { resolvePolicy } from "../src/policy/resolve.ts";
+import { recommended } from "../src/policy/recommended.ts";
+import { report } from "../src/policy/report.ts";
 
 void test("a failed reporter preserves the play result and never copies story content", () => {
   const storyId = "menu--open";

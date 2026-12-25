@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkMemo } from "../src/react-memo.ts";
+import { checkMemo } from "../src/react/memo.ts";
 
 const sample = `import {memo as stable} from "react"
 type Props = { a: string, b: string, c: boolean, d: (value: string) => void }

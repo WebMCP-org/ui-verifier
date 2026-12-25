@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
-import { checkExamples } from "../src/examples.ts";
+import { checkExamples } from "../src/docs/examples.ts";
 
 void test("examples use the installed exports and never treat an omitted input or a suppressed error as passing", () => {
   // Keep transient TSX under the package for module resolution and out of

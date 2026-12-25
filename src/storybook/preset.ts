@@ -74,4 +74,3 @@ export function viteFinal(config: UserConfig, options: Options): UserConfig {
   };
 }
 
-export type { Options, Target } from "./inputs.ts";

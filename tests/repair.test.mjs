@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createRepairReview } from "../src/repair.ts";
+import { createRepairReview } from "../src/policy/repair.ts";
 
 const result = (failures) => ({
   protectedRevision: "independent",
