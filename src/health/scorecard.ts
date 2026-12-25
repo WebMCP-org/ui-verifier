@@ -143,10 +143,11 @@ export function sameViewport(samples: readonly Sample[]) {
     // Each member of a group must match in every measured scenario in
     // one build. Different browser versions are different experiments.
     if (new Set(runs.map((r) => r.width)).size < 2) continue;
+    const [first] = runs;
     if (
-      !runs[0]?.revision ||
-      !runs[0].browser ||
-      runs.some((r) => r.revision !== runs[0].revision || r.browser !== runs[0].browser)
+      !first?.revision ||
+      !first.browser ||
+      runs.some((r) => r.revision !== first.revision || r.browser !== first.browser)
     )
       continue;
     const byId = runs.map(
@@ -158,7 +159,9 @@ export function sameViewport(samples: readonly Sample[]) {
         ),
     );
     const signatures = new Map<string, { id: string; tree?: string }[]>();
-    for (const id of byId[0].keys()) {
+    const [reference] = byId;
+    if (!reference) continue;
+    for (const id of reference.keys()) {
       const views = byId.map((m) => m.get(id));
       const pixels = views.map((v) => v?.digest);
       if (!pixels.every(valid)) continue;

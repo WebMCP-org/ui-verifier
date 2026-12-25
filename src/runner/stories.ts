@@ -105,11 +105,9 @@ export async function scanStories(dir: string, values: ScanOptions = {}) {
         serviceWorkers: "block",
         forcedColors: values.forcedColors ? "active" : "none",
       } as const;
-      let cursor = 0;
+      const queue = selected.entries();
       async function worker() {
-        while (cursor < selected.length) {
-          const index = cursor++;
-          const id = selected[index];
+        for (const [index, id] of queue) {
           if (values.stop?.()) throw new Error("Stopped by operator.");
           if (!ids.includes(id) || !existsSync(configPath)) {
             reports[index] = unavailable(

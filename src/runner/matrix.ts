@@ -69,14 +69,14 @@ export async function runBrowserMatrix(options: MatrixOptions) {
   const { books, suites, concurrency = 1, log: write = () => {} } = options;
   if (!Number.isSafeInteger(concurrency) || concurrency < 1)
     throw new Error("Expected a positive integer for concurrency.");
-  const selected = options.selected ?? Object.keys(suites);
-  const engines =
-    options.engines ??
-    Object.keys(browsers).filter((key): key is Engine => Object.hasOwn(browsers, key));
+  const selected = Array.from(options.selected ?? Object.keys(suites));
+  const engines = options.engines
+    ? Array.from(options.engines)
+    : Object.keys(browsers).filter((key): key is Engine => Object.hasOwn(browsers, key));
   const valid = (names: readonly string[]) =>
     names.length > 0 &&
     new Set(names).size === names.length &&
-    names.every((k) => /^[a-zA-Z][\w-]*$/.test(k));
+    names.every((k) => typeof k === "string" && /^[a-zA-Z][\w-]*$/.test(k));
   if (
     !valid(selected) ||
     !valid(engines) ||
@@ -164,11 +164,11 @@ export async function runBrowserMatrix(options: MatrixOptions) {
         viewMode = "story",
         storyArgs,
       ) => {
-        if (!Object.hasOwn(books, kind)) throw new Error("Unknown Storybook " + kind);
+        const config = books[kind];
+        if (!Object.hasOwn(books, kind) || !config) throw new Error("Unknown Storybook " + kind);
         // Pending metadata requests in WebKit reject on a second navigation.
         if (name === "webkit" && origin)
           await page.waitForLoadState("networkidle", { timeout: 24000 });
-        const config = books[kind];
         // Register the pending server before yielding. Two suites can be
         // the first to open the same book.
         const pending = servers.get(kind) ?? serveStorybook(config.directory, config);
@@ -212,7 +212,9 @@ export async function runBrowserMatrix(options: MatrixOptions) {
         await page.screenshot({ path, animations: "disabled" });
       }
       const tab = name === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
-      await suites[suite]({ page, open, check, capture, engine: name, tab, error, revisions });
+      const run = suites[suite];
+      if (!run) throw new Error("Missing browser suite " + suite);
+      await run({ page, open, check, capture, engine: name, tab, error, revisions });
       options.review?.(suite, [...rows], error);
       if (!rows.length) log("unknown", { reason: "No comparisons completed." });
     } catch (cause) {

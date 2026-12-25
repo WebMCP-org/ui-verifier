@@ -40,7 +40,7 @@ export async function htmlCommand(path: string, args: string[]) {
     for (const name of tokenNames(css)) tokens.add(name);
     postcss.parse(css).walkAtRules("import", (rule) => {
       const match = /^["'](\.{1,2}\/[^"']+\.css)["']/.exec(rule.params);
-      if (!match) throw new Error("Token imports must reference local CSS.");
+      if (!match?.[1]) throw new Error("Token imports must reference local CSS.");
       declarations(resolve(dirname(full), match[1]));
     });
   }

@@ -204,6 +204,7 @@ function verifyOrders() {
   run(consumer, "node", [
     join(pkg, "node_modules/typescript/bin/tsc"),
     "--strict",
+    "--noUncheckedIndexedAccess",
     "--skipLibCheck",
     "--noUncheckedSideEffectImports",
     "--noEmit",

@@ -85,21 +85,18 @@ export function checkMarkup(
   for (const { path: file, text: code, format } of files) {
     if (!include(code)) continue;
     if (format === "html") sample(file, code, 0, code);
-    if (format === "markdown") {
-      for (const match of code.matchAll(
-        /^(\x60{3}html[ \t]*\r?\n)([\s\S]*?)^\x60{3}[ \t]*\r?$/gm,
-      )) {
-        if (include(match[2])) sample(file, code, match.index + match[1].length, match[2]);
-      }
-    }
-    if (format === "jsdoc") {
-      // Keep the leading comment width for diagnostics in the author's source.
-      for (const match of code.matchAll(
-        /^([ \t]*\* +```html[ \t]*\r?\n)([\s\S]*?)^[ \t]*\* +```[ \t]*\r?$/gm,
-      )) {
-        if (!include(match[2]) || match[2].includes("*/")) continue;
-        const html = match[2].replace(/^([ \t]*)\*/gm, "$1 ");
-        sample(file, code, match.index + match[1].length, html);
+    if (format === "markdown" || format === "jsdoc") {
+      const fence =
+        format === "markdown"
+          ? /^(\x60{3}html[ \t]*\r?\n)([\s\S]*?)^\x60{3}[ \t]*\r?$/gm
+          : /^([ \t]*\* +\x60{3}html[ \t]*\r?\n)([\s\S]*?)^[ \t]*\* +\x60{3}[ \t]*\r?$/gm;
+      for (const match of code.matchAll(fence)) {
+        const [, opening, body] = match;
+        if (!opening || body === undefined) throw new Error("Missing HTML example capture.");
+        if (!include(body) || (format === "jsdoc" && body.includes("*/"))) continue;
+        // Preserve comment width so diagnostics refer to the author's columns.
+        const html = format === "jsdoc" ? body.replace(/^([ \t]*)\*/gm, "$1 ") : body;
+        sample(file, code, match.index + opening.length, html);
       }
     }
 

@@ -58,6 +58,11 @@ async function bootstrapStacks(browser: Browser, url: URL, timeout: number) {
   }
 }
 
+function firstLine(message: string, limit: number) {
+  const end = message.indexOf("\n");
+  return message.slice(0, end < 0 ? limit : Math.min(end, limit));
+}
+
 /** Review the initial frame without autoplay, an addon or a particular renderer.
  * Keep index order and make every rendering gap explicit. */
 export async function reviewStories({
@@ -97,85 +102,86 @@ export async function reviewStories({
     throw new Error("No stories matched" + (filter ? " " + JSON.stringify(filter) : "") + ".");
   const blockingWorkers = !!localOnly || context?.serviceWorkers === "block";
   const reports: ReviewedStory[] = [];
-  let next = 0;
-  async function worker(browser: Browser, end: number, bootstrap: ReadonlySet<string>) {
-    while (next < end) {
-      const index = next++;
-      const { id } = stories[index];
-      const frame = new URL("iframe.html", base);
-      frame.search = new URLSearchParams({ id, viewMode: "story", embed: "true" }).toString();
-      const page = await browser.newPage({
-        viewport: { width: 1440, height: 900 },
-        ...context,
-        ...(localOnly && { serviceWorkers: "block" as const }),
-      });
-      const errors: StartupError[] = [];
-      page.on("pageerror", (e) => {
-        const current: StartupError = {
-          source:
-            e.name === "SecurityError" && e.stack && bootstrap.has(e.stack) ? "bootstrap" : "page",
-          message: e.message.split("\n")[0].slice(0, 200),
-        };
-        if (!errors.some((v) => v.message === current.message && v.source === current.source))
-          errors.push(current);
-      });
-      try {
-        if (localOnly)
-          await page
-            .context()
-            .route("**/*", (route) =>
-              isPreviewRequest(route.request().url(), base.origin)
-                ? route.continue()
-                : route.abort(),
-            );
-        if (fixedTime) await page.clock.setFixedTime(fixedTime);
-        const response = await page.goto(frame.href, { waitUntil: "domcontentloaded", timeout });
-        if (!response?.ok()) throw new Error("Story request failed, HTTP " + response?.status());
-        const error = page.locator("body.sb-show-errordisplay");
-        const checkDisplay = async () => {
-          const reason = await error.evaluateAll(([body]) =>
-            body
-              ? body.querySelector(".sb-errordisplay #error-message")?.textContent?.trim() ||
-                "Storybook could not render this story."
-              : null,
+  async function review(
+    browser: Browser,
+    id: string,
+    bootstrap: ReadonlySet<string>,
+  ): Promise<ReviewedStory> {
+    const frame = new URL("iframe.html", base);
+    frame.search = new URLSearchParams({ id, viewMode: "story", embed: "true" }).toString();
+    const page = await browser.newPage({
+      viewport: { width: 1440, height: 900 },
+      ...context,
+      ...(localOnly && { serviceWorkers: "block" as const }),
+    });
+    const errors: StartupError[] = [];
+    page.on("pageerror", (e) => {
+      const current: StartupError = {
+        source:
+          e.name === "SecurityError" && e.stack && bootstrap.has(e.stack) ? "bootstrap" : "page",
+        message: firstLine(e.message, 200),
+      };
+      if (!errors.some((v) => v.message === current.message && v.source === current.source))
+        errors.push(current);
+    });
+    try {
+      if (localOnly)
+        await page
+          .context()
+          .route("**/*", (route) =>
+            isPreviewRequest(route.request().url(), base.origin) ? route.continue() : route.abort(),
           );
-          if (reason) throw new Error(reason);
-        };
-        await page.locator(readySelector).or(error).first().waitFor({ state: "attached", timeout });
-        await checkDisplay();
-        await page.waitForFunction(() => document.fonts.status === "loaded", undefined, {
-          timeout,
-        });
-        if (settleMs) await page.waitForTimeout(settleMs);
-        await checkDisplay();
-        const observation = await page.evaluate(scanRendered, scan ?? {});
-        await onRendered?.(page, id);
-        reports[index] = { id, status: "rendered", observation, errors };
-      } catch (error) {
-        reports[index] = {
-          id,
-          errors,
-          status: "skipped",
-          reason: String(error).split("\n")[0].slice(0, 160),
-        };
-      } finally {
-        await page.close();
-      }
+      if (fixedTime) await page.clock.setFixedTime(fixedTime);
+      const response = await page.goto(frame.href, { waitUntil: "domcontentloaded", timeout });
+      if (!response?.ok()) throw new Error("Story request failed, HTTP " + response?.status());
+      const error = page.locator("body.sb-show-errordisplay");
+      const checkDisplay = async () => {
+        const reason = await error.evaluateAll(([body]) =>
+          body
+            ? body.querySelector(".sb-errordisplay #error-message")?.textContent?.trim() ||
+              "Storybook could not render this story."
+            : null,
+        );
+        if (reason) throw new Error(reason);
+      };
+      await page.locator(readySelector).or(error).first().waitFor({ state: "attached", timeout });
+      await checkDisplay();
+      await page.waitForFunction(() => document.fonts.status === "loaded", undefined, {
+        timeout,
+      });
+      if (settleMs) await page.waitForTimeout(settleMs);
+      await checkDisplay();
+      const observation = await page.evaluate(scanRendered, scan ?? {});
+      await onRendered?.(page, id);
+      return { id, status: "rendered", observation, errors };
+    } catch (error) {
+      return {
+        id,
+        errors,
+        status: "skipped",
+        reason: firstLine(String(error), 160),
+      };
+    } finally {
+      await page.close();
     }
   }
-  while (next < stories.length) {
-    // WebKit on macOS can stop creating fresh contexts in long runs.
-    // Rotate the process between batches without reusing a story's page.
-    const end = engine === "webkit" ? Math.min(next + 32, stories.length) : stories.length;
+
+  // WebKit on macOS can stop creating fresh contexts in long runs.
+  // Rotate between batches without reusing a story's page.
+  const batchSize = engine === "webkit" ? 32 : stories.length;
+  for (let start = 0; start < stories.length; start += batchSize) {
+    const batch = stories.slice(start, start + batchSize);
     await withBrowser(engine, launchOptions, async (browser) => {
       const bootstrap = blockingWorkers
         ? await bootstrapStacks(browser, new URL("iframe.html", base), timeout)
         : new Set<string>();
-      await Promise.all(
-        Array.from({ length: Math.min(end - next, concurrency) }, () =>
-          worker(browser, end, bootstrap),
-        ),
-      );
+      const queue = batch.entries();
+      async function worker() {
+        for (const [offset, { id }] of queue) {
+          reports[start + offset] = await review(browser, id, bootstrap);
+        }
+      }
+      await Promise.all(Array.from({ length: Math.min(batch.length, concurrency) }, worker));
     });
   }
   return reports;

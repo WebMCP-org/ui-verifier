@@ -48,8 +48,10 @@ export async function captureHttp(
     requests.push(request.clone());
     return response.clone();
   });
-  if (requests.length !== 1) throw new Error("The fixture must call the transport exactly once.");
-  return { id, transport: "http", request: await requests[0].json(), response: mock };
+  const [request] = requests;
+  if (!request || requests.length !== 1)
+    throw new Error("The fixture must call the transport exactly once.");
+  return { id, transport: "http", request: await request.json(), response: mock };
 }
 
 function record(value: unknown): value is Record<string, unknown> {

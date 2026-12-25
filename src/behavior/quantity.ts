@@ -161,7 +161,7 @@ export async function replayQuantity(
   const steps: Action[] = [];
   let expected = goal(initial(), "reset");
   const findings = new Map<string, Finding>();
-  const checks: Record<string, number> = { FC01: 0, FC02: 0, FC03: 0, WR02: 0 };
+  const checks = { FC01: 0, FC02: 0, FC03: 0, WR02: 0 };
   let unavailable = false;
   try {
     await driver.start();
@@ -176,7 +176,7 @@ export async function replayQuantity(
         unavailable = true;
         break;
       }
-      function observe(ruleId: string, ok: boolean, description: string) {
+      function observe(ruleId: keyof typeof checks, ok: boolean, description: string) {
         checks[ruleId]++;
         if (ok || findings.has(ruleId)) return;
         const entries = expected.disabled ? [] : [String(expected.quantity)];
