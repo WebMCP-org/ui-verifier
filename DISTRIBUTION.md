@@ -14,7 +14,7 @@ The package artifact `ui-verifier-<commit>` lasts 90 days. The [Orders preview](
 
 Run `vp run test:consumer` to build and exercise a local preview. To replay a trusted download at its source commit, run `node tests/pack.mjs /path/to/ui-verifier.tgz`. The consumer check runs the package’s code.
 
-[Verify](.github/workflows/ci.yml) packs once. It checks the files, dependencies and package metadata in that archive, installs it outside the repository, and runs the CLI, Vitest reporter and both Storybooks. The API check without optional UI peers also runs on the minimum Node version and Node 26. The browser checks use the [repository pin](.node-version).
+[Verify](.github/workflows/ci.yml) packs once. It checks the files, dependencies and package metadata in that archive, installs it outside the repository, and runs the CLI, Vitest reporter and both Storybooks. The API check without optional UI peers also runs on the minimum Node version and Node 26. The browser checks use the [repository pin](.node-version). CI checks both the development lockfile and the lockfile included in the download for high and critical advisories before saving artifacts.
 
 ## Registry releases
 

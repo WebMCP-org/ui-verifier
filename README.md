@@ -6,14 +6,16 @@ Use the Storybook panel during development and the same checks against a static 
 
 ## Try a known failure
 
-Download **ui-verifier-preview** from a successful [Verify run](https://github.com/WebMCP-org/ui-verifier/actions/workflows/ci.yml) and [run Orders](https://github.com/WebMCP-org/ui-verifier/blob/main/examples/README.md). The example includes a broken and repaired implementation in React and native custom elements. Both run on stock Vite. The same archive supplies the package used below.
+Download **ui-verifier-preview** from a successful [Verify run on main](https://github.com/WebMCP-org/ui-verifier/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush) and [run Orders](https://github.com/WebMCP-org/ui-verifier/blob/main/examples/README.md). The example includes a broken and repaired implementation in React and native custom elements. Both run on stock Vite. The same archive supplies the package used below.
 
 ## Add it to your project
 
-The package is private. Use Node 24.11 or newer. For the addon use Storybook 11.1 with the Vite builder. The browser runner uses Playwright. HTML, service and policy checks can run without a browser or UI framework.
+The package is private. For a new install or upgrade, use the [verified package and checksum](https://github.com/WebMCP-org/ui-verifier/blob/main/DISTRIBUTION.md) in the run summary. Use Node 24.11 or newer. For the addon use Storybook 11.1 with the Vite builder. The browser runner uses Playwright. HTML, service and policy checks can run without a browser or UI framework.
+
+After installing the package, add the browser runner if you need it.
 
 ```sh
-pnpm add -D ./ui-verifier.tgz playwright@1.61.1
+pnpm add -D playwright@1.61.1
 pnpm exec playwright install chromium
 ```
 
@@ -40,6 +42,8 @@ Substitute your story ID. Standard browser checks run automatically. For an inte
 A formula covers the supported syntax and declared variables. A model covers reachable states in the supplied transition system. Browser evidence covers the scenarios actually observed. Unsupported or missing evidence can yield `unknown`. Only the [policy](docs/evidence.md#policy-and-ci) decides which results block CI.
 
 ## Working on the verifier
+
+Use the [Vite+ CLI](https://viteplus.dev/guide/global-cli) and the pnpm version in `package.json`. CI pins the CLI separately so its bundled Vitest stays outside the reporter project.
 
 ```sh
 vp install --frozen-lockfile --ignore-scripts
