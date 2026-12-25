@@ -22,17 +22,25 @@ export interface RenderedComposition extends Composition {
 export function readParts(root: Element, contract: RenderedComposition) {
   const names = [...new Set(contract.parts.map(({ part }) => part))];
   const parts: Placement[] = [];
+  const selectors = new Map<string, string>();
   for (const name of names) {
-    if (!Object.hasOwn(contract.selectors, name) || !contract.selectors[name]?.trim())
+    const selector = contract.selectors[name];
+    if (
+      !Object.hasOwn(contract.selectors, name) ||
+      typeof selector !== "string" ||
+      !selector.trim()
+    )
       return { reason: "Missing selector for " + name + "." };
-    root.matches(contract.selectors[name]);
+    root.matches(selector);
+    selectors.set(name, selector);
   }
   const open = new Set(contract.openRoots);
   for (const name of open)
-    if (!names.includes(name)) throw new Error("Unknown shadow host " + name + ".");
+    if (!selectors.has(name)) throw new Error("Unknown shadow host " + name + ".");
   let reason: string | undefined;
   function visit(node: Element, owner?: string, slot?: string) {
-    const matching = names.filter((name) => node.matches(contract.selectors[name]));
+    const matching: string[] = [];
+    for (const [name, selector] of selectors) if (node.matches(selector)) matching.push(name);
     if (matching.length > 1) throw new Error("Selectors overlap for " + matching.join(", ") + ".");
     const [part] = matching;
     if (part) {

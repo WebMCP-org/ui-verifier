@@ -83,19 +83,21 @@ function difference(
   for (const name of names) {
     const target = expected.find(({ part }) => part === name);
     const found = observed.filter(({ part }) => part === name);
-    if (!target && !found.length) continue;
+    const [first, duplicate] = found;
+    if (!target && !first) continue;
     if (
       target &&
-      found.length === 1 &&
-      target.owner === found[0].owner &&
-      (target.slot ?? "children") === (found[0].slot ?? "children")
+      first &&
+      !duplicate &&
+      target.owner === first.owner &&
+      (target.slot ?? "children") === (first.slot ?? "children")
     )
       continue;
     return {
       part: name,
       expected: target ? [address(target)] : [],
       observed: found.map(address),
-      source: (found[1] ?? found[0])?.source,
+      source: (duplicate ?? first)?.source,
     };
   }
 }

@@ -6,17 +6,12 @@ import {
   type LocatedPart,
 } from "./placement.ts";
 import type { Finding } from "../policy/report.ts";
-import { parseTsx } from "../react/parse.ts";
+import { parseTsx, requireSyntax, singleNode, Unsupported, type Resolve } from "../tsx.ts";
 
 export interface JsxComposition extends SourceComposition {
   /** The named, top-level function or arrow returning the JSX. */
   component: string;
   maxCases?: number;
-}
-
-class Unsupported extends Error {}
-function requireSyntax(value: unknown, reason: string): asserts value {
-  if (!value) throw new Unsupported(reason);
 }
 
 function unwrap(node: ts.Expression) {
@@ -42,8 +37,7 @@ function componentBody(file: ts.SourceFile, name: string) {
       if (ts.isArrowFunction(value) || ts.isFunctionExpression(value)) bodies.push(value.body);
     }
   }
-  requireSyntax(bodies.length === 1, "Choose one top-level function or arrow named " + name + ".");
-  return bodies[0];
+  return singleNode(bodies, "Choose one top-level function or arrow named " + name + ".");
 }
 
 type Facts = Readonly<Record<string, boolean>>;
@@ -80,7 +74,7 @@ function condition(expr: ts.Expression, truth: boolean, facts: Facts): Facts | n
 
 type Body = {
   source: ts.SourceFile;
-  declaration: (node: ts.Identifier) => ts.Declaration | undefined;
+  declaration: Resolve;
 };
 type Parent = { owner?: string; slot?: string };
 
@@ -308,8 +302,9 @@ function project({ source, declaration }: Body, component: string, contract?: Js
         "Use an early return or a conditional expression.",
       );
       const arm = statement.thenStatement;
-      const branch = ts.isBlock(arm) && arm.statements.length === 1 ? arm.statements[0] : arm;
-      requireSyntax(ts.isReturnStatement(branch), "Expected a single guarded return.");
+      const reason = "Expected a single guarded return.";
+      const branch = ts.isBlock(arm) ? singleNode(arm.statements, reason) : arm;
+      requireSyntax(ts.isReturnStatement(branch), reason);
       if (branch.expression)
         visit(branch.expression, {}, condition(statement.expression, true, facts));
       facts = condition(statement.expression, false, facts);

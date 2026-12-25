@@ -1,5 +1,6 @@
 {
   "$schema": "./node_modules/fallow/schema.json",
+  "ignorePatterns": ["artifacts/**"],
   "entry": [
     "src/storybook/manager.tsx",
     "src/storybook/preview.ts",
@@ -15,7 +16,10 @@
     "zones": [
       {
         "name": "checks",
-        "patterns": ["src/{behavior,browser,composition,markup,performance,policy,react}/**"]
+        "patterns": [
+          "src/{behavior,browser,composition,markup,performance,policy,react}/**",
+          "src/tsx.ts"
+        ]
       },
       {
         "name": "storybook",

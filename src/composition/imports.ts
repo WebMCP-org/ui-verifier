@@ -1,5 +1,5 @@
 import ts from "typescript";
-import { parseTsx } from "../react/parse.ts";
+import { parseTsx } from "../tsx.ts";
 
 export interface JsxUse {
   module: string;
