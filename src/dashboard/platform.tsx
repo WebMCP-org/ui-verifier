@@ -85,7 +85,7 @@ export function Platform({ data }: { data: Health }) {
           </tbody>
         </table>
         <p className="health-note">
-          Open Browsers under Verification for individual checks, story links and replay commands.
+          Open Browsers under Test results for individual checks, story links and replay commands.
         </p>
       </details>
     </section>
@@ -215,8 +215,8 @@ export function Scans({ data }: { data: Health }) {
         </MetricsTable>
       </div>
       <p className="health-note">
-        The review total counts current failures and errors once per story. It excludes intentional
-        counterexamples and includes experimental checks. Last scan{" "}
+        The summary groups current findings by check and counts each story once per group. It leaves
+        out intentional counterexamples. Last scan{" "}
         {date(
           samples
             .map((s) => s.capturedAt)

@@ -33,7 +33,7 @@ export function MarkupSummary({ report }: { report: MarkupReport | null }) {
       <Coverage report={report} />
       {report && (
         <p className="health-note">
-          Open Markup under Verification for source locations and links to stories.
+          Open Markup under Test results for source locations and links to stories.
         </p>
       )}
     </section>

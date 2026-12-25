@@ -71,7 +71,11 @@ export function Verification(props: Inspect) {
         <Scans data={data} />
         <Platform data={data} />
       </div>
-      <h2>Verification details</h2>
+      <h2>Find a check</h2>
+      <p>
+        Open a finding to see what happened and which story to try. Unknown means a check couldn’t
+        decide. Errors mean it couldn’t finish.
+      </p>
       <div className="health-controls">
         <Filter label={current.filter} query={query} set={set} />
         <Options

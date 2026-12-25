@@ -44,14 +44,15 @@ export function LocalDistribution({ data }: { data: Health }) {
   });
   return (
     <section>
-      <h2>Local properties</h2>
+      <h2>Local CSS variables</h2>
       <p className="health-note">
-        Custom properties per stylesheet, excluding shared tokens and recipe hooks.
+        Each row counts files with that many local variables. Check the files with the most
+        variables for styles other components could share.
       </p>
       <Breakdown label="Stylesheets by local property count" rows={rows} />
       <p className="health-note">
         {files.filter((f) => f.custom.length > 0).length} of {files.length} stylesheets define local
-        properties.
+        variables.
       </p>
     </section>
   );
@@ -63,8 +64,11 @@ export function Coverage({ data }: { data: Health }) {
   const groups = groupBy(stories, coverageGroup ?? ((s) => s.title.replace(/\/.*/, "")));
   return (
     <section>
-      <h2>Interaction coverage</h2>
-      <p className="health-note">Stories with a play function, including inherited interactions.</p>
+      <h2>Interaction examples by group</h2>
+      <p className="health-note">
+        How many stories can play through an interaction, including steps inherited from a shared
+        example.
+      </p>
       <Breakdown
         wide
         label="Stories with play functions by group"
@@ -77,7 +81,8 @@ export function Coverage({ data }: { data: Health }) {
       />
       <p className="health-note">
         {number(played.filter((s) => s.assertion).length)} of {number(played.length)} play functions
-        contain a direct check. See Stories for delegated checks and control wiring.
+        contain a direct check. Open Stories to see which examples rely on a helper or have no
+        checks.
       </p>
     </section>
   );
@@ -109,7 +114,7 @@ export function PackageStyles({ data }: { data: Health }) {
         ))}
       </MetricsTable>
       <p className="health-note">
-        Search a package name in Tokens or Reuse to see the source. Shared token definitions are
+        Search a package name in Styles or Reuse to see the source. Shared token definitions are
         excluded. Compare packages with similar responsibilities.
       </p>
     </section>

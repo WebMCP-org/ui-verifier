@@ -23,7 +23,11 @@ export function Tokens({ data }: { data: Health }) {
   );
   return (
     <>
-      <h2>Token use</h2>
+      <h2>Shared and local styles</h2>
+      <p>
+        A token gives a name to a shared value such as a color or spacing. Start with a file and
+        look for repeated values you can replace with an existing token.
+      </p>
       <p>
         {recipeProperties.length} recipe properties and {sharedProperties.length} other cross-file
         names are counted separately. A local property is counted once per file. Shadow roots can
