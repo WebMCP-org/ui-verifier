@@ -141,6 +141,58 @@ await test("layout checks work without a token library and reject ambiguous or i
   );
 });
 
+await test("equal dimensions can name distinct layout roles on disjoint properties", () => {
+  const rail = {
+    token: "--rail",
+    lengths: ["16rem"],
+    severity: "review",
+    properties: ["inline-size", "grid-template-columns"],
+  };
+  const height = {
+    token: "--preview",
+    lengths: ["16.0REM"],
+    severity: "violation",
+    properties: ["max-block-size"],
+  };
+  const file = source(
+    "frame.css",
+    `
+    .row { grid-template-columns: minmax(16rem, 1fr) auto }
+    .rail { INLINE-SIZE: 16rem }
+    .preview { max-block-size: 16rem }
+    .list { min-block-size: 16rem; padding:16rem }
+  `,
+  );
+  for (const lengths of [
+    [rail, height],
+    [height, rail],
+  ]) {
+    const hits = layoutInventory([file], { lengths }).findings.filter(
+      (f) => f.rule === "layout-literal",
+    );
+    assert.deepEqual(
+      hits.map(({ line, message, severity }) => [line, message.match(/--\w+/)?.[0], severity]),
+      [
+        [2, "--rail", "review"],
+        [3, "--rail", "review"],
+        [4, "--preview", "violation"],
+      ],
+    );
+  }
+  for (const properties of [undefined, ["inline-size", "max-block-size"]]) {
+    assert.throws(
+      () => layoutInventory([], { lengths: [rail, { ...height, properties }] }),
+      /Ambiguous layout dimension/,
+    );
+  }
+  for (const properties of [[], ["inline-szie"]]) {
+    assert.throws(
+      () => layoutInventory([], { lengths: [{ ...height, properties }] }),
+      /Expected layout properties/,
+    );
+  }
+});
+
 await test("literal JSX frames use the same track and viewport checks as stylesheets", () => {
   const file = source(
     "Cart.tsx",

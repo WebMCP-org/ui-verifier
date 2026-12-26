@@ -227,6 +227,41 @@ function fillRule(node: postcss.Rule, name: string, recipe: string, report: Repo
   }
 }
 
+const isLayoutProperty = (prop: string) =>
+  grid.test(prop) || length.test(prop) || size.test(prop) || inset.test(prop);
+
+type LayoutLength = NonNullable<LayoutOptions["lengths"]>[number];
+
+/** A 16rem rail and a 16rem height cap can have unrelated owners. Resolve the
+ * dimension and property together, and reject overlapping roles before scanning. */
+function lengthLookup(rules: readonly LayoutLength[] = []) {
+  const index = new Map<string, LayoutLength[]>();
+  for (const { properties, ...rule } of rules) {
+    const scope = properties?.map((prop) => prop.trim().toLowerCase());
+    if (scope && (!scope.length || scope.some((prop) => !isLayoutProperty(prop)))) {
+      throw new Error("Expected layout properties for " + rule.token);
+    }
+    for (const raw of rule.lengths) {
+      const key = singleLength(raw);
+      if (!key) throw new Error("Expected a CSS dimension for " + rule.token);
+      const candidates = index.get(key) ?? [];
+      const prior = candidates.find(
+        (other) =>
+          other.token !== rule.token &&
+          (!scope || !other.properties || other.properties.some((prop) => scope.includes(prop))),
+      );
+      if (prior)
+        throw new Error(
+          "Ambiguous layout dimension " + key + " for " + prior.token + " and " + rule.token,
+        );
+      candidates.push({ ...rule, properties: scope });
+      index.set(key, candidates);
+    }
+  }
+  return (value: string, prop: string) =>
+    index.get(value)?.findLast((rule) => !rule.properties || rule.properties.includes(prop));
+}
+
 export function prepareLayoutCss(
   files: readonly Source[],
   options: LayoutOptions,
@@ -241,18 +276,7 @@ export function prepareLayoutCss(
     const source = files.find((f) => f.path === path) ?? { path, text: "" };
     drift = checkBreakpoint(source, point, reporter(source));
   }
-  const lengths = new Map<string, NonNullable<LayoutOptions["lengths"]>[number]>();
-  for (const spec of options.lengths ?? [])
-    for (const raw of spec.lengths) {
-      const key = singleLength(raw);
-      if (!key) throw new Error("Expected a CSS dimension for " + spec.token);
-      const prior = lengths.get(key);
-      if (prior && prior.token !== spec.token)
-        throw new Error(
-          "Ambiguous layout dimension " + key + " for " + prior.token + " and " + spec.token,
-        );
-      lengths.set(key, spec);
-    }
+  const findLength = lengthLookup(options.lengths);
   return function auditCss(
     file: Source,
     css: string,
@@ -294,12 +318,12 @@ export function prepareLayoutCss(
       const raw = node.raws.value?.raw ?? node.value;
       const tokens = layoutValue(prop, raw, options.trackFill, line, report);
       const excerpt = prop + ": " + node.value;
-      const layout = grid.test(prop) || length.test(prop) || size.test(prop) || inset.test(prop);
+      const layout = isLayoutProperty(prop);
       for (const token of tokens) {
         const value = dimension(token);
         if (!value) continue;
         if (!layout) continue;
-        const spec = lengths.get(value);
+        const spec = findLength(value, prop);
         if (spec && !note.includes(spec.token))
           report(
             // Two tracks can use the same length on different lines of a declaration.
