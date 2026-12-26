@@ -38,7 +38,13 @@ export interface LayoutOptions {
   include?: (file: Source) => boolean;
   /** Name of the token for a shrinkable one-fraction grid track. */
   trackFill?: string;
-  lengths?: readonly { token: string; lengths: readonly string[]; severity: Severity }[];
+  lengths?: readonly {
+    token: string;
+    lengths: readonly string[];
+    severity: Severity;
+    /** CSS layout properties eligible for this role. Omit to consider every layout property. */
+    properties?: readonly string[];
+  }[];
   /** Container conditions cannot refer to the CSS variable directly. */
   breakpoint?: { token: string; value: string; definitionPath?: string };
   /** Numeric widths and sizes that must name their corresponding CSS variable. */
