@@ -1,6 +1,6 @@
 {
   "name": "@mcp-b/ui-verifier",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "private": true,
   "description": "Local UI verification for Storybook, source files, HTML and CI.",
   "license": "MIT",
@@ -78,6 +78,7 @@
     "./runner/delivery": "./dist/runner/delivery.js",
     "./runner/keyboard": "./dist/runner/keyboard.js",
     "./runner/matrix": "./dist/runner/matrix.js",
+    "./runner/shards": "./dist/runner/shards.js",
     "./runner/preview-server": "./dist/runner/preview-server.js",
     "./runner/rendered": "./dist/runner/rendered.js",
     "./runner/review": "./dist/runner/review.js",

@@ -32,6 +32,23 @@ Suites run one at a time by default. Set `concurrency: 2` for independent headle
 
 Omit `engines` to run Chromium, Firefox and WebKit. Use `launchOptions(engine)` for [Playwright launch settings](https://playwright.dev/docs/api/class-browsertype#browser-type-launch) shared by all suites on that engine. Use `context(engine, suite)` for page settings such as touch input or locale. The [packed example](https://github.com/WebMCP-org/ui-verifier/blob/main/tests/consumer/check-health.mjs) also uses the standalone preview server, inventory and scorecard.
 
+### Split slow suites across jobs
+
+Read `report.timings` after a matrix run. Each entry contains `browser`, `suite` and `durationMs`. It measures a single suite from opening its browser context through cleanup. A worker can overlap another, so use CI start and finish times for the overall wait. A suite that never started has no duration.
+
+Use a recent successful run to estimate the cost of each suite. Share the same estimates and suite list across workers. This example starts with four suites and two workers. Use the first group on one worker and the second on the other.
+
+```js
+import { shardSuites } from "@mcp-b/ui-verifier/runner/shards";
+
+const names = ["checkout", "filters", "cart", "search"];
+const milliseconds = { checkout: 9000, filters: 1000, cart: 4000, search: 4000 };
+const groups = shardSuites(names, 2, (name) => milliseconds[name] ?? 1000);
+// [["checkout"], ["cart", "search", "filters"]]
+```
+
+Pass one group as `selected` to `runBrowserMatrix`. Use distinct output files and include them all in [the health report](health.md). The splitter places the longest remaining suite with the least loaded group. Ties use the suite name, so registration order cannot change which worker owns a test. Estimates must be finite and nonnegative. Call the splitter separately for browsers with different performance profiles.
+
 ### Check a required control before input
 
 An automated tap can scroll a clipped control into view. In a Playwright suite, sample its position first. This also works on a page without the addon.

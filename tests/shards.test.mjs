@@ -4,6 +4,27 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { runShard, selectShards } from "../src/vitest/shards.ts";
+import { shardSuites } from "../src/runner/shards.ts";
+
+await test("independent CI jobs agree on whole suites, including tied and zero durations", () => {
+  const costs = { layout: 9, focus: 1, forms: 3, dialog: 3, search: 2, menu: 0 };
+  const suites = Object.keys(costs);
+  const estimate = (name) => costs[name];
+  const jobs = shardSuites(suites, 2, estimate);
+  assert.deepEqual(jobs, shardSuites(suites.toReversed(), 2, estimate));
+  assert.deepEqual(jobs.flat().sort(), suites.toSorted());
+  assert.deepEqual(
+    jobs.map((job) => job.reduce((ms, name) => ms + estimate(name), 0)),
+    [9, 9],
+  );
+  assert.deepEqual(
+    shardSuites(suites, 3, () => 0).map((j) => j.length),
+    [2, 2, 2],
+  );
+  assert.throws(() => shardSuites(suites, 7));
+  assert.throws(() => shardSuites(["x", "x"], 2));
+  for (const cost of [-1, Infinity, NaN]) assert.throws(() => shardSuites(suites, 2, () => cost));
+});
 
 await test("takes the shard count from the workflow and runs one suite process without it", () => {
   assert.deepEqual(selectShards({}), { shardCount: 1, shards: [1] });

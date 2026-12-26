@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { styleInventory as styles } from "../src/health/styles.ts";
 import { storyInventory as stories } from "../src/health/inventory.ts";
-import { browserCoverage, componentResults } from "../src/health/behavior.ts";
+import { browserCoverage, componentResults, suiteTimings } from "../src/health/behavior.ts";
 import { sameViewport } from "../src/health/scorecard.ts";
 import { readEvidence } from "../src/health/evidence.ts";
 import { collectHealth, sourceRevision } from "../src/health/report.ts";
@@ -438,7 +438,7 @@ void test("an interrupted run cannot inherit a green comparison for a browser it
     outcome: "pass",
     label: "Saves the draft",
   }));
-  const write = (name, day, results) =>
+  const write = (name, day, results, timings) =>
     writeFileSync(
       join(dir, name + ".json"),
       JSON.stringify({
@@ -447,21 +447,40 @@ void test("an interrupted run cannot inherit a green comparison for a browser it
         engines: ["chromium", "firefox"],
         selected: ["forms"],
         versions: { chromium: "1", firefox: "2" },
+        timings,
         results,
       }),
     );
-  write("platform", 1, checks);
-  write("cross-browser", 2, checks.slice(0, 1));
+  const timing = (browser, durationMs) => ({ browser, suite: "forms", durationMs });
+  write("platform", 1, checks, [timing("chromium", 25), timing("firefox", 40)]);
+  write("cross-browser", 2, checks.slice(0, 1), [timing("chromium", 0)]);
   const summary = evidence(dir);
   assert.equal(summary.platform.find((r) => r.browser === "chromium").checks[0].outcome, "pass");
   const missed = summary.platform.find((r) => r.browser === "firefox");
   assert.equal(missed.checks[0].outcome, "unknown");
+  assert.equal(missed.durationMs, undefined);
+  assert.equal(summary.platform.find((r) => r.browser === "chromium").durationMs, 0);
   assert.match(missed.checks[0].reason, /finish/);
   write("cross-browser", 3, []);
   assert.deepEqual(
     evidence(dir).platform.map((r) => r.checks[0].outcome),
     ["unknown", "unknown"],
   );
+  const failure = [{ ...checks[0], outcome: "fail" }];
+  const duplicate = timing("chromium", 20);
+  for (const bad of [
+    [duplicate, duplicate],
+    [timing("chromium", -1)],
+    [timing("firefox", 3)],
+    {},
+  ]) {
+    write("cross-browser", 4, failure, bad);
+    const current = evidence(dir);
+    assert.equal(current.problems.length, 1);
+    const latest = current.platform.find((r) => r.browser === "chromium");
+    assert.equal(latest.checks[0].outcome, "fail");
+    assert.equal(latest.durationMs, undefined);
+  }
   write("cross-browser", 4, [{ ...checks[0], suite: "not-requested" }]);
   assert.equal(evidence(dir).problems.length, 1);
 });
@@ -477,9 +496,9 @@ void test("the dashboard keeps stale successes, failed suites and absent engines
   };
   const coverage = browserCoverage(
     [
-      { ...run, suite: "threads" },
-      { ...run, suite: "forms", revisions: { react: "new", web: "old" } },
-      { ...run, suite: "charts", checks: [{ outcome: "fail" }] },
+      { ...run, suite: "threads", durationMs: 0 },
+      { ...run, suite: "forms", durationMs: 1500, revisions: { react: "new", web: "old" } },
+      { ...run, suite: "charts", durationMs: 205, checks: [{ outcome: "fail" }] },
       { ...run, suite: "health", checks: [{ outcome: "unknown" }] },
       { ...run, suite: "layout", browser: "firefox", checks: [{ outcome: "error" }] },
     ],
@@ -488,6 +507,13 @@ void test("the dashboard keeps stale successes, failed suites and absent engines
     plan,
   );
   const [chromium, firefox, webkit] = coverage.totals;
+  assert.deepEqual(
+    suiteTimings(coverage).map((r) => [r.suite, r.state, r.durationMs]),
+    [
+      ["charts", "Failed", 205],
+      ["threads", "Passed", 0],
+    ],
+  );
   assert.equal(coverage.passed, 1);
   assert.equal(chromium.passed, 1);
   assert.equal(chromium.failed, 1);

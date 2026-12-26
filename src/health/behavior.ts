@@ -33,6 +33,7 @@ export function browserCoverage(
         browser,
         engine,
         state,
+        durationMs: state === "Older" ? undefined : run?.durationMs,
         passed: run?.checks.filter((c) => c.outcome === "pass").length ?? 0,
         count: run?.checks.filter((c) => c.outcome === "pass" || c.outcome === "fail").length ?? 0,
       };
@@ -54,6 +55,19 @@ export function browserCoverage(
     checked: current.reduce((n, c) => n + c.count, 0),
     passed: current.reduce((n, c) => n + c.passed, 0),
   };
+}
+
+/** Measured wall time per browser and suite. Parallel runs can overlap. */
+export function suiteTimings(behavior: ReturnType<typeof browserCoverage>) {
+  return behavior.suites
+    .flatMap(({ suite, name, results }) =>
+      results.flatMap(({ browser, engine, state, durationMs }) =>
+        durationMs === undefined || state === "Older" || state === "Missing"
+          ? []
+          : [{ suite, name, browser, engine, state, durationMs }],
+      ),
+    )
+    .sort((a, b) => b.durationMs - a.durationMs);
 }
 
 /**

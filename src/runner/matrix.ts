@@ -111,9 +111,8 @@ export async function runBrowserMatrix(options: MatrixOptions) {
 
   // Publish only finished suites. An interruption must leave unfinished work
   // missing, even when part of a suite has already reported a passing check.
-  const plan: { engine: Engine; suite: string; checks: Check[] }[] = engines.flatMap((engine) =>
-    selected.map((suite) => ({ engine, suite, checks: [] })),
-  );
+  const plan: { engine: Engine; suite: string; checks: Check[]; durationMs?: number }[] =
+    engines.flatMap((engine) => selected.map((suite) => ({ engine, suite, checks: [] })));
   const servers = new Map<string, ReturnType<typeof serveStorybook>>();
   const versions: Record<string, string> = {};
   const revisions: Record<string, string> = {};
@@ -133,9 +132,13 @@ export async function runBrowserMatrix(options: MatrixOptions) {
     versions,
     revisions,
     results: initial,
+    timings: [] as { browser: Engine; suite: string; durationMs: number }[],
   };
   function save() {
     report.results = plan.flatMap((entry) => entry.checks);
+    report.timings = plan.flatMap(({ engine: browser, suite, durationMs }) =>
+      durationMs === undefined ? [] : [{ browser, suite, durationMs }],
+    );
     if (!options.out) return;
     mkdirSync(dirname(options.out), { recursive: true });
     const next = options.out + "." + process.pid + ".tmp";
@@ -260,6 +263,8 @@ export async function runBrowserMatrix(options: MatrixOptions) {
           versions[name] = browser.version();
           for (const job of queue) {
             const { suite } = job;
+            // Measure this context, independently of concurrent suites and queue time.
+            const start = performance.now();
             try {
               job.checks = await exercise(name, browser, suite);
             } catch (cause) {
@@ -267,6 +272,7 @@ export async function runBrowserMatrix(options: MatrixOptions) {
               job.checks = [{ browser: name, suite, outcome: "error", reason: message(cause) }];
               write(name + " " + suite + " " + message(cause));
             }
+            job.durationMs = Math.round(performance.now() - start);
             const passed = job.checks.filter((r) => r.outcome === "pass").length;
             write([name, suite, passed, "of", job.checks.length, "passed"].join(" "));
             save();
