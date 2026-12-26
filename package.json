@@ -1,6 +1,6 @@
 {
   "name": "@mcp-b/ui-verifier",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "private": true,
   "description": "Local UI verification for Storybook, source files, HTML and CI.",
   "license": "MIT",
@@ -135,14 +135,14 @@
     "react-dom": "19.3.0",
     "storybook": "11.1.0",
     "vite": "8.4.5",
-    "vitest": "4.1.12"
+    "vitest": "5.1.2"
   },
   "peerDependencies": {
     "playwright": "^1.61.1",
     "react": ">=18",
     "storybook": "^11.1.0",
     "vite": ">=7",
-    "vitest": "^4.1.11"
+    "vitest": "^5.1.2"
   },
   "peerDependenciesMeta": {
     "playwright": {

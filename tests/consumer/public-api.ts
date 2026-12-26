@@ -1,4 +1,6 @@
 import { createElement } from "react";
+import type { Reporter } from "vitest/node";
+import QualityReporter from "@mcp-b/ui-verifier/vitest/reporter";
 import { storybookReporter } from "@mcp-b/ui-verifier/vitest/storybook";
 import { contrastRatios } from "@mcp-b/ui-verifier/browser/contrast";
 import { proveJsxComposition } from "@mcp-b/ui-verifier/lean/composition";
@@ -39,11 +41,15 @@ settings.apply(settings.initialGlobals, document.documentElement);
 managerConfig({ landing: "health--docs" });
 storyWidth("24rem");
 checkMarkup([{ path: "doc.html", format: "html", text: "<div></div>" }], { contracts: [] });
-storybookReporter({ book: "shop", revision: "test", outputFile: "reports/stories.json" });
+const reporters = [
+  new QualityReporter({ outputFile: "reports/cases.json" }),
+  storybookReporter({ book: "shop", revision: "test", outputFile: "reports/stories.json" }),
+] satisfies Reporter[];
 contrastRatios([{ foreground: "#111", backgrounds: ["#fff", "rgb(0 0 0 / 10%)"] }]);
 sourceStoryDocs({ packageName: "shop", subpaths: ["controls/"] });
 const suites: BrowserSuite[] = [];
-void [
+export const consumer = {
+  reporters,
   proveJsxComposition,
   proveMemo,
   proveQuantityModel,
@@ -65,7 +71,7 @@ void [
   collectHealth,
   ui,
   options,
-];
+};
 
 import { scanRendered, type RenderedOptions } from "@mcp-b/ui-verifier/runner/rendered";
 const review: RenderedOptions = { slots: ["list"] };

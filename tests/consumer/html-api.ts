@@ -12,4 +12,4 @@ const findings: Finding[] = checkHtml("", {
   tokens: tokenNames(""),
 });
 findings.push(checkReferences(document));
-void checkService;
+export const review = { findings, checkService };

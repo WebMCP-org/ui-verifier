@@ -24,8 +24,7 @@ jobs:
           persist-credentials: false
       - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
         with:
-          # The CLI bundles Vitest 5. Keep it outside our Vitest 4 reporter project.
-          version: "1.5.1"
+          version: "1.12.0"
           node-version-file: .node-version
           cache: true
           run-install: |

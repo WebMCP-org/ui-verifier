@@ -99,7 +99,7 @@ For web components, use `auditElements(packageManifest, servedManifest, report.c
 
 ## Compare Vitest runs
 
-The optional [Vitest 4.1 reporter](https://vitest.dev/api/advanced/reporters.html#ontestrunend) records the completion reason and any unhandled errors alongside Vitest's JSON results. Install Vitest in the host project to use it. A project owns its test files, browser setup and case names. For example, a cart can promise that reset clears the submitted quantity. A control can check that the same assertion detects a deliberately stale entry.
+Install Vitest 5.1.2 or later in the 5.x series to use the optional quality reporter. Set a unique `--outputFile` for each run. The reporter adds the [run completion reason and unhandled errors](https://vitest.dev/api/advanced/reporters.html#ontestrunend) to Vitest's JSON assertion results and excludes custom test metadata. A project owns its test files, browser setup and case names. For example, a cart can promise that reset clears the submitted quantity. A control can check that the same assertion detects a deliberately stale entry.
 
 ```sh
 pnpm exec vitest run cart.test.ts --reporter=@mcp-b/ui-verifier/vitest/reporter --outputFile=cases.json
@@ -126,6 +126,6 @@ const current = { ...context, result };
 const { resolved, regressed } = compareBaseline(previous, current, cases);
 ```
 
-Use a fresh output file for every run. Pass the JSON and the process outcome (`code`, `signal` and `timedOut` from `runCommand` in `/vitest/shards`). Store the result alongside `schemaVersion: 1`, a `verifier` map of file names to content hashes, and an `environment` map with browser, platform and runtime details. Keep product sources outside the verifier hash so fixes can be compared. See the [packed example](https://github.com/WebMCP-org/ui-verifier/blob/main/tests/pack.mjs) for a passing, failing and skipped run.
+Use a fresh output file for every run. Pass the JSON and the process outcome (`code`, `signal` and `timedOut` from `runCommand` in `/vitest/shards`). Store the result alongside `schemaVersion: 1`, a `verifier` map of file names to content hashes, and an `environment` map with browser, platform and runtime details. Keep product sources outside the verifier hash so fixes can be compared. See the [packed example](https://github.com/WebMCP-org/ui-verifier/blob/main/tests/pack.mjs) for passing, failing and skipped runs and a run with an unhandled rejection.
 
 A failed product assertion can be compared. A failed verifier control, missing or skipped case, unexpected assertion, duplicate, timeout or unhandled error makes a run incomplete. Comparison rejects either incomplete run and requires matching verifier and environment data. Review a changed test contract before recording a new baseline.
