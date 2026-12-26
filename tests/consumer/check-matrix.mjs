@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { contrastRatios } from "@mcp-b/ui-verifier/browser/contrast";
 import { checkReachability } from "@mcp-b/ui-verifier/browser/controls";
 import { runBrowserMatrix } from "@mcp-b/ui-verifier/runner/matrix";
 import { observeKeyboard, focusDestination } from "@mcp-b/ui-verifier/runner/keyboard";
@@ -35,6 +36,29 @@ export async function checkMatrix(directory, native) {
       reset: async ({ open, check, page }) => {
         await open("shop", "order--repaired");
         await meet(page);
+        const [maximum, selected, translucent, near] = await page.evaluate(contrastRatios, [
+          { foreground: "#fff", backgrounds: ["#000"] },
+          { foreground: "#fff", backgrounds: ["#fff", "rgb(0 0 0 / 50%)"] },
+          { foreground: "rgb(0 0 0 / 50%)", backgrounds: ["#fff"] },
+          { foreground: "#777", backgrounds: ["#fff"] },
+        ]);
+        assert.equal(maximum, 21);
+        assert.ok(selected > 3.9 && selected < 4.1);
+        assert.equal(translucent, selected);
+        assert.ok(near > 4.47 && near < 4.5);
+        await assert.rejects(
+          page.evaluate(contrastRatios, [
+            { foreground: "#000", backgrounds: ["#fff"] },
+            { foreground: "#000", backgrounds: ["transparent"] },
+          ]),
+          /opaque combined background/,
+        );
+        for (const foreground of ["unknown-color", "currentColor", "var(--text)"]) {
+          await assert.rejects(
+            page.evaluate(contrastRatios, [{ foreground, backgrounds: ["#fff"] }]),
+            /color/i,
+          );
+        }
         const increase = page.getByRole("button", { name: "Increase" });
         assert.equal((await increase.evaluate(checkReachability)).outcome, "pass");
         await increase.evaluate((el) => {

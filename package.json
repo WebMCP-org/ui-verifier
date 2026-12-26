@@ -1,6 +1,6 @@
 {
   "name": "@mcp-b/ui-verifier",
-  "version": "0.12.1",
+  "version": "0.13.0",
   "private": true,
   "description": "Local UI verification for Storybook, source files, HTML and CI.",
   "license": "MIT",
@@ -28,6 +28,7 @@
     "./behavior/quantity": "./dist/behavior/quantity.js",
     "./behavior/quantity-dom": "./dist/behavior/quantity-dom.js",
     "./behavior/search": "./dist/behavior/search.js",
+    "./browser/contrast": "./dist/browser/contrast.js",
     "./browser/controls": "./dist/browser/controls.js",
     "./cli": "./dist/cli.js",
     "./composition": "./dist/composition/placement.js",
