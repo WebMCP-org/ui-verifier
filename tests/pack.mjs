@@ -211,6 +211,10 @@ function verifyOrders() {
   ]);
 
   verifyComposition(consumer);
+  if (process.env.UI_VERIFIER_TEST_FIREFOX === "1") {
+    copyCheck(consumer, "check-firefox.mjs");
+    console.log(run(consumer, "node", ["check-firefox.mjs"]).trim());
+  }
   if (process.env.UI_VERIFIER_TEST_LEAN === "1") {
     copyCheck(consumer, "check-lean.mjs");
     console.log(run(consumer, "node", ["prove.mjs"]).trim());

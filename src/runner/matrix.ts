@@ -47,7 +47,7 @@ export interface MatrixOptions {
   books: Record<string, PreviewOptions & { directory: string; revision?: string }>;
   suites: Record<string, BrowserSuite>;
   selected?: readonly string[];
-  /** Number of concurrent headless suites. Headed windows share focus and always run in series. */
+  /** Number of concurrent headless suites. Firefox uses one process per worker. Headed suites run in series. */
   concurrency?: number;
   engines?: readonly Engine[];
   /** Playwright process settings, for example headed Firefox under Xvfb. */
@@ -62,6 +62,29 @@ export interface MatrixOptions {
 }
 const message = (error: unknown) =>
   (error instanceof Error ? error.message : String(error)).slice(0, 350);
+
+async function runWorkers(
+  engine: Engine,
+  launch: LaunchOptions | undefined,
+  count: number,
+  worker: (browser: Browser) => Promise<void>,
+) {
+  if (engine !== "firefox" || count === 1) {
+    await withBrowser(engine, launch, (browser) =>
+      Promise.all(Array.from({ length: count }, () => worker(browser))),
+    );
+    return;
+  }
+
+  // Firefox shares active pointer capture across contexts in one process.
+  // A click in a sibling page can release a drag before its own pointerup.
+  // Keep each worker's browser alive for its whole share of the queue.
+  const results = await Promise.allSettled(
+    Array.from({ length: count }, () => withBrowser(engine, launch, worker)),
+  );
+  // Never close the shared preview or finish the report while peers are busy.
+  for (const result of results) if (result.status === "rejected") throw result.reason;
+}
 
 /** Run independent suites against static previews. Persist the selection before
  * launching any engine so an interrupted rerun cannot inherit a stale pass. */
@@ -232,25 +255,22 @@ export async function runBrowserMatrix(options: MatrixOptions) {
         // A new window on the same display can steal focus or move the
         // pointer mid-gesture even when each suite has its own context.
         const workers = launch?.headless === false ? 1 : Math.min(jobs.length, concurrency);
-        await withBrowser(name, launch, async (browser) => {
+        const queue = jobs.values();
+        await runWorkers(name, launch, workers, async (browser) => {
           versions[name] = browser.version();
-          const queue = jobs.values();
-          async function worker() {
-            for (const job of queue) {
-              const { suite } = job;
-              try {
-                job.checks = await exercise(name, browser, suite);
-              } catch (cause) {
-                // A context can fail to open without invalidating a sibling.
-                job.checks = [{ browser: name, suite, outcome: "error", reason: message(cause) }];
-                write(name + " " + suite + " " + message(cause));
-              }
-              const passed = job.checks.filter((r) => r.outcome === "pass").length;
-              write([name, suite, passed, "of", job.checks.length, "passed"].join(" "));
-              save();
+          for (const job of queue) {
+            const { suite } = job;
+            try {
+              job.checks = await exercise(name, browser, suite);
+            } catch (cause) {
+              // A context can fail to open without invalidating a sibling.
+              job.checks = [{ browser: name, suite, outcome: "error", reason: message(cause) }];
+              write(name + " " + suite + " " + message(cause));
             }
+            const passed = job.checks.filter((r) => r.outcome === "pass").length;
+            write([name, suite, passed, "of", job.checks.length, "passed"].join(" "));
+            save();
           }
-          await Promise.all(Array.from({ length: workers }, worker));
         });
       } catch (error) {
         const reason = message(error).split("\n")[0];
