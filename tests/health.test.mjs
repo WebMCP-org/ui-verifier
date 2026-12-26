@@ -9,6 +9,7 @@ import { browserCoverage, componentResults } from "../src/health/behavior.ts";
 import { sameViewport } from "../src/health/scorecard.ts";
 import { readEvidence } from "../src/health/evidence.ts";
 import { collectHealth, sourceRevision } from "../src/health/report.ts";
+import { hasCollections } from "../src/dashboard/snapshot.ts";
 import { updateHealthBuilds } from "../src/health/builds.ts";
 
 const plan = {
@@ -88,6 +89,9 @@ void test("CSS health follows aliases and scopes, retaining the source of litera
     data.tokens.filter((t) => !t.reachable).map((t) => t.name),
     ["--order-unobserved"],
   );
+  assert.deepEqual(data.tokens.find((t) => t.name === "--order-dark").aliasSources, [
+    { name: "--order-canvas", path: overrides.path, line: 1, reachable: true },
+  ]);
   assert.deepEqual(data.sharedProperties, ["--shared"]);
   assert.deepEqual(data.recipeProperties, ["--order-recipe-gap"]);
   assert.deepEqual(
@@ -148,6 +152,50 @@ void test("CSS health reads var functions and follows private aliases without pu
     "--order-space": [1, true],
     "--order-border": [1, true],
   });
+});
+
+void test("unobserved chains retain private references and cycles without inflating component use", () => {
+  const palette = file(
+    "tokens",
+    "theme.css",
+    `:root {
+  --order-muted: #777;
+  --order-quiet: var(--private);
+  --private: var(--order-muted, var(--order-muted));
+  --order-cycle: var(--other);
+  --other: var(--order-cycle);
+  --order-caption: var(--order-quiet);
+  }`,
+  );
+  const themeOverride = file("tokens", "color-presets.css", ".dark{--private:var(--order-muted)}");
+  const data = collectHealth({
+    files: [palette, themeOverride],
+    books: ["shop"],
+    styles: theme,
+    storyBook: () => undefined,
+  });
+  const [muted, quiet, cycle, caption] = data.styles.tokens;
+  assert.ok(data.styles.tokens.every((t) => !t.reachable && !t.uses && !t.files));
+  assert.deepEqual(muted.aliasSources, [
+    { name: "--private", line: 4, path: palette.path, reachable: false },
+  ]);
+  assert.deepEqual(
+    quiet.aliasSources.map((s) => s.name),
+    ["--order-caption"],
+  );
+  assert.equal(cycle.aliasSources[0].name, "--other");
+  assert.deepEqual(caption.aliasSources, []);
+  const saved = JSON.parse(JSON.stringify(data));
+  assert.ok(hasCollections(saved));
+  assert.equal(hasCollections({ ...saved, schemaVersion: 1 }), false);
+  const token = saved.styles.tokens[0];
+  token.aliasSources[0].reachable = true;
+  assert.equal(hasCollections(saved), false);
+  token.aliasSources[0].reachable = false;
+  token.aliasSources[0].line = "4";
+  assert.equal(hasCollections(saved), false);
+  delete token.aliasSources;
+  assert.equal(hasCollections(saved), false);
 });
 
 void test("component code supplies static token references without inflating declaration counts", () => {
@@ -526,7 +574,7 @@ void test("refreshing two static sites never attaches results to a stale or inco
   const write = (dir, name, data) => writeFileSync(join(dir, name + ".json"), JSON.stringify(data));
   const load = (dir) => JSON.parse(readFileSync(join(dir, "health.json"), "utf8"));
   const index = { entries: { "order--save": { id: "order--save", type: "story" } } };
-  const valid = { schemaVersion: 1, revision: data.revision };
+  const valid = { schemaVersion: data.schemaVersion, revision: data.revision };
   for (const dir of Object.values(dirs)) {
     mkdirSync(dir);
     write(dir, "index", index);

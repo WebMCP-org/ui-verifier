@@ -11,6 +11,68 @@ import {
   useSettings,
 } from "./components.tsx";
 
+type Token = Health["styles"]["tokens"][number];
+
+export function tokenUsage(token: Token) {
+  if (token.files > 0) return "direct";
+  if (token.reachable) return "indirect";
+  return token.aliasSources.length ? "definitions" : "unreferenced";
+}
+
+export function matchesToken(query: string, token: Token) {
+  return (
+    matches(query, token.name + " " + token.value + " " + token.path) ||
+    token.paths.some((path) => matches(query, path)) ||
+    token.aliasSources.some((source) => matches(query, source.name + " " + source.path))
+  );
+}
+
+export function TokenDetails({ token }: { token: Token }) {
+  const status = {
+    direct: number(token.uses) + (token.uses === 1 ? " direct reference" : " direct references"),
+    indirect: "Used through another token",
+    definitions: "Referenced only in token definitions",
+    unreferenced: "No static references found",
+  }[tokenUsage(token)];
+  return (
+    <details>
+      <summary>
+        <span>
+          <code>{token.name}</code>
+          <small>{status}</small>
+        </span>
+        {token.files > 0 && (
+          <strong>
+            {number(token.files)} {token.files === 1 ? "file" : "files"}
+          </strong>
+        )}
+      </summary>
+      <code>{token.value}</code>
+      <Source path={token.path} line={token.line} />
+      {token.paths.length > 0 && (
+        <details>
+          <summary>Direct consumers ({token.paths.length})</summary>
+          {token.paths.map((path) => (
+            <Source key={path} path={path} />
+          ))}
+        </details>
+      )}
+      {token.aliasSources.length > 0 && (
+        <details open={token.aliasSources.length <= 3}>
+          <summary>Definitions using this token ({token.aliasSources.length})</summary>
+          {token.aliasSources.map((alias) => (
+            <div className="health-ref" key={alias.name}>
+              <code>{alias.name}</code>{" "}
+              <small>{alias.reachable ? "Used by components" : "No component use found"}</small>
+              <Source path={alias.path} line={alias.line} />
+            </div>
+          ))}
+        </details>
+      )}
+    </details>
+  );
+}
+
 export function Tokens({ data }: { data: Health }) {
   const { owner } = useSettings();
   const [query, set] = React.useState("");
@@ -115,41 +177,15 @@ export function Tokens({ data }: { data: Health }) {
         <>
           <p className="health-note">
             {view === "Unobserved"
-              ? "No references found in component styles, scripts or token aliases. Check dynamic values and consumer apps before removing a token."
+              ? "No path from component styles or scripts was found. Check referring definitions, dynamic names and downstream apps before removing a token."
               : "Ranked by the number of files that reference each token directly. The first definition is shown. Themes and presets may override it."}
           </p>
           <Rows
             rows={tokens.filter(
-              (t) =>
-                (view !== "Unobserved" || !t.reachable) &&
-                matches(query, t.name + " " + t.value + " " + t.path + " " + t.paths.join(" ")),
+              (t) => (view !== "Unobserved" || !t.reachable) && matchesToken(query, t),
             )}
             identify={(t) => t.name}
-            render={(t) => (
-              <details>
-                <summary>
-                  <span>
-                    <code>{t.name}</code>
-                    <small>
-                      {t.files === 0 && t.reachable
-                        ? "Used through other tokens"
-                        : number(t.uses) + " direct references"}
-                    </small>
-                  </span>
-                  <strong>{number(t.files)} files</strong>
-                </summary>
-                <code>{t.value}</code>
-                <Source path={t.path} line={t.line} />
-                {t.paths.length > 0 && (
-                  <details>
-                    <summary>Direct consumers ({t.paths.length})</summary>
-                    {t.paths.map((path) => (
-                      <Source key={path} path={path} />
-                    ))}
-                  </details>
-                )}
-              </details>
-            )}
+            render={(t) => <TokenDetails token={t} />}
           />
         </>
       )}

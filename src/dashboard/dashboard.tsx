@@ -24,6 +24,7 @@ import { Stories } from "./stories.tsx";
 import { MarkupSummary } from "./markup.tsx";
 import { Verification } from "./verification.tsx";
 
+export { TokenDetails, matchesToken, tokenUsage } from "./tokens.tsx";
 export { readHealthPage } from "./page.ts";
 
 const tabs = ["Overview", "Styles", "Reuse", "Stories", "Test results"] as const;

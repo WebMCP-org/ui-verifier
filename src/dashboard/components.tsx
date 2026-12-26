@@ -39,6 +39,8 @@ export interface DashboardOptions {
   books: Record<string, string>;
   ownerName?: (owner: string) => string;
   href?: (story: Story, book: string) => string | null;
+  /** Link source evidence to the host's repository and reviewed revision. */
+  sourceHref?: (path: string, line?: number) => string | undefined;
   coverageGroup?: (story: Story) => string;
   counterexample?: (issue: Issue) => boolean;
   replay?: (browser: string, suite: string) => string;
@@ -180,10 +182,17 @@ export const keyFor = (story: Pick<Story, "book" | "id">) => story.book + "/" + 
 export const matches = (query: string, value: string) =>
   value.toLowerCase().includes(query.trim().toLowerCase());
 export function Source({ path, line }: { path: string; line?: number }) {
+  const href = useSettings().sourceHref?.(path, line);
+  const label = path + (line ? ":" + line : "");
   return (
     <code className="health-path">
-      {path}
-      {line ? ":" + line : ""}
+      {href ? (
+        <a target="_blank" rel="noreferrer" href={href}>
+          {label}
+        </a>
+      ) : (
+        label
+      )}
     </code>
   );
 }

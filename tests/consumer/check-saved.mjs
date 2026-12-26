@@ -30,6 +30,18 @@ export async function checkSavedPage(browser, health) {
     assert.equal(await page.getByRole("button", { name: "Refresh" }).count(), 0);
     assert.equal(await page.evaluate(() => window.unexpected), undefined);
     await page.getByText("All reports", { exact: true }).press("Enter");
+    await page.getByRole("button", { name: "Styles", exact: true }).click();
+    await page.getByRole("button", { name: "Unobserved" }).click();
+    await page.getByRole("searchbox").fill("--orders-emphasis");
+    const blue = page.locator(".health-rows details").filter({ hasText: "--orders-blue" }).first();
+    await blue.locator("summary").first().press("Enter");
+    assert.match(await blue.innerText(), /Referenced only in token definitions/);
+    assert.match(await blue.innerText(), /--orders-emphasis/);
+    for (const line of [3, 4]) {
+      const link = blue.getByRole("link", { name: "tokens.css:" + line, exact: true });
+      assert.ok((await link.getAttribute("href")).endsWith("/tokens.css#L" + line));
+    }
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.getByRole("button", { name: "Stories", exact: true }).click();
     await page.getByRole("searchbox").fill("repaired");
     const results = page.locator(".health-rows summary");

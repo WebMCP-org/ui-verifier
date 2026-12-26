@@ -1,3 +1,5 @@
 :root {
   --orders-text: #222;
+  --orders-blue: #1765bd;
+  --orders-emphasis: var(--orders-blue);
 }
