@@ -41,11 +41,12 @@ jobs:
       - name: Check dependency boundaries and unused code
         run: vp exec fallow dead-code --format json --quiet --fail-on-issues
       - run: vp run test
-      - run: vp exec playwright install --with-deps chromium
+      - run: vp exec playwright install --with-deps chromium firefox
       - name: Install the pinned Lean toolchain for the packed proof checks
         run: bash proofs/setup-linux.sh
       - name: Exercise the packed CLI, proofs and both Storybook renderers
         env:
+          UI_VERIFIER_TEST_FIREFOX: "1"
           UI_VERIFIER_TEST_LEAN: "1"
           UI_VERIFIER_TEST_NODE: "24.11.0 26"
         run: node tests/pack.mjs "$RUNNER_TEMP/ui-verifier.tgz"
