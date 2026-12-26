@@ -117,6 +117,8 @@ Use the module and your package catalog to link files. Restrict paths to sources
 
 Use `componentResults(data)` from `@mcp-b/ui-verifier/health/behavior` inside a chart or a table. It groups the report by book and full Storybook title, so two components called Button stay separate. Each group has `rows` containing the story and its linked browser checks. `played` counts stories with authored play functions. `passed`, `failed` and `pending` count individual checks, including errors under failed.
 
+Use `suiteTimings(report.behavior)` from `@mcp-b/ui-verifier/health/behavior` to rank measured suites by duration. Each row includes the suite name, engine, outcome and `durationMs`. Failed runs stay visible. Older builds and missing measurements stay out of the ranking. These [browser timings](browser.md#split-slow-suites-across-jobs) cover a suite that can visit many stories. Use the Vitest reporter for the duration of a single story.
+
 A story with no checks has no browser result. Avoid showing it as a pass. Results need a matching renderer, story ID and current suite run. Checks for a whole page stay in the browser report. An interrupted run without a browser version cannot contribute a pass.
 
 ### Reuse Storybook test results

@@ -109,6 +109,13 @@ export async function checkMatrix(directory, native) {
     ["pass", "pass", "pass", "pass", "error", "error", "error", "unknown", "fail", "error"],
   );
   assert.equal(exitCode, 3);
+  assert.deepEqual(
+    report.timings.map(({ browser, suite }) => [browser, suite]),
+    report.selected.map((suite) => ["chromium", suite]),
+  );
+  assert.ok(
+    report.timings.every(({ durationMs }) => Number.isSafeInteger(durationMs) && durationMs >= 0),
+  );
   assert.equal(origins.size, 1);
   assert.equal(report.results[0].storyId, "order--repaired");
   assert.deepEqual(

@@ -182,6 +182,7 @@ function verification(value: unknown) {
     records(value.platform) &&
     value.platform.every(
       (run) =>
+        (run.durationMs === undefined || isCount(run.durationMs)) &&
         records(run.checks) &&
         run.checks.every(
           (c) =>
@@ -223,6 +224,7 @@ export function hasCollections(value: unknown): value is HealthReport {
           (r) =>
             typeof r.browser === "string" &&
             typeof r.engine === "string" &&
+            (r.durationMs === undefined || isCount(r.durationMs)) &&
             isMember(["Older", "Missing", "Passed", "Failed", "Unknown", "Error"], r.state),
         ),
     ) &&

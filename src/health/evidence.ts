@@ -84,7 +84,28 @@ function platformRun<Book extends string>(file: string, { books, plan }: Evidenc
       };
     },
   );
-  return { engines, selected, started, versions: value.versions, revisions, results: checks };
+  return {
+    engines,
+    selected,
+    started,
+    versions: value.versions,
+    revisions,
+    results: checks,
+    timings: value.timings,
+  };
+}
+
+function durations(value: unknown, results: ReadonlyMap<string, unknown>) {
+  const times = new Map<string, number>();
+  if (value === undefined) return times;
+  if (!records(value)) return;
+  for (const { browser, suite, durationMs } of value) {
+    if (typeof browser !== "string" || typeof suite !== "string" || !isCount(durationMs)) return;
+    const key = browser + "/" + suite;
+    if (!results.has(key) || times.has(key)) return;
+    times.set(key, durationMs);
+  }
+  return times;
 }
 
 function readPlatform<Book extends string>(
@@ -99,6 +120,7 @@ function readPlatform<Book extends string>(
       browser: string;
       suite: string;
       version?: string;
+      durationMs?: number;
       revisions?: Record<string, string>;
       checks: Comparison<Book>[];
     }
@@ -111,6 +133,10 @@ function readPlatform<Book extends string>(
       // Reconcile the requested matrix, including the suites that never
       // wrote results. A newer interrupted run supersedes older passes.
       const groups = Map.groupBy(run.results, (c) => c.browser + "/" + c.suite);
+      // A timing error must not erase a failed check or revive an older pass.
+      const times = durations(run.timings, groups);
+      if (!times)
+        problems.push("Invalid suite timings in " + name + ". Regenerate the browser report.");
       for (const browser of run.engines) {
         for (const suite of run.selected) {
           const key = browser + "/" + suite;
@@ -129,6 +155,7 @@ function readPlatform<Book extends string>(
             suite,
             checks: list,
             version: run.versions[browser],
+            durationMs: times?.get(key),
             revisions: run.revisions,
             started: run.started,
           });

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { suiteTimings } from "../health/behavior.ts";
 import type { HealthReport as Health } from "../health/report.ts";
 import {
   MetricsTable,
@@ -12,9 +13,15 @@ import {
   number,
   useSettings,
 } from "./components.tsx";
+
+function elapsed(ms: number) {
+  return ms < 1000 ? number(ms) + " ms" : number(ms / 1000) + " s";
+}
+
 export function Platform({ data }: { data: Health }) {
   const { totals, suites, passed, checked } = data.behavior;
   if (!suites.length || !totals.length) return null;
+  const [slowest] = suiteTimings(data.behavior);
   return (
     <section className="health-platform">
       <h2>Browser behavior</h2>
@@ -23,6 +30,12 @@ export function Platform({ data }: { data: Health }) {
           ? number(passed) + " of " + number(checked) + " current comparisons passed"
           : "No completed comparisons for this build."}
       </p>
+      {slowest && (
+        <p className="health-note">
+          {slowest.name} on {slowest.engine} took the longest of the measured suites
+          {" (" + elapsed(slowest.durationMs) + ")."}
+        </p>
+      )}
       <div className="health-matrix">
         <table aria-label="Suites by browser">
           <thead>
@@ -102,7 +115,7 @@ export function BrowserChecks({ data, book, byId, query }: Inspect & { query: st
   const { replay } = useSettings();
   const rows = data.behavior.suites
     .flatMap(({ name, suite, results }) =>
-      results.map(({ browser, engine, state }) => {
+      results.map(({ browser, engine, state, durationMs }) => {
         const run = data.verification.platform.find(
           (r) => r.browser === browser && r.suite === suite,
         );
@@ -112,7 +125,7 @@ export function BrowserChecks({ data, book, byId, query }: Inspect & { query: st
           (c) =>
             showAll || matches(query, [title, c.label, c.reason, c.storyId, c.outcome].join(" ")),
         );
-        return { name, suite, browser, engine, state, run, checks, showAll };
+        return { name, suite, browser, engine, state, durationMs, run, checks, showAll };
       }),
     )
     .filter((r) => r.showAll || r.checks.length);
@@ -123,13 +136,14 @@ export function BrowserChecks({ data, book, byId, query }: Inspect & { query: st
     <Rows
       rows={rows}
       identify={(r) => r.suite + "/" + r.browser}
-      render={({ name, suite, browser, engine, state, run, checks }) => (
+      render={({ name, suite, browser, engine, state, durationMs, run, checks }) => (
         <details className="health-browser-checks">
           <summary>
             <span>
               {name}
               <small>
                 {engine} {run?.version} {run && " · " + date(run.started)}
+                {durationMs !== undefined && " · " + elapsed(durationMs)}
               </small>
             </span>
             <strong className={stateClass(state)}>{state}</strong>
