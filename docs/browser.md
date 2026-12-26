@@ -60,6 +60,28 @@ if (focus.outcome !== "pass") throw new Error(focus.reason);
 
 Omit the third argument when the control paints its own outline. These checks measure focus, outline style, width and color. Use visual review for contrast against the surrounding pixels.
 
+### Measure contrast on a selected row
+
+A color that works on a plain page can be hard to read once a translucent selection sits underneath it. Measure each state with its actual layers, starting at the back. Use resolved colors from `getComputedStyle`. This example assumes the list is opaque and the text has no separate fill.
+
+```js
+import { contrastRatios } from "@mcp-b/ui-verifier/browser/contrast";
+
+const sample = await page.getByRole("option", { selected: true }).evaluate((row) => ({
+  foreground: getComputedStyle(row).color,
+  backgrounds: [
+    getComputedStyle(row.closest('[role="listbox"]')).backgroundColor,
+    getComputedStyle(row).backgroundColor,
+  ],
+}));
+const [ratio] = await page.evaluate(contrastRatios, [sample]);
+check("Selected item text has 4.5:1 contrast", ratio >= 4.5, true, { ratio });
+```
+
+You can also call `contrastRatios(samples)` directly in the browser. The function paints flat colors on a shared sRGB canvas, including foreground alpha. It returns [WCAG contrast ratios](https://www.w3.org/TR/WCAG22/#dfn-contrast-ratio) in order and throws if a color cannot be resolved or the combined background is translucent. Compare the full value with the [text](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) or [non-text](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html) threshold before rounding.
+
+Inspect images, gradients, group opacity, filters, shadows and overlapping content separately. A flat-color check covers the supplied samples only. It leaves automated accessibility findings open.
+
 ### Check which CSS a browser accepts
 
 For a suite that checks source alongside an installed preview, compare `revisions.shop` from the suite context with the source revision from your health report. Rebuild when they differ. Pass the same files to the [CSS probe](https://github.com/WebMCP-org/ui-verifier/blob/main/src/runner/css-support.ts).

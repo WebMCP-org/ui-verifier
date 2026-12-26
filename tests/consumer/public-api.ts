@@ -1,4 +1,5 @@
 import { createElement } from "react";
+import { contrastRatios } from "@mcp-b/ui-verifier/browser/contrast";
 import { proveJsxComposition } from "@mcp-b/ui-verifier/lean/composition";
 import { proveMemo } from "@mcp-b/ui-verifier/lean/memo";
 import { proveQuantityModel } from "@mcp-b/ui-verifier/lean/quantity";
@@ -37,6 +38,7 @@ settings.apply(settings.initialGlobals, document.documentElement);
 managerConfig({ landing: "health--docs" });
 storyWidth("24rem");
 checkMarkup([{ path: "doc.html", format: "html", text: "<div></div>" }], { contracts: [] });
+contrastRatios([{ foreground: "#111", backgrounds: ["#fff", "rgb(0 0 0 / 10%)"] }]);
 sourceStoryDocs({ packageName: "shop", subpaths: ["controls/"] });
 const suites: BrowserSuite[] = [];
 void [
