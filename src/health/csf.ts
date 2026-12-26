@@ -38,6 +38,24 @@ function declarations(sf: ts.SourceFile) {
 // Resolve a bounded chain of local variables, member references and object spreads.
 // A cycle or a dynamic expression cannot supply a static value.
 function reader(bindings: Map<string, ts.Expression>, factoryName?: string) {
+  // In CSF factories, both meta.input and a local Story.input expose the
+  // original options. An unrelated member such as Fields.input is still an
+  // ordinary property and may itself be the declared component.
+  function hasFactoryInput(node: ts.Expression, depth: number): boolean {
+    if (!factoryName || depth > 20) return false;
+    if (ts.isIdentifier(node)) {
+      if (node.text === factoryName) return true;
+      const local = bindings.get(node.text);
+      return !!local && hasFactoryInput(local, depth + 1);
+    }
+    if (
+      ts.isParenthesizedExpression(node) ||
+      ts.isAsExpression(node) ||
+      ts.isSatisfiesExpression(node)
+    )
+      return hasFactoryInput(node.expression, depth + 1);
+    return isStory(node, factoryName);
+  }
   function resolve(node: ts.Expression | undefined, depth = 0): ts.Expression | undefined {
     if (!node || depth > 20) return;
     if (
@@ -51,8 +69,7 @@ function reader(bindings: Map<string, ts.Expression>, factoryName?: string) {
     if (
       ts.isPropertyAccessExpression(node) &&
       node.name.text === "input" &&
-      ts.isIdentifier(node.expression) &&
-      node.expression.text === factoryName
+      hasFactoryInput(node.expression, depth + 1)
     )
       return resolve(node.expression, depth + 1);
     if (ts.isIdentifier(node) && bindings.has(node.text))
