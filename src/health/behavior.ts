@@ -1,5 +1,6 @@
 import type { BrowserPlan, Comparison, Evidence } from "./evidence.ts";
 import type { HealthReport } from "./report.ts";
+import type { StoryTest } from "./story-tests.ts";
 import type { Story } from "./inventory.ts";
 
 type Run = Evidence["platform"][number];
@@ -69,7 +70,7 @@ export function componentResults<Book extends string>(report: HealthReport<Book>
         .map((r) => r.browser + "/" + suite),
     ),
   );
-  type Row = { story: Story<Book>; checks: Comparison<Book>[] };
+  type Row = { story: Story<Book>; checks: Comparison<Book>[]; test?: StoryTest };
   const byStory = new Map<string, Row | undefined>();
   const byTitle = new Map<string, { id: string; book: Book; title: string; rows: Row[] }>();
   for (const story of inventory.stories) {
@@ -85,6 +86,13 @@ export function componentResults<Book extends string>(report: HealthReport<Book>
     // An ambiguous story ID cannot prove either example was exercised.
     const key = book + "/" + story.id;
     byStory.set(key, byStory.has(key) ? undefined : row);
+  }
+  for (const run of report.storyRuns ?? []) {
+    if (run.revision !== revision) continue;
+    for (const test of run.tests) {
+      const row = byStory.get(run.book + "/" + test.id);
+      if (row) row.test = test;
+    }
   }
   for (const run of verification.platform) {
     if (

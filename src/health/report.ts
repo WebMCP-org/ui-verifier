@@ -1,4 +1,7 @@
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { mergeStoryTests, type StoryRun } from "./story-tests.ts";
 import { browserCoverage } from "./behavior.ts";
 import { readEvidence, type BrowserPlan, type Evidence, type EvidenceOptions } from "./evidence.ts";
 import { storyInventory } from "./inventory.ts";
@@ -6,6 +9,8 @@ import { styleInventory, type StyleOptions } from "./styles.ts";
 import { layoutInventory, type LayoutOptions } from "./layout.ts";
 import type { Source } from "./source.ts";
 import type { MarkupReport } from "../docs/markup.ts";
+
+export type { StoryRun, StoryTest } from "./story-tests.ts";
 
 export interface HealthOptions<Book extends string> {
   /** Stable names for the independent Storybook indexes in this report. */
@@ -21,7 +26,11 @@ export interface HealthOptions<Book extends string> {
   evidence?: Pick<
     EvidenceOptions<Book>,
     "scorecard" | "focusedScorecard" | "runs" | "structure"
-  > & { folder: string };
+  > & {
+    folder: string;
+    /** Vitest Storybook reporter files relative to the evidence folder. */
+    storyTests?: readonly string[];
+  };
 }
 
 export interface HealthReport<Book extends string = string> {
@@ -34,6 +43,7 @@ export interface HealthReport<Book extends string = string> {
   /** Omit for projects without markup checks. null means inputs are missing. */
   markup?: MarkupReport | null;
   verification: Evidence<Book>;
+  storyRuns?: StoryRun<Book>[];
   behavior: ReturnType<typeof browserCoverage>;
 }
 
@@ -78,8 +88,25 @@ export function collectHealth<Book extends string>(
         platform: [],
         problems: [],
       };
+  let storyRuns: StoryRun<Book>[] | undefined;
+  if (evidence?.storyTests?.length) {
+    const shards = evidence.storyTests.map((path): unknown => {
+      try {
+        return JSON.parse(readFileSync(join(evidence.folder, path), "utf8"));
+      } catch {
+        return null;
+      }
+    });
+    try {
+      storyRuns = mergeStoryTests(shards, books, revision, inventory.stories);
+    } catch (error) {
+      if (!(error instanceof Error)) throw error;
+      verification.problems.push(error.message);
+    }
+  }
   return {
     schemaVersion: 2,
+    ...(storyRuns && { storyRuns }),
     collectedAt: new Date().toISOString(),
     revision,
     inventory,

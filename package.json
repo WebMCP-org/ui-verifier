@@ -1,6 +1,6 @@
 {
   "name": "@mcp-b/ui-verifier",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "private": true,
   "description": "Local UI verification for Storybook, source files, HTML and CI.",
   "license": "MIT",
@@ -103,6 +103,7 @@
     "./vitest/reporter": "./dist/vitest/reporter.js",
     "./vitest/results": "./dist/vitest/results.js",
     "./vitest/shards": "./dist/vitest/shards.js",
+    "./vitest/storybook": "./dist/vitest/storybook.js",
     "./web": "./dist/browser/checks.js"
   },
   "scripts": {
