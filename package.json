@@ -1,6 +1,6 @@
 {
   "name": "@mcp-b/ui-verifier",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "private": true,
   "description": "Local UI verification for Storybook, source files, HTML and CI.",
   "license": "MIT",
@@ -35,6 +35,7 @@
     "./composition/imports": "./dist/composition/imports.js",
     "./composition/jsx": "./dist/composition/jsx.js",
     "./dashboard": "./dist/dashboard/dashboard.js",
+    "./dashboard/build": "./dist/dashboard/build.js",
     "./dashboard/components": "./dist/dashboard/components.js",
     "./docs": "./dist/docs/audit.js",
     "./docs/audit-elements": "./dist/docs/audit-elements.js",

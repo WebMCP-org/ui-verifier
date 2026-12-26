@@ -52,6 +52,35 @@ import "@mcp-b/ui-verifier/storybook/health.css";
 
 The page links findings back to stories and source paths. If a refresh fails, the JSON download still contains the last report shown on the page. Duplicate story bodies, repeated rules, local custom properties and tokens with no reachable use in the supplied files are review leads. Consumers outside those files can still use the tokens. A source inventory alone supplies no browser passes. To include runs, pass a browser plan and evidence paths to `collectHealth`. Include build configuration and dependencies in `sourceRevision(files, extra)` when they affect the output.
 
+### Save an interactive report
+
+Build a single HTML file from the same JSON and dashboard entry used in CI. Reviewers can open it directly from disk, filter the results and download the original JSON. A saved report has no refresh button. By default story references become plain text. Set `options.href` to link to a permanent build or a versioned source file.
+
+Use a local entry such as [the Orders example](https://github.com/WebMCP-org/ui-verifier/blob/main/tests/consumer/orders/standalone.tsx). Import the charts, styles and options you use in Storybook.
+
+```tsx
+import { createRoot } from "react-dom/client";
+import { HealthDashboard, readHealthPage } from "@mcp-b/ui-verifier/dashboard";
+import "@mcp-b/ui-verifier/storybook/health.css";
+import { options } from "./health";
+
+const { root, file } = readHealthPage();
+createRoot(root).render(<HealthDashboard book="shop" options={options} file={file} />);
+```
+
+After producing `health.json`, run this code from the consumer with Vite, React and React DOM installed.
+
+```js
+import { readFile, writeFile } from "node:fs/promises";
+import { buildHealthPage } from "@mcp-b/ui-verifier/dashboard/build";
+
+const report = await readFile("health.json", "utf8");
+const html = await buildHealthPage({ entry: "./standalone.tsx", report });
+await writeFile("health.html", html);
+```
+
+The builder uses [Vite library mode](https://vite.dev/guide/build.html#library-mode) with the project config and env file loading disabled. Bundle all assets locally. A saved page blocks network requests. Use a trusted entry and keep secrets out of reports. You can pass a `context` map of public strings, such as a commit ID, and read it alongside `root` and `file`. The metadata stays outside the downloaded JSON. The builder validates report structure. Apply your normal evidence checks before sharing the file.
+
 ### Decide what to do next
 
 Host charts appear as soon as a report loads. A failed check stays above them so the fix is visible even on a small screen. With no failures, the next action below the charts covers a warning that needs review or missing results. One story flagged at several widths appears once, with links to the examples the host can open. The [label check](https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html) asks you to compare the visible words with the accessible name. A warning alone cannot tell you whether to change a control.

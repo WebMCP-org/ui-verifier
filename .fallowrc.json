@@ -8,6 +8,7 @@
     "tests/consumer/*.ts",
     "tests/consumer/orders/.storybook*/**/*.ts",
     "tests/consumer/orders/Health.mdx",
+    "tests/consumer/orders/standalone.tsx",
     "tests/consumer/orders/*.stories.*",
     "tests/consumer/orders/*.css",
     "tests/consumer/orders/check.mjs",

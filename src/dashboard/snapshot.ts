@@ -55,6 +55,8 @@ function layout(value: unknown) {
   return (
     isRecord(value) &&
     isCount(value.files) &&
+    isStringList(value.paths) &&
+    value.paths.length === value.files &&
     (value.scope === undefined || typeof value.scope === "string") &&
     records(value.findings) &&
     new Set(value.findings.map((f) => f.file)).size <= value.files &&

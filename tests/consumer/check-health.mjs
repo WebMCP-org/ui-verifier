@@ -1,4 +1,5 @@
 import { checkPanel } from "./check-panel.mjs";
+import { checkSavedPage } from "./check-saved.mjs";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
@@ -83,6 +84,7 @@ try {
     if (native) await checkRuntime(page);
     const json = async (path) => (await page.request.get(server.base + path)).json();
     const health = await json("/health.json");
+    if (native) await checkSavedPage(browser, health);
     const measured = await reviewBuild(directory, {
       settleMs: 0,
       viewport: { width: 320, height: 740 },

@@ -191,7 +191,7 @@ function verifyOrders() {
   copyExample(consumer);
   install(consumer);
   copyCheck(consumer, "public-api.ts");
-  for (const name of ["health", "matrix", "panel", "runtime", "scorecard", "shadow"])
+  for (const name of ["health", "matrix", "panel", "runtime", "saved", "scorecard", "shadow"])
     copyCheck(consumer, "check-" + name + ".mjs");
   verifyQuality(consumer);
   run(consumer, "node", [
