@@ -1,4 +1,6 @@
 import * as React from "react";
+import { componentResults } from "../health/behavior.ts";
+import type { StoryTest } from "../health/report.ts";
 import type { Story } from "../health/inventory.ts";
 import {
   type Inspect,
@@ -21,11 +23,31 @@ function subject({ component }: Story) {
     : component.name + " from " + component.module;
 }
 
+function testLabel(test: StoryTest | undefined) {
+  if (!test) return "No test result";
+  const { state, durationMs, retries } = test;
+  if (state === "skipped") return "Test skipped";
+  const retried = retries ? " · " + number(retries) + (retries === 1 ? " retry" : " retries") : "";
+  return "Test " + state + " · " + number(durationMs) + " ms" + retried;
+}
+
 export function Stories({ data, book }: Inspect) {
   const { bookName, owner } = useSettings();
   const [query, set] = React.useState("");
   const [view, choose] = React.useState("All");
   const all = data.inventory.stories;
+  const books = new Set(data.storyRuns?.map((r) => r.book));
+  const results = React.useMemo(
+    () =>
+      new Map(
+        data.storyRuns?.length
+          ? componentResults(data).flatMap(({ rows }) =>
+              rows.map(({ story, test }) => [story, test] as const),
+            )
+          : [],
+      ),
+    [data],
+  );
   const filters: Record<string, (s: Story) => boolean> = {
     All: () => true,
     ...Object.fromEntries(
@@ -36,6 +58,12 @@ export function Stories({ data, book }: Inspect) {
     Controls: (s) => !!s.controls,
     "Review controls": (s) => s.controls?.render === "fixed",
   };
+  if (books.size) {
+    filters.Failed = (s) => results.get(s)?.state === "failed";
+    filters.Retried = (s) => !!results.get(s)?.retries;
+    filters["No result"] = (s) => books.has(s.book) && !results.get(s);
+    filters.Skipped = (s) => results.get(s)?.state === "skipped";
+  }
   const rows = all.filter(
     (s) =>
       filters[view]?.(s) &&
@@ -109,6 +137,9 @@ export function Stories({ data, book }: Inspect) {
                         ? "Direct check"
                         : "Play · no local check"
                       : "No play"}
+                    {books.has(story.book) && (
+                      <span className="health-path">{testLabel(results.get(story))}</span>
+                    )}
                     {story.controls && (
                       <span className="health-path">
                         {story.controls.render === "fixed" ? "Review controls" : "Controls"} ·{" "}

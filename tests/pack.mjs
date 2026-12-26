@@ -63,19 +63,29 @@ function verifyQuality(consumer) {
       join(consumer, "cart.test.mjs"),
       `
       import { test, expect } from "vitest";
-      ${call}("cart / reset", () => expect(${actual}).toBe(0));
+      ${call}("cart / reset", { retry: 1 }, ({ task }) => {
+        task.meta.storyId = "cart--reset";
+        task.meta.internal = "do not export";
+        expect(${actual}).toBe(0);
+      });
       test("verifier / stale entry", () => expect(1).not.toBe(0));
+    `,
+    );
+    writeFileSync(
+      join(consumer, "vitest.config.mjs"),
+      `
+      import QualityReporter from "@mcp-b/ui-verifier/vitest/reporter";
+      import { storybookReporter } from "@mcp-b/ui-verifier/vitest/storybook";
+      export default { test: { reporters: [
+        new QualityReporter(),
+        storybookReporter({book:"shop",revision:"current",outputFile:"reports/${name}.json"}),
+      ] } };
     `,
     );
     run(
       consumer,
       "node_modules/.bin/vitest",
-      [
-        "run",
-        "cart.test.mjs",
-        "--reporter=@mcp-b/ui-verifier/vitest/reporter",
-        "--outputFile=" + name + ".json",
-      ],
+      ["run", "cart.test.mjs", "--shard=1/1", "--outputFile=" + name + ".json"],
       name === "stale" ? 1 : 0,
     );
   }

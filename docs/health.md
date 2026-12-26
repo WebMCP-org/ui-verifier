@@ -119,6 +119,23 @@ Use `componentResults(data)` from `@mcp-b/ui-verifier/health/behavior` inside a 
 
 A story with no checks has no browser result. Avoid showing it as a pass. Results need a matching renderer, story ID and current suite run. Checks for a whole page stay in the browser report. An interrupted run without a browser version cannot contribute a pass.
 
+### Reuse Storybook test results
+
+Add a [Vitest reporter](https://vitest.dev/advanced/reporters) to the project that runs the [Storybook Vitest addon](https://storybook.js.org/docs/writing-tests/integrations/vitest-addon). Keep your existing console reporter. Give each shard its own file and use the same source revision when collecting the health report.
+
+```ts
+import { storybookReporter } from "@mcp-b/ui-verifier/vitest/storybook";
+
+const reporters = [
+  "default",
+  storybookReporter({ book: "shop", revision, outputFile: "results/shop-1.json" }),
+];
+```
+
+Pass `evidence: { folder: "results", storyTests: ["shop-1.json", "shop-2.json"] }` to `collectHealth` for a two-shard run. Use one project per book. Stale, interrupted, duplicate or incomplete sets add a problem and supply no results. Run the full project when reporting on the whole book. A filtered run can only describe the stories it executed.
+
+`componentResults(report)` exposes each matched story's `row.test` with its state, duration in milliseconds and retry count. A passing render can have no play steps. Keep targeted browser checks separate. Summing test durations measures work across parallel workers, so the total can exceed elapsed time. Tests without a unique match in that book count toward `unlinked`. The reporter uses the addon's `storyId` metadata and omits test titles, failure details and logs.
+
 ### Inspect HTML examples
 
 Attach the result of `checkMarkup` to the report returned by `collectHealth`. **Overview** shows coverage and **All reports → Test results → Markup** lists failures and incomplete checks. Projects without this input keep the existing views. Assign `null` if the checks are expected but definitions are missing.

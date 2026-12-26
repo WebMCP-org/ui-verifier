@@ -613,6 +613,84 @@ void test("factory stories use meta defaults, explicit IDs and spread input, ign
     ["react/basket--empty", "react/basket--also-empty"],
   ]);
 });
+void test("only complete Storybook results for this revision attach to a unique story in its own book", (t) => {
+  const folder = mkdtempSync(join(tmpdir(), "story-shards-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const files = books.map((book) =>
+    file(
+      book,
+      "Cart.stories.ts",
+      'export default { title:"Cart" }; export const Save={}; export const Remove={};',
+    ),
+  );
+  const read = (...parts) =>
+    collectHealth({
+      files,
+      books,
+      revision: "current",
+      styles: theme,
+      storyBook: (f) => f.owner,
+      evidence: {
+        folder,
+        storyTests: parts.map((part, index) => {
+          const path = index + ".json";
+          writeFileSync(join(folder, path), JSON.stringify(part));
+          return path;
+        }),
+      },
+    });
+  const first = {
+    schemaVersion: 1,
+    book: "react",
+    revision: "current",
+    shard: { index: 1, count: 2 },
+    incomplete: false,
+    unlinked: 0,
+    tests: [{ id: "cart--save", state: "passed", durationMs: 283, retries: 1, log: "private" }],
+  };
+  const second = {
+    ...first,
+    shard: { index: 2, count: 2 },
+    tests: [
+      { id: "cart--remove", state: "skipped", durationMs: 0, retries: 0 },
+      { id: "private--not-in-this-book", state: "passed", durationMs: 10, retries: 0 },
+    ],
+  };
+  const result = read(second, first);
+  assert.ok(hasCollections(result));
+  assert.equal(result.storyRuns[0].unlinked, 1);
+  assert.equal(result.behavior.checked, 0);
+  assert.doesNotMatch(JSON.stringify(result), /private/);
+  const [react, web] = componentResults(result);
+  assert.deepEqual(react.rows[0].test, {
+    id: "cart--save",
+    state: "passed",
+    durationMs: 283,
+    retries: 1,
+  });
+  assert.equal(react.rows[1].test.state, "skipped");
+  assert.equal(web.rows[0].test, undefined);
+  assert.equal(react.played, 0);
+  assert.equal(react.passed, 0);
+  assert.equal(hasCollections({ ...result, revision: "changed" }), false);
+
+  for (const parts of [
+    [first],
+    [first, first],
+    [first, second, { ...first, revision: "older" }],
+    [first, { ...second, revision: "older" }],
+    [first, { ...second, incomplete: true }],
+    [first, { ...second, tests: first.tests }],
+    [first, { ...second, shard: { index: 2, count: 3 } }],
+    [first, { ...second, tests: [{ ...second.tests[0], durationMs: -1 }] }],
+  ]) {
+    const invalid = read(...parts);
+    assert.equal(invalid.storyRuns, undefined);
+    assert.equal(invalid.verification.problems.length, 1);
+    assert.equal(componentResults(invalid)[0].rows[0].test, undefined);
+  }
+});
+
 void test("a custom book is independent of the working directory and records all inputs", () => {
   const source = file(
     "cart",

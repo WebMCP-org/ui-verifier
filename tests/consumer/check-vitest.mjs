@@ -1,6 +1,25 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { compareBaseline, requiredCases, summarize } from "@mcp-b/ui-verifier/vitest/results";
+
+for (const [name, expected] of [
+  ["stale", "failed"],
+  ["skipped", undefined],
+  ["fixed", "passed"],
+]) {
+  const json = readFileSync("reports/" + name + ".json", "utf8");
+  const run = JSON.parse(json);
+  assert.equal(run.unlinked, expected ? 1 : 2);
+  assert.equal(run.incomplete, false);
+  if (expected) assert.equal(run.tests[0].retries, name === "stale" ? 1 : 0);
+  assert.deepEqual(run.shard, { index: 1, count: 1 });
+  assert.deepEqual(
+    run.tests.map((t) => [t.id, t.state]),
+    expected ? [["cart--reset", expected]] : [],
+  );
+  assert.doesNotMatch(json, /do not export|cart \/ reset|cart\.test|stale entry/);
+}
+
 const cases = requiredCases({
   surfaces: ["cart"],
   environments: [{ id: "reset" }],
