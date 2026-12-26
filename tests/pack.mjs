@@ -57,6 +57,7 @@ function verifyQuality(consumer) {
   for (const [name, call, actual] of [
     ["stale", "test", 1],
     ["skipped", "test.skip", 1],
+    ["unhandled", "test", 0],
     ["fixed", "test", 0],
   ]) {
     writeFileSync(
@@ -68,7 +69,14 @@ function verifyQuality(consumer) {
         task.meta.internal = "do not export";
         expect(${actual}).toBe(0);
       });
-      test("verifier / stale entry", () => expect(1).not.toBe(0));
+      test("verifier / stale entry", async () => {
+        expect(1).not.toBe(0);
+        if (${name === "unhandled"}) {
+          // Both checks pass, but the runtime reports an error outside either assertion.
+          void Promise.reject(new Error("late cart rejection"));
+          await new Promise(resolve => setImmediate(resolve));
+        }
+      });
     `,
     );
     writeFileSync(
@@ -86,14 +94,14 @@ function verifyQuality(consumer) {
       consumer,
       "node_modules/.bin/vitest",
       ["run", "cart.test.mjs", "--shard=1/1", "--outputFile=" + name + ".json"],
-      name === "stale" ? 1 : 0,
+      name === "stale" || name === "unhandled" ? 1 : 0,
     );
   }
 
   copyCheck(consumer, "check-vitest.mjs");
   run(consumer, "node", ["check-vitest.mjs"]);
   console.log(
-    "Packed Vitest reporter distinguishes a product failure, a skipped check and its repair.",
+    "Packed Vitest reporter distinguishes a product failure, a skip, an unhandled rejection and a repair.",
   );
 }
 
