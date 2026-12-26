@@ -103,7 +103,7 @@ The three `coverage` counts add up to the number of examples. A complete check c
 
 ### Audit layout in source
 
-Pass a `layout` policy to `collectHealth` to add **Overview → Layout rules**. The standalone API takes the same array of sources. Each finding carries its file, line, rule, severity and source excerpt.
+Pass a `layout` policy to `collectHealth` to add **Overview → Layout rules**. The standalone API takes the same array of sources. Each finding carries its file, line, rule, severity and source excerpt. The report also gives the count in `files` and the sorted list of selected source paths in `paths`. Match component files by their full path. Show a clean result only for paths in the scan.
 
 ```ts
 import { layoutInventory } from "@mcp-b/ui-verifier/health/layout";
@@ -117,13 +117,26 @@ export function checkCheckout(files: Source[]) {
     breakpoint: { token: "--orders-compact", value: "42rem", definitionPath: "src/tokens.css" },
     lengths: [{ token: "--orders-gutter", lengths: [".5rem", "8px"], severity: "review" }],
     scriptSizes: new Map([[224, "--orders-sidebar"]]),
+    physical(file, selector, property, comment) {
+      if (
+        file.path === "src/menu.css" &&
+        selector === ".menu" &&
+        (property === "left" || property === "top") &&
+        comment === "Anchor origin"
+      ) {
+        return {
+          severity: "review",
+          message: "Check that the menu follows its trigger in LTR and RTL.",
+        };
+      }
+    },
   });
 }
 ```
 
 The checker uses PostCSS, CSS tokens and the TypeScript syntax tree. It reads plain CSS, static `css` templates, JSX style objects and numeric size declarations. It keeps the original source lines in static templates. The grid and viewport rules also check string values in JSX style objects, including unambiguous module constants. Reusing one object at multiple call sites counts its definition once. Dynamic values, spreads and imports need a rendered check. Include the token definition in `files` even if the component filter excludes it. A missing definition or a different value reports a violation at the source and at affected container conditions.
 
-Choose which exact CSS dimensions share a role. The checker makes no assumption about root font size. A declaration can document an intentional value by naming its token in the immediately preceding comment. The `physical` callback receives the source, selector, property and the comment directly above that declaration. It falls back to a comment immediately above the owning rule so a coordinate pair can share a rationale. Return `review` to keep intentional offsets visible. Use `spacing` to suggest role-specific alternatives and `fillHost` to match class names to an explicit JSX recipe. These are source hints. A matching recipe in a file does not establish the runtime tree. Check wrapping, direction and input behavior in the browser.
+Choose which exact CSS dimensions share a role. The checker makes no assumption about root font size. A declaration can document an intentional value by naming its token in the immediately preceding comment. The `physical` callback receives the source, selector, property and the comment directly above that declaration. It falls back to a comment immediately above the owning rule so a coordinate pair can share a rationale. Starting with 0.9, return `{ severity: "review", message }` for intentional offsets. Only the optional message enters the report. Returning `undefined` keeps the default rule. Returning `"skip"` skips that physical property check. Use `spacing` to suggest role-specific alternatives and `fillHost` to match class names to an explicit JSX recipe. These are source hints. A matching recipe in a file does not establish the runtime tree. Check wrapping, direction and input behavior in the browser.
 
 **Reuse → Inline** compares complete sequences of two or more layout declarations in story files. It reads inline JSX objects with string values and literal `html` templates. Shared bindings, computed values, mixed visual styles and interpolated templates are outside the count. Use `storyInventory(files, bookFor).inline` for the same numbers and source lines without the UI. Review behavior at narrow widths before consolidating a row into a wrapping utility.
 

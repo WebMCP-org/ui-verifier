@@ -23,6 +23,36 @@ const policy = {
   },
 };
 
+await test("scan membership and review instructions survive a clean or excluded namesake", () => {
+  const sources = [
+    source(
+      "lit/menu.styles.ts",
+      "const sheet = css`/* internal placement note */\n.menu { left: 0; top: 0 }\n.item { left: 0 }`",
+    ),
+    source("demo/menu.css", ".menu { right: 0 }"),
+    source("app/menu.css", ".menu { inset-inline: 0 }"),
+  ];
+  const result = layoutInventory(sources, {
+    include: ({ path }) => !path.startsWith("demo/"),
+    physical(_source, _selector, _prop, comment) {
+      if (comment === "internal placement note")
+        return { severity: "review", message: "Check anchoring in both directions" };
+    },
+  });
+  assert.deepEqual(result.paths, ["app/menu.css", "lit/menu.styles.ts"]);
+  assert.equal(result.files, 2);
+  assert.deepEqual(
+    result.findings.map((f) => [f.line, f.severity, f.excerpt]),
+    [
+      [2, "review", "left"],
+      [2, "review", "top"],
+      [3, "violation", "left"],
+    ],
+  );
+  assert.equal(result.findings[0].message, "Check anchoring in both directions");
+  assert.doesNotMatch(JSON.stringify(result), /internal placement note/);
+});
+
 await test("a consumer supplies its own CSS vocabulary, source scope and breakpoint", () => {
   const lines = [
     'import {css} from "lit";',
@@ -49,6 +79,7 @@ await test("a consumer supplies its own CSS vocabulary, source scope and breakpo
     layout: policy,
   });
   assert.equal(data.layout.files, 1);
+  assert.deepEqual(data.layout.paths, [file.path]);
   assert.equal(data.layout.scope, "Storefront");
   assert.deepEqual(
     data.layout.findings.map((x) => [x.rule, x.line]),
