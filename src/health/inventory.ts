@@ -54,6 +54,18 @@ function declaredComponent(
   }
 }
 
+/** Supply the renderer's editable keys before applying meta and story overrides. */
+export interface ControlDefaults {
+  disabled?: boolean;
+  names?: readonly string[];
+}
+
+export type ControlSource<Book extends string> = (context: {
+  book: Book;
+  file: Source;
+  component?: StoryComponent;
+}) => ControlDefaults | undefined;
+
 export interface Story<Book extends string = string> {
   book: Book;
   id: string;
@@ -71,6 +83,8 @@ export interface Story<Book extends string = string> {
   assertion: boolean;
   controls?: {
     names: string[];
+    /** Visible keys supplied by the renderer without an explicit CSF control. */
+    generated?: string[];
     render: "default" | "args" | "fixed" | "hook" | "unknown";
   };
 }
@@ -97,17 +111,25 @@ function renderer(node: ts.Node | undefined) {
   return "fixed";
 }
 
-// Inspect only explicit CSF controls. Docgen and runtime decorators can
-// supply others. A fixed render with visible controls is a review signal.
-function controls(node: ts.Expression, { property, meta, fields }: Csf): Story["controls"] {
+function controls(
+  node: ts.Expression,
+  { property, meta, fields }: Csf,
+  defaults?: ControlDefaults,
+): Story["controls"] {
   const local = property(node, "argTypes");
   const shared = property(meta, "argTypes");
-  const candidates = new Set([...fields(shared), ...fields(local)]);
-  if (!candidates.size) return;
   const own = property(property(node, "parameters"), "controls");
   const inherited = property(property(meta, "parameters"), "controls");
   const param = (key: string) => property(own, key) ?? property(inherited, key);
-  if (param("disable")?.kind === ts.SyntaxKind.TrueKeyword) return;
+  const disable = param("disable");
+  if (
+    disable?.kind === ts.SyntaxKind.TrueKeyword ||
+    (defaults?.disabled && disable?.kind !== ts.SyntaxKind.FalseKeyword)
+  )
+    return;
+  const generated = new Set(defaults?.names);
+  const candidates = new Set([...generated, ...fields(shared), ...fields(local)]);
+  if (!candidates.size) return;
   function list(key: string) {
     const values = param(key);
     return values && ts.isArrayLiteralExpression(values) ? values.elements.map(text) : undefined;
@@ -123,16 +145,21 @@ function controls(node: ts.Expression, { property, meta, fields }: Csf): Story["
       const disabled =
         property(property(direct, "table"), "disable") ??
         property(property(common, "table"), "disable");
+      if (disabled?.kind === ts.SyntaxKind.TrueKeyword) return false;
+      if (!control) return generated.has(name);
+      generated.delete(name);
       return (
-        !!control &&
-        control.kind !== ts.SyntaxKind.FalseKeyword &&
-        control.kind !== ts.SyntaxKind.NullKeyword &&
-        disabled?.kind !== ts.SyntaxKind.TrueKeyword
+        control.kind !== ts.SyntaxKind.FalseKeyword && control.kind !== ts.SyntaxKind.NullKeyword
       );
     })
     .sort();
   if (!names.length) return;
-  return { names, render: renderer(property(node, "render") ?? property(meta, "render")) };
+  const inferred = names.filter((name) => generated.has(name));
+  return {
+    names,
+    ...(inferred.length ? { generated: inferred } : {}),
+    render: renderer(property(node, "render") ?? property(meta, "render")),
+  };
 }
 
 function signatureOf(object: ts.Expression | undefined, sf: ts.SourceFile, printer: ts.Printer) {
@@ -151,6 +178,7 @@ function signatureOf(object: ts.Expression | undefined, sf: ts.SourceFile, print
 export function storyInventory<Book extends string>(
   files: readonly Source[],
   bookFor: (file: Source) => Book | undefined,
+  controlSource?: ControlSource<Book>,
 ) {
   const stories: Story<Book>[] = [];
   const ids = new Map<Book, Set<string>>();
@@ -170,6 +198,7 @@ export function storyInventory<Book extends string>(
     if (!csf) continue;
     const { title, base } = csf;
     const component = declaredComponent(sf, csf.property(csf.meta, "component"));
+    const defaults = controlSource?.({ book, file, component });
     const signatures = new Map<string, string[]>();
     for (const [key, node] of csf.stories) {
       const name = storyNameFromExport(key);
@@ -192,7 +221,7 @@ export function storyInventory<Book extends string>(
         line: sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1,
         endLine: sf.getLineAndCharacterOfPosition(node.end).line + 1,
         assertion: contains(play, assertion),
-        controls: controls(node, csf),
+        controls: controls(node, csf, defaults),
         play:
           !!play &&
           !(ts.isIdentifier(play) && play.text === "undefined") &&

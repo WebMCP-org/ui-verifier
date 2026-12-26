@@ -1,12 +1,11 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, win32 } from "node:path";
 
-export interface ElementInput {
+export type ElementInput = {
   name: string;
-  file: string;
   /** Scope module references local to this package. Other specifiers are external. */
   sourcePrefix?: string;
-}
+} & ({ file: string } | { manifest: object });
 export interface ElementDeclaration {
   tagName?: string;
   [field: string]: unknown;
@@ -20,11 +19,12 @@ export interface ElementModule {
  * including fields owned by framework-specific documentation plugins. */
 export function combineElements(inputs: readonly ElementInput[]) {
   const names = new Set<string>();
-  const modules = inputs.flatMap(({ name, file, sourcePrefix = "src/" }) => {
-    if (!name || names.has(name)) throw new Error("Expected a unique package name for " + file);
+  const modules = inputs.flatMap((input) => {
+    const { name, sourcePrefix = "src/" } = input;
+    if (!name || names.has(name)) throw new Error("Expected a unique package name for " + name);
     names.add(name);
     const manifest: { modules: ElementModule[] } = JSON.parse(
-      readFileSync(file, "utf8"),
+      "file" in input ? readFileSync(input.file, "utf8") : JSON.stringify(input.manifest),
       (key, value) => {
         if ((key === "module" || key === "path") && typeof value === "string") {
           if (isAbsolute(value) || win32.isAbsolute(value))

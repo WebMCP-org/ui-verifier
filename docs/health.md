@@ -63,6 +63,22 @@ import "@mcp-b/ui-verifier/storybook/health.css";
 
 The page links findings back to stories and source paths. If a refresh fails, the JSON download still contains the last report shown on the page. Duplicate story bodies, repeated rules, local custom properties and tokens with no reachable use in the supplied files are review leads. Consumers outside those files can still use the tokens. A source inventory alone supplies no browser passes. To include runs, pass a browser plan and evidence paths to `collectHealth`. Include build configuration and dependencies in `sourceRevision(files, extra)` when they affect the output.
 
+### Count generated controls
+
+The Stories view searches explicit CSF controls by default. To include generated controls, pass a `controlSource` function to `collectHealth` or as the third argument of `storyInventory`. The function runs once per story file. Supply the editable keys your renderer exposes, including any suffixes it adds for slots or attributes.
+
+```ts
+controlSource: ({ book, component }) => {
+  if (book !== "elements") return;
+  return {
+    disabled: true, // The project preview opts into Controls per story.
+    names: component?.kind === "literal" ? inputsByTag.get(component.name) : undefined,
+  };
+},
+```
+
+The inventory applies literal meta and story settings such as `parameters.controls.disable`, include and exclude arrays, `control: false` and `table.disable`. Explicit controls win when names overlap. The `generated` list is a subset of `controls.names`. A story with both sources counts once. Include the metadata inputs in your revision. Browser checks still need to confirm that changing a control changes the example.
+
 ### Save an interactive report
 
 Build a single HTML file from the same JSON and dashboard entry used in CI. Reviewers can open it directly from disk, filter the results and download the original JSON. A saved report has no refresh button. By default story references become plain text. Set `options.href` to link to a permanent build or a versioned source file.

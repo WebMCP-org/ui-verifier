@@ -30,7 +30,15 @@ void test("merged element manifests isolate local modules and preserve external 
   };
   const { file } = writeElements(directory, { schemaVersion: "1.0.0", modules: [module] });
   const input = { name: "shop", file, sourcePrefix: "lib/" };
-  const result = combineElements([input, { ...input, name: "another" }]);
+  const result = combineElements([
+    input,
+    {
+      name: "another",
+      sourcePrefix: "lib/",
+      manifest: { modules: [module] },
+    },
+  ]);
+  assert.equal(module.path, "lib/field.js");
   assert.deepEqual(
     result.modules.map((m) => m.path),
     ["shop/lib/field.js", "another/lib/field.js"],
