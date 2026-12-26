@@ -6,6 +6,54 @@ import type { Source } from "./source.ts";
 import { readCsf, literalText as text } from "./csf.ts";
 type Csf = NonNullable<ReturnType<typeof readCsf>>;
 
+export type StoryComponent =
+  | { kind: "import"; module: string; name: string }
+  | { kind: "literal"; name: string };
+
+/** Only record the declared subject. A JSX child, filename or matching
+ * title cannot tell us what a story actually sets as its component. */
+function declaredComponent(
+  sf: ts.SourceFile,
+  node: ts.Node | undefined,
+): StoryComponent | undefined {
+  if (!node) return;
+  if (ts.isStringLiteralLike(node)) return { kind: "literal", name: node.text };
+  const members: string[] = [];
+  while (ts.isPropertyAccessExpression(node)) {
+    if (node.questionDotToken) return;
+    members.unshift(node.name.text);
+    node = node.expression;
+  }
+  if (!ts.isIdentifier(node)) return;
+  const local = node.text;
+  for (const statement of sf.statements) {
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier))
+      continue;
+    const clause = statement.importClause;
+    if (!clause || clause.isTypeOnly) continue;
+    const module = statement.moduleSpecifier.text;
+    const bindings = clause.namedBindings;
+    if (clause.name?.text === local)
+      return { kind: "import", module, name: ["default", ...members].join(".") };
+    if (
+      bindings &&
+      ts.isNamespaceImport(bindings) &&
+      bindings.name.text === local &&
+      members.length
+    )
+      return { kind: "import", module, name: members.join(".") };
+    if (bindings && ts.isNamedImports(bindings)) {
+      const match = bindings.elements.find((spec) => !spec.isTypeOnly && spec.name.text === local);
+      if (match)
+        return {
+          kind: "import",
+          module,
+          name: [(match.propertyName ?? match.name).text, ...members].join("."),
+        };
+    }
+  }
+}
+
 export interface Story<Book extends string = string> {
   book: Book;
   id: string;
@@ -15,6 +63,8 @@ export interface Story<Book extends string = string> {
   endLine: number;
   title: string;
   name: string;
+  /** Static CSF meta.component. A custom renderer may mount something else. */
+  component?: StoryComponent;
   play: boolean;
   /** A direct expect, assertion or throw in the play body. Delegated checks
    * are intentionally separate from what can be verified from this file. */
@@ -119,6 +169,7 @@ export function storyInventory<Book extends string>(
     const csf = readCsf(sf, unsupported);
     if (!csf) continue;
     const { title, base } = csf;
+    const component = declaredComponent(sf, csf.property(csf.meta, "component"));
     const signatures = new Map<string, string[]>();
     for (const [key, node] of csf.stories) {
       const name = storyNameFromExport(key);
@@ -134,6 +185,7 @@ export function storyInventory<Book extends string>(
         book,
         id,
         title,
+        component,
         name: text(csf.property(node, "name")) ?? name,
         path: file.path,
         owner: file.owner,

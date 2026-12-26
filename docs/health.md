@@ -111,6 +111,10 @@ Import `DashboardOptions` and `ComparisonProps` from `@mcp-b/ui-verifier/dashboa
 
 ### Show component results
 
+The Stories search includes the component declared in [CSF metadata](https://storybook.js.org/docs/api/csf#default-export). A file named `Order.stories.tsx` can cover `Cart`. The optional `story.component` field records `{ kind: "import", module: "./Cart", name: "Cart" }` for a named import or `{ kind: "literal", name: "order-quantity" }` for a string. Aliases keep the exported name. Default imports use `default`. Dynamic values and local wrappers stay unresolved.
+
+Use the module and your package catalog to link files. Restrict paths to sources included in the audit. A declared component alone cannot establish which children a custom render function mounted or which files passed a check.
+
 Use `componentResults(data)` from `@mcp-b/ui-verifier/health/behavior` inside a chart or a table. It groups the report by book and full Storybook title, so two components called Button stay separate. Each group has `rows` containing the story and its linked browser checks. `played` counts stories with authored play functions. `passed`, `failed` and `pending` count individual checks, including errors under failed.
 
 A story with no checks has no browser result. Avoid showing it as a pass. Results need a matching renderer, story ID and current suite run. Checks for a whole page stay in the browser report. An interrupted run without a browser version cannot contribute a pass.

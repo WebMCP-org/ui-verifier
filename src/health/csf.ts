@@ -48,7 +48,12 @@ function reader(bindings: Map<string, ts.Expression>, factoryName?: string) {
       return resolve(node.expression, depth + 1);
     const call = factory(node, "meta") ?? factory(node, "story");
     if (call) return resolve(call.arguments[0], depth + 1);
-    if (ts.isPropertyAccessExpression(node) && node.name.text === "input" && factoryName)
+    if (
+      ts.isPropertyAccessExpression(node) &&
+      node.name.text === "input" &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === factoryName
+    )
       return resolve(node.expression, depth + 1);
     if (ts.isIdentifier(node) && bindings.has(node.text))
       return resolve(bindings.get(node.text), depth + 1);
@@ -63,8 +68,14 @@ function reader(bindings: Map<string, ts.Expression>, factoryName?: string) {
     if (!object || depth > 20 || !ts.isObjectLiteralExpression(object)) return;
     for (const p of object.properties.toReversed()) {
       if (ts.isSpreadAssignment(p)) {
-        const nested = property(p.expression, name, depth + 1);
+        // An unknown spread after the declared component could replace it.
+        // Return the syntax node as an unresolved property, even in a nested spread.
+        const spread = resolve(p.expression, depth + 1);
+        if (name === "component" && (!spread || !ts.isObjectLiteralExpression(spread))) return p;
+        const nested = property(spread, name, depth + 1);
         if (nested) return nested;
+      } else if (name === "component" && p.name && ts.isComputedPropertyName(p.name)) {
+        return p;
       } else if (
         p.name &&
         (ts.isIdentifier(p.name) || ts.isStringLiteralLike(p.name)) &&
