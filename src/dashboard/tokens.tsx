@@ -27,7 +27,7 @@ export function matchesToken(query: string, token: Token) {
   );
 }
 
-export function TokenDetails({ token }: { token: Token }) {
+function TokenSummary({ token }: { token: Token }) {
   const status = {
     direct: number(token.uses) + (token.uses === 1 ? " direct reference" : " direct references"),
     indirect: "Used through another token",
@@ -35,18 +35,31 @@ export function TokenDetails({ token }: { token: Token }) {
     unreferenced: "No static references found",
   }[tokenUsage(token)];
   return (
+    <>
+      <span>
+        <code>{token.name}</code>
+        <small>{status}</small>
+      </span>
+      {token.files > 0 && (
+        <strong>
+          {number(token.files)} {token.files === 1 ? "file" : "files"}
+        </strong>
+      )}
+    </>
+  );
+}
+
+export function TokenDetails({
+  token,
+  summary,
+}: {
+  token: Token;
+  /** Replace the summary content, keeping the native disclosure and its evidence. */
+  summary?: React.ReactNode;
+}) {
+  return (
     <details>
-      <summary>
-        <span>
-          <code>{token.name}</code>
-          <small>{status}</small>
-        </span>
-        {token.files > 0 && (
-          <strong>
-            {number(token.files)} {token.files === 1 ? "file" : "files"}
-          </strong>
-        )}
-      </summary>
+      <summary>{summary ?? <TokenSummary token={token} />}</summary>
       <code>{token.value}</code>
       <Source path={token.path} line={token.line} />
       {token.paths.length > 0 && (
