@@ -300,6 +300,40 @@ void test("story ownership follows static component declarations across aliases 
   });
 });
 
+void test("factory variants inherit a local story’s play steps without unwrapping unrelated input fields", () => {
+  const fixture = file(
+    "cart",
+    "Form.stories.tsx",
+    `
+    import * as Fields from "./fields";
+    const meta = preview.meta({ title: "Forms", component: Fields.input });
+    export const Editable = meta.story({ play: async () => { expect(true) } });
+    const alias = Editable;
+    export const Narrow = meta.story({ ...alias.input, name: "Phone" });
+    export const Preview = meta.story({ ...Narrow.input, play: undefined });
+    export const Wide = meta.story({ ...Narrow.input, name: "Tablet" });
+    const other = { play: async () => {}, input: { name: "Empty" } };
+    export const Empty = meta.story({ ...other.input });
+  `,
+  );
+  const result = storyInventory([fixture]);
+  assert.deepEqual(
+    result.stories.map((s) => [s.name, s.play, s.assertion]),
+    [
+      ["Editable", true, true],
+      ["Phone", true, true],
+      ["Phone", false, false],
+      ["Tablet", true, true],
+      ["Empty", false, false],
+    ],
+  );
+  assert.deepEqual(result.stories[0].component, {
+    kind: "import",
+    module: "./fields",
+    name: "input",
+  });
+});
+
 void test("CSF groupings preserve args, local inheritance, IDs and deliberate play overrides", () => {
   const source = file(
     "cart",
