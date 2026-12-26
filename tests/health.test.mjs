@@ -569,6 +569,43 @@ void test("component results keep namesakes, authored steps and browser checks s
   assert.equal(groups[0].rows[0].checks[0], check);
 });
 
+void test("generated controls respect project defaults, story filters and explicit overrides", () => {
+  const files = [
+    file(
+      "elements",
+      "button.stories.ts",
+      `
+    export default {title:"UI/Button",component:"shop-button",
+      argTypes:{size:{control:"select"}, hidden:{table:{disable:true}},label:{description:"Text"}},
+      parameters:{controls:{exclude:["private"]}}};
+    export const Fixed={render:()=>html("demo")};
+    export const Active={parameters:{controls:{disable:false}},
+      argTypes:{icon:{control:false},color:{control:"color"}}};
+    export const Limited={parameters:{controls:{disable:false,include:["label","hidden","private"]}}};
+  `,
+    ),
+  ];
+  const data = collectHealth({
+    books: ["shop"],
+    files,
+    storyBook: () => "shop",
+    styles: theme,
+    controlSource: ({ book, component }) => {
+      assert.equal(book, "shop");
+      assert.deepEqual(component, { kind: "literal", name: "shop-button" });
+      return { disabled: true, names: ["label", "icon", "private", "hidden", "size"] };
+    },
+  });
+  assert.deepEqual(
+    data.inventory.stories.map((s) => s.controls),
+    [
+      undefined,
+      { names: ["color", "label", "size"], generated: ["label"], render: "default" },
+      { names: ["label"], generated: ["label"], render: "default" },
+    ],
+  );
+});
+
 void test("Story Controls count explicit controls after overrides and separate fixed renderers from direct checks", () => {
   const result = storyInventory([
     file(

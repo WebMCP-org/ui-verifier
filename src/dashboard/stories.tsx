@@ -31,6 +31,20 @@ function testLabel(test: StoryTest | undefined) {
   return "Test " + state + " · " + number(durationMs) + " ms" + retried;
 }
 
+function StoryControls({ controls }: { controls: NonNullable<Story["controls"]> }) {
+  const { names, generated, render } = controls;
+  const explicit = generated ? names.filter((name) => !generated.includes(name)) : names;
+  return (
+    <>
+      {render === "fixed" && <span className="health-path">Review controls</span>}
+      {explicit.length > 0 && <span className="health-path">Controls · {explicit.join(", ")}</span>}
+      {generated && (
+        <span className="health-path">Generated controls · {generated.join(", ")}</span>
+      )}
+    </>
+  );
+}
+
 export function Stories({ data, book }: Inspect) {
   const { bookName, owner } = useSettings();
   const [query, set] = React.useState("");
@@ -48,6 +62,9 @@ export function Stories({ data, book }: Inspect) {
       ),
     [data],
   );
+  const controlled = all.filter((s) => s.controls);
+  const generated = controlled.filter((s) => s.controls?.generated?.length).length;
+  const fixed = controlled.filter((s) => s.controls?.render === "fixed").length;
   const filters: Record<string, (s: Story) => boolean> = {
     All: () => true,
     ...Object.fromEntries(
@@ -56,6 +73,7 @@ export function Stories({ data, book }: Inspect) {
     "No play": (s) => !s.play,
     "No local check": (s) => s.play && !s.assertion,
     Controls: (s) => !!s.controls,
+    ...(generated ? { "Generated controls": (s: Story) => !!s.controls?.generated?.length } : {}),
     "Review controls": (s) => s.controls?.render === "fixed",
   };
   if (books.size) {
@@ -74,7 +92,6 @@ export function Stories({ data, book }: Inspect) {
         ),
       ),
   );
-  const controlled = all.filter((s) => s.controls);
   const groups = [...groupBy(rows, (s) => s.path)].sort(
     (a, b) => b[1].filter((s) => !s.play).length - a[1].filter((s) => !s.play).length,
   );
@@ -86,9 +103,10 @@ export function Stories({ data, book }: Inspect) {
         clicking a button or typing into a field.
       </p>
       <p>
-        {number(controlled.length)} stories declare controls explicitly.{" "}
-        {number(controlled.filter((s) => s.controls?.render === "fixed").length)} use a fixed render
-        function. Review those controls in the browser. Decorators can also read arguments.
+        We found controls in {number(controlled.length)} stories.
+        {generated > 0 && ` Of those, ${number(generated)} use generated controls.`}
+        {fixed > 0 &&
+          ` Check the ${number(fixed)} fixed renders in the browser to see whether changing a control updates the example.`}
       </p>
       <div className="health-controls">
         <Filter label="Title, component, package, ID or control" query={query} set={set} />
@@ -140,12 +158,7 @@ export function Stories({ data, book }: Inspect) {
                     {books.has(story.book) && (
                       <span className="health-path">{testLabel(results.get(story))}</span>
                     )}
-                    {story.controls && (
-                      <span className="health-path">
-                        {story.controls.render === "fixed" ? "Review controls" : "Controls"} ·{" "}
-                        {story.controls.names.join(", ")}
-                      </span>
-                    )}
+                    {story.controls && <StoryControls controls={story.controls} />}
                   </small>
                 </div>
               ))}

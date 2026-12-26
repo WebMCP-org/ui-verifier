@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { mergeStoryTests, type StoryRun } from "./story-tests.ts";
 import { browserCoverage } from "./behavior.ts";
 import { readEvidence, type BrowserPlan, type Evidence, type EvidenceOptions } from "./evidence.ts";
-import { storyInventory } from "./inventory.ts";
+import { storyInventory, type ControlSource } from "./inventory.ts";
 import { styleInventory, type StyleOptions } from "./styles.ts";
 import { layoutInventory, type LayoutOptions } from "./layout.ts";
 import type { Source } from "./source.ts";
@@ -18,6 +18,8 @@ export interface HealthOptions<Book extends string> {
   files: readonly Source[];
   /** Return undefined for files outside the story globs. */
   storyBook: (file: Source) => Book | undefined;
+  /** Optional project defaults and generated inputs for each CSF file. */
+  controlSource?: ControlSource<Book>;
   styles: StyleOptions;
   layout?: LayoutOptions;
   /** Include test harnesses, configuration and lockfiles in the build identity. */
@@ -72,12 +74,16 @@ export function collectHealth<Book extends string>(
     new Set(books).size !== books.length
   )
     throw new Error("Expected distinct nonempty Storybook names without slashes.");
-  const inventory = storyInventory<Book>(files, (file) => {
-    const book = storyBook(file);
-    if (book !== undefined && !books.includes(book))
-      throw new Error("Unknown Storybook for " + file.path);
-    return book;
-  });
+  const inventory = storyInventory<Book>(
+    files,
+    (file) => {
+      const book = storyBook(file);
+      if (book !== undefined && !books.includes(book))
+        throw new Error("Unknown Storybook for " + file.path);
+      return book;
+    },
+    options.controlSource,
+  );
   const revision = options.revision ?? sourceRevision(files);
   const verification: Evidence<Book> = evidence
     ? readEvidence(evidence.folder, { books, plan, ...evidence, revision })
