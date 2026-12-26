@@ -4,6 +4,10 @@ import type { DashboardOptions } from "@mcp-b/ui-verifier/dashboard/components";
 /** Keep the orders demo independent of any chart package. */
 export const options: DashboardOptions = {
   books: { shop: "Orders" },
+  sourceHref: (path, line) =>
+    "https://github.com/WebMCP-org/ui-verifier/blob/main/tests/consumer/orders/" +
+    encodeURIComponent(path) +
+    (line ? "#L" + line : ""),
   counterexample: (issue) => issue.id === "order--original" && issue.rule === "FC01",
   Highlights({ data }) {
     const stories = data.inventory.stories;

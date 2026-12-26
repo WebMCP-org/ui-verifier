@@ -6,6 +6,7 @@ import type { Source } from "./source.ts";
 
 type Location = { path: string; line: number };
 type Definition = Location & { name: string; value: string };
+type AliasSource = Location & { name: string; reachable: boolean };
 type Hit = Location & { selector: string };
 function names(declaration: postcss.Declaration) {
   const raw = declaration.raws.value?.raw ?? declaration.value;
@@ -98,7 +99,7 @@ export function styleInventory(files: readonly Source[], options: StyleOptions) 
       .map((file) => file.path),
   );
   const tokens = new Map<string, Definition>();
-  const tokenGraph = new Map<string, Set<string>>();
+  const tokenGraph = new Map<string, Map<string, Location>>();
   const consumers = new Map<string, Set<string>>();
   const uses = new Map<string, number>();
   const definitions: Definition[] = [];
@@ -156,7 +157,14 @@ export function styleInventory(files: readonly Source[], options: StyleOptions) 
           line: sourceLine(d) + offset,
           value: d.value,
         });
-      for (const name of names(d)) bump(tokenGraph, prop, name);
+      // One example per dependency. The same alias can occur in several
+      // themes or read different tokens in its fallback and override.
+      for (const name of names(d)) {
+        const dependencies = tokenGraph.get(prop) ?? new Map<string, Location>();
+        if (!dependencies.has(name))
+          dependencies.set(name, { path: file.path, line: sourceLine(d) + offset });
+        tokenGraph.set(prop, dependencies);
+      }
     });
   }
   const byValue = Map.groupBy(tokens.values(), (token) => token.value);
@@ -255,7 +263,19 @@ export function styleInventory(files: readonly Source[], options: StyleOptions) 
   }
   const reachable = new Set(consumers.keys());
   for (const token of reachable) {
-    for (const child of tokenGraph.get(token) ?? []) reachable.add(child);
+    for (const child of tokenGraph.get(token)?.keys() ?? []) reachable.add(child);
+  }
+
+  // Keep references even in disconnected chains and cycles. Losing them
+  // would make an unobserved dependency look safe to remove in isolation.
+  const aliasSources = new Map<string, AliasSource[]>();
+  for (const [name, dependencies] of tokenGraph) {
+    for (const [target, location] of dependencies) {
+      if (!tokens.has(target)) continue;
+      const sources = aliasSources.get(target) ?? [];
+      sources.push({ name, ...location, reachable: reachable.has(name) });
+      aliasSources.set(target, sources);
+    }
   }
   function acrossFiles(group: { hits: Hit[] }) {
     return new Set(group.hits.map((h) => h.path)).size >= 2;
@@ -294,6 +314,7 @@ export function styleInventory(files: readonly Source[], options: StyleOptions) 
         files: consumers.get(t.name)?.size ?? 0,
         paths: [...(consumers.get(t.name) ?? [])],
         reachable: reachable.has(t.name),
+        aliasSources: aliasSources.get(t.name) ?? [],
       }))
       .sort((a, b) => b.files - a.files || b.uses - a.uses),
     sharedProperties: [...shared].sort(),

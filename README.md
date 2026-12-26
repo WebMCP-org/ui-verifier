@@ -83,6 +83,8 @@ The CLI exits `0` when your [policy](docs/evidence.md#policy-and-ci) finds no bl
 
 [Add a Storybook Docs page](docs/health.md) to see which components need attention. In the React and Lit example below, select a ring to see the underlying checks or open a component to inspect its stories and layout flags. A failed check appears above the charts.
 
+In **Styles → Unobserved**, expand a token to see which other definitions still depend on it. A missing component reference can hide a whole chain of related tokens. [Trace the source lines](docs/health.md) before removing any of them.
+
 ![Three rings summarize browser tests, layout rules and token usage above a searchable breakdown by component.](.github/media/health-overview.png)
 
 Use your own chart library with [the dashboard hooks](docs/health.md#use-your-own-charts). The [component results helper](docs/health.md#show-component-results) separates authored interaction steps from tests with recorded outcomes.

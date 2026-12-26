@@ -25,7 +25,7 @@ export interface HealthOptions<Book extends string> {
 }
 
 export interface HealthReport<Book extends string = string> {
-  schemaVersion: 1;
+  schemaVersion: 2;
   collectedAt: string;
   revision: string;
   inventory: ReturnType<typeof storyInventory<Book>>;
@@ -79,7 +79,7 @@ export function collectHealth<Book extends string>(
         problems: [],
       };
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     collectedAt: new Date().toISOString(),
     revision,
     inventory,

@@ -36,6 +36,17 @@ function viteFinal(config: UserConfig): UserConfig {
 
 For files with the `component` role, the token inventory follows `var()` references in CSS, static `css` templates and literal JavaScript or TypeScript strings. It also recognizes `.getPropertyValue("--orders-text")`. If your code wraps that API, set `styles.tokenReaders` to a map of function names to zero-based argument indexes. For example, `new Map([["readDuration", 1]])` counts the second argument of `readDuration(element, "--orders-delay")`. Matching uses the local function name. Assign that role only to files you want counted.
 
+Version 2 of the health report distinguishes four kinds of token use. Regenerate the JSON and Storybooks together when upgrading to 0.11. The browser evidence format stays the same.
+
+| Result of `tokenUsage(token)` | What the scan found                                     | What to check                                    |
+| ----------------------------- | ------------------------------------------------------- | ------------------------------------------------ |
+| `direct`                      | Component styles or scripts read this token             | Open a path in `token.paths`                     |
+| `indirect`                    | A component reaches this token through another property | Follow a reachable entry in `token.aliasSources` |
+| `definitions`                 | Only other token or theme definitions refer to it       | Review the chain together before changing it     |
+| `unreferenced`                | The scan found no incoming references                   | Check dynamic names and downstream users         |
+
+`aliasSources` keeps the first path and line for each distinct referring property, including private names and theme overrides. Its `reachable` flag says whether a component can reach that property. A token can have both direct readers and referring definitions. A cycle alone does not count as use. `tokenUsage`, `matchesToken(query, token)` and `<TokenDetails token={token} />` are exported by `@mcp-b/ui-verifier/dashboard` for custom views. To show a swatch or a shorter label in grouped lists, pass non-interactive content as `summary` and include the token name. The disclosure, value and dependency list stay the same. Set `DashboardOptions.sourceHref(path, line?)` to return a repository URL for the reviewed commit. Omit it to render paths as text.
+
 These are static references. Dynamic names, interpolated templates and downstream applications can still use a token. Only stylesheets and static CSS templates contribute to CSS declaration totals.
 
 Include this MDX file in the `stories` glob with `@storybook/addon-docs` enabled.

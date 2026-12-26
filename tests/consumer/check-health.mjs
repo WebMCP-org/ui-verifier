@@ -166,7 +166,10 @@ try {
             await rows.locator("summary").press("Enter");
             assert.match(await rows.innerText(), /Try help\./);
             assert.equal(await rows.locator(".health-path").innerText(), "checkout.html:13");
-            assert.equal(await rows.getByRole("link").count(), 0);
+            // A file without a single owning story still has a source link.
+            const onlyLink = rows.getByRole("link");
+            assert.equal(await onlyLink.count(), 1);
+            assert.match(await onlyLink.getAttribute("href"), /\/checkout\.html#L13$/);
           }
         }
         assert.ok(

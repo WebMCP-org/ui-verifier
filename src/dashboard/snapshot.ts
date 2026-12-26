@@ -38,7 +38,22 @@ function styles(value: unknown) {
         typeof t.name === "string" &&
         typeof t.path === "string" &&
         isCount(t.line) &&
-        typeof t.reachable === "boolean",
+        typeof t.value === "string" &&
+        isCount(t.uses) &&
+        isCount(t.files) &&
+        isStringList(t.paths) &&
+        t.paths.length === t.files &&
+        t.uses >= t.files &&
+        (t.uses === 0) === (t.files === 0) &&
+        records(t.aliasSources) &&
+        t.aliasSources.every(
+          (alias) =>
+            typeof alias.name === "string" &&
+            typeof alias.path === "string" &&
+            isCount(alias.line) &&
+            typeof alias.reachable === "boolean",
+        ) &&
+        t.reachable === (t.files > 0 || t.aliasSources.some((alias) => alias.reachable)),
     ) &&
     records(value.packages) &&
     records(value.repeated) &&
@@ -180,7 +195,7 @@ function verification(value: unknown) {
 export function hasCollections(value: unknown): value is HealthReport {
   return (
     isRecord(value) &&
-    value.schemaVersion === 1 &&
+    value.schemaVersion === 2 &&
     typeof value.revision === "string" &&
     !!value.revision.trim() &&
     typeof value.collectedAt === "string" &&
