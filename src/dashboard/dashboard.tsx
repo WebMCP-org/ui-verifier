@@ -24,8 +24,10 @@ import { Stories } from "./stories.tsx";
 import { MarkupSummary } from "./markup.tsx";
 import { Verification } from "./verification.tsx";
 
+export { readHealthPage } from "./page.ts";
+
 const tabs = ["Overview", "Styles", "Reuse", "Stories", "Test results"] as const;
-function Dashboard({ data, book, file }: { data: Health; book: string; file: Blob }) {
+function Dashboard({ data, book, file }: { data: Health; book: string; file?: Blob }) {
   const { books, Navigation = DefaultNavigation } = useSettings();
   const [expanded, setExpanded] = React.useState(false);
   const extensions = React.useContext(Extensions);
@@ -54,9 +56,11 @@ function Dashboard({ data, book, file }: { data: Health; book: string; file: Blo
               <p className="health-note">
                 {Object.values(books).join(" · ")} · {date(data.collectedAt)}
               </p>
-              <div className="health-actions">
-                <SnapshotLink file={file} />
-              </div>
+              {file && (
+                <div className="health-actions">
+                  <SnapshotLink file={file} />
+                </div>
+              )}
             </div>
             <Navigation
               value={tab}
@@ -152,13 +156,24 @@ function SnapshotLink({ file }: { file: Blob }) {
   );
 }
 
-/** Mount in a docs page, with optional host controls and project-specific checks. */
+async function healthFile(signal: AbortSignal, file?: Blob) {
+  if (file) return file;
+  const response = await fetch(new URL("./health.json", window.location.href), {
+    signal,
+    cache: "no-store",
+  });
+  if (!response.ok) throw new Error("Missing health data");
+  return response.blob();
+}
+
+/** Mount in Storybook, or supply a saved UTF-8 snapshot to run without a server. */
 export function HealthDashboard<T extends Health = Health>({
   options,
   book,
   extend,
   validate,
-}: { options: DashboardOptions; book: string } & (
+  file,
+}: { options: DashboardOptions; book: string; file?: Blob } & (
   | { validate?: never; extend?: never }
   | { validate: (report: Health) => report is T; extend: (report: T) => DashboardExtras }
 )) {
@@ -169,19 +184,15 @@ export function HealthDashboard<T extends Health = Health>({
   const [pending, setPending] = React.useState(true);
   React.useEffect(() => {
     const controller = new AbortController();
-    void fetch(new URL("./health.json", window.location.href), {
-      signal: controller.signal,
-      cache: "no-store",
-    })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("Missing health data");
-        const file = await response.blob();
+    void healthFile(controller.signal, file)
+      .then(async (file) => {
         const report: unknown = JSON.parse(await file.text());
         if (!hasCollections(report)) throw new Error("Unsupported health report");
         if (controller.signal.aborted) return;
         if (!validate) setSnapshot({ data: report, file });
         else if (validate(report)) setSnapshot({ data: report, file, custom: report });
         else throw new Error("Unsupported project health data");
+        setError(false);
       })
       .catch(() => {
         if (!controller.signal.aborted) setError(true);
@@ -190,39 +201,50 @@ export function HealthDashboard<T extends Health = Health>({
         if (!controller.signal.aborted) setPending(false);
       });
     return () => controller.abort();
-  }, [generation, validate]);
+  }, [generation, validate, file]);
+  // Storybook's relative links have no destination in a saved file. A host
+  // can supply permanent story or source URLs through its normal resolver.
+  const settings = file && !options.href ? { ...options, href: () => null } : options;
   return (
-    <Configuration.Provider value={options}>
+    <Configuration.Provider value={settings}>
       <div className="system-health">
         <header>
           <h1>Design system health</h1>
           <div className="health-actions">
-            <Button
-              kind="refresh"
-              onClick={() => {
-                if (pending) return;
-                setPending(true);
-                setError(false);
-                refresh();
-              }}
-              aria-disabled={pending}
-            >
-              <Glyph name="refresh" />
-              {pending ? "Loading…" : "Refresh"}
-            </Button>
+            {file ? (
+              data && <SnapshotLink file={snapshot.file} />
+            ) : (
+              <Button
+                kind="refresh"
+                onClick={() => {
+                  if (pending) return;
+                  setPending(true);
+                  setError(false);
+                  refresh();
+                }}
+                aria-disabled={pending}
+              >
+                <Glyph name="refresh" />
+                {pending ? "Loading…" : "Refresh"}
+              </Button>
+            )}
           </div>
         </header>
         {error && (
           <p role="alert">
-            Couldn’t load the latest health snapshot.{" "}
+            {file
+              ? "Couldn’t open the saved health report."
+              : "Couldn’t load the latest health snapshot."}{" "}
             {data
-              ? "Showing the last successful refresh."
-              : "Check that the preview was built with health data."}
+              ? file
+                ? "Showing the last report that opened successfully."
+                : "Showing the last successful refresh."
+              : !file && "Check that the preview was built with health data."}
           </p>
         )}
         {data && (
           <Extensions.Provider value={snapshot.custom && extend ? extend(snapshot.custom) : {}}>
-            <Dashboard data={data} book={book} file={snapshot.file} />
+            <Dashboard data={data} book={book} file={file ? undefined : snapshot.file} />
           </Extensions.Provider>
         )}
       </div>

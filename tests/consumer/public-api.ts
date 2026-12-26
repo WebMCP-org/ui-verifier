@@ -6,7 +6,8 @@ import type { Options } from "@mcp-b/ui-verifier/storybook/inputs";
 import { collectHealth } from "@mcp-b/ui-verifier/health";
 import { healthPlugin } from "@mcp-b/ui-verifier/health/plugin";
 import { layoutInventory } from "@mcp-b/ui-verifier/health/layout";
-import { HealthDashboard } from "@mcp-b/ui-verifier/dashboard";
+import { buildHealthPage } from "@mcp-b/ui-verifier/dashboard/build";
+import { HealthDashboard, readHealthPage } from "@mcp-b/ui-verifier/dashboard";
 import "@mcp-b/ui-verifier/storybook/canvas.css";
 import "@mcp-b/ui-verifier/storybook/health.css";
 import { checkStyleSupport } from "@mcp-b/ui-verifier/runner/css-support";
@@ -55,6 +56,8 @@ void [
   compareInventories,
   healthPlugin,
   layoutInventory,
+  buildHealthPage,
+  readHealthPage,
   collectHealth,
   ui,
   options,
