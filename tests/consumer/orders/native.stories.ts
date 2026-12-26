@@ -54,7 +54,7 @@ class OrderQuantity extends HTMLElement {
 }
 if (!customElements.get("order-quantity")) customElements.define("order-quantity", OrderQuantity);
 
-export default { title: "Order" };
+export default { title: "Order", component: "order-quantity" };
 function order(stale: boolean) {
   const form = document.createElement("form");
   form.innerHTML = `<fieldset>

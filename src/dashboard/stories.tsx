@@ -14,6 +14,13 @@ import {
   useSettings,
 } from "./components.tsx";
 
+function subject({ component }: Story) {
+  if (!component) return "";
+  return component.kind === "literal"
+    ? component.name
+    : component.name + " from " + component.module;
+}
+
 export function Stories({ data, book }: Inspect) {
   const { bookName, owner } = useSettings();
   const [query, set] = React.useState("");
@@ -34,7 +41,9 @@ export function Stories({ data, book }: Inspect) {
       filters[view]?.(s) &&
       matches(
         query,
-        [s.name, s.title, s.id, s.owner, s.path, ...(s.controls?.names ?? [])].join(" "),
+        [s.name, s.title, s.id, s.owner, s.path, subject(s), ...(s.controls?.names ?? [])].join(
+          " ",
+        ),
       ),
   );
   const controlled = all.filter((s) => s.controls);
@@ -54,7 +63,7 @@ export function Stories({ data, book }: Inspect) {
         function. Review those controls in the browser. Decorators can also read arguments.
       </p>
       <div className="health-controls">
-        <Filter label="Title, package, ID or control" query={query} set={set} />
+        <Filter label="Title, component, package, ID or control" query={query} set={set} />
         <Options choices={Object.keys(filters)} value={view} onChange={choose} />
       </div>
       {view === "No local check" && (
@@ -86,6 +95,11 @@ export function Stories({ data, book }: Inspect) {
                   {played}/{stories.length} play
                 </strong>
               </summary>
+              {stories[0].component && (
+                <p className="health-note">
+                  Declared component <code>{subject(stories[0])}</code>
+                </p>
+              )}
               {stories.map((story) => (
                 <div className="health-line" key={keyFor(story)}>
                   <StoryRef story={story} book={book} />

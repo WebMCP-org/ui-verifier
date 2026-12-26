@@ -177,6 +177,12 @@ try {
           name + " overflows at 320px",
         );
       }
+      const component = native ? "order-quantity" : "Cart from ./Cart";
+      const example = panel.locator(".health-rows summary").first();
+      await panel.getByRole("searchbox").fill(component);
+      await example.press("Enter");
+      assert.ok((await panel.locator(".health-rows").innerText()).includes(component));
+      await example.press("Enter");
       await panel.getByRole("searchbox").fill("repaired");
       await panel.locator(".health-rows summary").first().click();
       assert.equal(await panel.getByRole("link", { name: /Repaired/ }).count(), 1);

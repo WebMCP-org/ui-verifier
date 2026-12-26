@@ -248,6 +248,58 @@ void test("component code supplies static token references without inflating dec
   );
 });
 
+void test("story ownership follows static component declarations across aliases and factory stories", () => {
+  const inventory = (setup, component) => {
+    const source = file(
+      "cart",
+      "MisleadingName.stories.tsx",
+      setup +
+        ' const meta={title:"Demos/Example",' +
+        component +
+        "}; export default meta; export const Example={};",
+    );
+    const result = storyInventory([source]);
+    assert.equal(result.stories.length, 1);
+    return result.stories[0].component;
+  };
+  const setup = 'import { Icon as Mark } from "./glyphs"; const glyph = Mark;';
+  assert.deepEqual(inventory(setup, "component: glyph"), {
+    kind: "import",
+    module: "./glyphs",
+    name: "Icon",
+  });
+  assert.deepEqual(inventory('import Action from "./action";', "component: Action"), {
+    kind: "import",
+    module: "./action",
+    name: "default",
+  });
+  assert.deepEqual(inventory("", 'component: "order-quantity"'), {
+    kind: "literal",
+    name: "order-quantity",
+  });
+  assert.equal(inventory(setup, "component: choose(Mark)"), undefined);
+  assert.equal(inventory(setup, "component: Mark, ...dynamic"), undefined);
+  assert.equal(inventory(setup, "component: Mark, [key]: Other"), undefined);
+  assert.equal(inventory('import type { Icon } from "./glyphs";', "component: Icon"), undefined);
+  assert.equal(inventory('import { type Icon } from "./glyphs";', "component: Icon"), undefined);
+  assert.equal(inventory("const Local = () => <div />;", "component: Local"), undefined);
+  const factory = file(
+    "cart",
+    "Customer.stories.tsx",
+    `
+    import * as Fields from "./fields";
+    const defaults = {component: Fields.input};
+    const meta = preview.meta({ ...defaults, title: "Customer" });
+    export const Text = meta.story({});
+  `,
+  );
+  assert.deepEqual(storyInventory([factory]).stories[0].component, {
+    kind: "import",
+    module: "./fields",
+    name: "input",
+  });
+});
+
 void test("CSF groupings preserve args, local inheritance, IDs and deliberate play overrides", () => {
   const source = file(
     "cart",

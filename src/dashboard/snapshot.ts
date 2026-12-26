@@ -9,6 +9,11 @@ function inventory(value: unknown) {
     value.stories.every(
       (s) =>
         typeof s.play === "boolean" &&
+        (s.component === undefined ||
+          (isRecord(s.component) &&
+            typeof s.component.name === "string" &&
+            (s.component.kind === "literal" ||
+              (s.component.kind === "import" && typeof s.component.module === "string")))) &&
         [s.id, s.book, s.name, s.title, s.path, s.owner].every(
           (field) => typeof field === "string",
         ),
