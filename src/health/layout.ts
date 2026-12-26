@@ -45,13 +45,14 @@ export interface LayoutOptions {
   scriptSizes?: ReadonlyMap<number, string>;
   /** Return the preferred role for a spacing token in this selector, if any. */
   spacing?: (selector: string, property: string, token: string) => string | undefined;
-  /** Receives the comment directly above the declaration or its owning rule. */
+  /** Receives the comment directly above the declaration or its owning rule.
+   * Only a message explicitly supplied by the host appears in the report. */
   physical?: (
     file: Source,
     selector: string,
     property: string,
     comment: string,
-  ) => Severity | "skip" | undefined;
+  ) => { severity: Severity; message?: string } | "skip" | undefined;
   /** Match an exact CSS class to a JSX owner. Return undefined outside this convention. */
   fillHost?: { attribute: string; recipe: string; className: (file: Source) => string | undefined };
 }
@@ -100,5 +101,8 @@ export function layoutInventory(files: readonly Source[], options: LayoutOptions
   findings.sort(
     (a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.rule.localeCompare(b.rule),
   );
-  return { scope: options.scope, files: selected.length, findings };
+  // A missing finding alone cannot distinguish a clean source from an
+  // excluded one. Keep the same paths used by this scan, including clean files.
+  const paths = selected.map((file) => file.path).sort();
+  return { scope: options.scope, files: paths.length, paths, findings };
 }

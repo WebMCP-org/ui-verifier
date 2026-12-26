@@ -278,21 +278,18 @@ export function prepareLayoutCss(
         // Coordinate pairs often share one explanation above the rule. A
         // declaration's own note takes precedence. Do not walk ancestors.
         const rationale = note || (node.parent instanceof postcss.Rule ? comment(node.parent) : "");
-        const severity =
-          options.physical?.(file, parent, prop, rationale) ??
-          (size.test(prop) ? "review" : "violation");
-        if (severity !== "skip")
+        const decision = options.physical?.(file, parent, prop, rationale);
+        if (decision !== "skip") {
+          const isSize = size.test(prop);
           report(
             line,
-            size.test(prop) ? "physical-size" : "physical-inset",
-            severity,
-            "Check " +
-              prop +
-              " against the logical " +
-              (size.test(prop) ? "size" : "edge") +
-              " in both writing directions",
+            isSize ? "physical-size" : "physical-inset",
+            decision?.severity ?? (isSize ? "review" : "violation"),
+            decision?.message ??
+              `Check ${prop} against the logical ${isSize ? "size" : "edge"} in both writing directions`,
             prop,
           );
+        }
       }
       const raw = node.raws.value?.raw ?? node.value;
       const tokens = layoutValue(prop, raw, options.trackFill, line, report);
