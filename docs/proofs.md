@@ -113,3 +113,7 @@ const result = proveAssignments(
 Lean checks the complete Boolean table. A positive certificate proves that the intended assignment passes, all other assignments fail and omitting any one slot admits a wrong assignment. A negative certificate identifies a specific slot and choice that refute the claim. Missing, duplicate, unrelated or inconclusive trials cannot certify the table. Check `result.evidence.input.finding.outcome` since a successfully checked proof can establish a failure.
 
 The theorem assumes the screen accepts exactly when all independent slot checks accept. It does not establish the independence of browser code. Swap several destinations together as a separate challenge. If the behavior depends on another slot, capture the joint state or use a different model. Keep the raw trials, the ordered plan and `result.proof` together.
+
+## Check a captured study
+
+See [diagnosis and repeatable differences](studies.md#what-lean-establishes) for the two optional Storybook studies.

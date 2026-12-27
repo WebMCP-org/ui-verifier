@@ -99,6 +99,8 @@ Use your own chart library with [the dashboard hooks](docs/health.md#use-your-ow
 | Can someone reach the control with a keyboard?             | [Browser suites](docs/browser.md) for the scenarios you run                                  |
 | Do examples match declared elements and tokens?            | [HTML and manifest checks](docs/health.md#inspect-html-examples)                             |
 | Would a broken variant fail for the right reason?          | [Calibrate your checks](docs/calibration.md) on valid and deliberately broken variants       |
+| Can the first reported defect hide another?                | [Replay pairs and check diagnosis](docs/studies.md#catch-a-second-defect)                    |
+| Which stories can our measurements distinguish?            | [Compare repeated captures](docs/studies.md#try-it-on-a-small-selection)                     |
 | Which stories or tests dropped out of CI?                  | [Preview comparisons and Vitest reports](docs/reports.md)                                    |
 
 [Source, HTML and service checks](docs/evidence.md) can run without a browser. Lean verifies the encoded model. Browser findings cover the interactions observed. Unsupported syntax or missing evidence can produce `unknown`.

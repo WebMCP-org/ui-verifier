@@ -1,5 +1,6 @@
 import { Structure } from "./structure.tsx";
 import * as React from "react";
+import { Journeys } from "./journeys.tsx";
 import type { Story } from "../health/inventory.ts";
 import {
   type Inspect,
@@ -41,6 +42,7 @@ export function Reuse({ data, book, byId }: Inspect) {
         <Options
           choices={[
             "Rendered",
+            ...(data.comparison ? ["Journeys"] : []),
             "Source",
             "CSS",
             "Inline",
@@ -50,7 +52,15 @@ export function Reuse({ data, book, byId }: Inspect) {
           onChange={choose}
         />
       </div>
-      {view === "Layout" ? (
+      {view === "Journeys" && data.comparison ? (
+        <Journeys
+          key={data.collectedAt}
+          report={data.comparison}
+          book={book}
+          byId={byId}
+          query={query}
+        />
+      ) : view === "Layout" ? (
         <Structure data={data} book={book} byId={byId} query={query} />
       ) : view === "CSS" || view === "Inline" ? (
         <>

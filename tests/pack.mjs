@@ -253,6 +253,13 @@ function verifyOrders() {
   }
   const contracts = ["native", "react"].map((renderer) => {
     run(consumer, "pnpm", ["run", "build:" + renderer]);
+    if (renderer === "react")
+      console.log(
+        run(consumer, "node", [
+          "study.ts",
+          ...(process.env.UI_VERIFIER_TEST_LEAN === "1" ? ["--prove"] : []),
+        ]).trim(),
+      );
     const dir = "build-" + renderer;
     console.log(run(consumer, "node", ["check-health.mjs", dir, renderer]).trim());
     const contract = JSON.parse(run(consumer, "node", ["check.mjs", renderer, "--json"]));

@@ -12,7 +12,8 @@
     "tests/consumer/orders/*.stories.*",
     "tests/consumer/orders/*.css",
     "tests/consumer/orders/check.mjs",
-    "tests/consumer/orders/prove.mjs"
+    "tests/consumer/orders/prove.mjs",
+    "tests/consumer/orders/study.ts"
   ],
   "boundaries": {
     "zones": [

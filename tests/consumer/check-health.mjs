@@ -177,6 +177,36 @@ try {
           name + " overflows at 320px",
         );
       }
+      if (!native) {
+        assert.equal(health.calibration.status, "Complete");
+        assert.equal(health.calibration.pairs.length, 3);
+        assert.equal(health.comparison.summary.unresolved, 1);
+        assert.ok(!JSON.stringify(health.calibration).includes("input[type="));
+        await button("Test results").press("Enter");
+        await button("Calibration").press("Enter");
+        await button("Paired changes").press("Enter");
+        const pair = panel
+          .locator(".health-rows details")
+          .filter({ hasText: "Second cause confirmed" });
+        await pair.locator("summary").press("Enter");
+        assert.match(await pair.innerText(), /Identical readings.*other defect surfaced/);
+        assert.equal(await pair.locator('a[href$="order--repaired"]').count(), 1);
+        assert.ok(
+          await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+        );
+        await button("Reuse").press("Enter");
+        await button("Journeys").press("Enter");
+        const toggle = button("390×844 opening image");
+        await toggle.press("Enter");
+        assert.equal(await toggle.getAttribute("aria-pressed"), "false");
+        const example = panel.locator(".health-rows details").first();
+        await example.locator("summary").press("Enter");
+        assert.equal(await example.locator('a[href*="?path=/story/"]').count(), 2);
+        assert.ok(
+          await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+        );
+        await button("Stories").press("Enter");
+      }
       const component = native ? "order-quantity" : "Cart from ./Cart";
       const example = panel.locator(".health-rows summary").first();
       await panel.getByRole("searchbox").fill(component);

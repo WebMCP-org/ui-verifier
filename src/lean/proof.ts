@@ -55,11 +55,16 @@ function check(proof: string) {
 
 // Only trusted templates, fixed constructors, Booleans and indices go into
 // Lean. All names, subject paths and user-supplied text stay in the evidence.
-export function certify<T extends object>(model: T, lines: string[]) {
+export function certify<T extends object>(
+  model: T,
+  lines: string[],
+  extra?: "Comparison.lean" | "Diagnosis.lean",
+) {
   const input = { schemaVersion: 1, engineVersion, ...model };
   const revision = sha256(JSON.stringify(input));
   const proof = [
     read("Verifier.lean"),
+    ...(extra ? [read(extra)] : []),
     "-- Input SHA-256 " + revision,
     ...lines,
     "#print axioms verdict",

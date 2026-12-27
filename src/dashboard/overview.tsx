@@ -1,9 +1,8 @@
 import * as React from "react";
 import type { HealthReport as Health } from "../health/report.ts";
 import {
-  type ComparisonProps,
+  Breakdown,
   MetricsTable,
-  Bar,
   Filter,
   Options,
   Source,
@@ -13,26 +12,6 @@ import {
   pct,
   useSettings,
 } from "./components.tsx";
-
-function Breakdown({ label, rows, wide = false }: ComparisonProps & { wide?: boolean }) {
-  const { Comparison } = useSettings();
-  if (Comparison) return <Comparison label={label} rows={rows} />;
-  return (
-    <div
-      className={wide ? "health-bars health-wide-labels" : "health-bars"}
-      role="group"
-      aria-label={label}
-    >
-      {rows.map((row) => (
-        <div key={row.label}>
-          <span>{row.label}</span>
-          <Bar value={row.count} total={row.total} />
-          <strong>{row.text}</strong>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 export function LocalDistribution({ data }: { data: Health }) {
   const files = data.styles.files;

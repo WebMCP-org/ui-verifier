@@ -1,4 +1,5 @@
 import * as React from "react";
+import { calibrationChecks } from "./calibration.tsx";
 import { browserChecks, sourceChecks, storyChecks } from "./checks.tsx";
 import {
   Button,
@@ -78,6 +79,7 @@ export function Summary({ stale, ...props }: Inspect & { stale: boolean }) {
   );
   const checks = [
     ...sourceChecks(props),
+    ...calibrationChecks(props),
     ...(hasCurrentRuns ? browserChecks(data) : []),
     ...storyChecks(props, counterexample),
     ...(summary ?? []),

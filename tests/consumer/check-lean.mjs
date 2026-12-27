@@ -4,6 +4,8 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { proveCompositionStates, proveJsxComposition } from "@mcp-b/ui-verifier/lean/composition";
 import { proveAssignments } from "@mcp-b/ui-verifier/lean/assignments";
+import { proveComparison } from "@mcp-b/ui-verifier/lean/comparison";
+import { proveDiagnosis } from "@mcp-b/ui-verifier/lean/diagnosis";
 import { proveMemo } from "@mcp-b/ui-verifier/lean/memo";
 
 const sha = (text) => createHash("sha256").update(text).digest("hex");
@@ -33,6 +35,61 @@ function rejectFalsePass(good, bad) {
   assert.equal(result.status, 1);
   assert.match(result.stdout, /Tactic `decide` proved that the proposition[\s\S]*is false/);
 }
+
+const secret = "untrusted-name\\n#eval 5";
+const compare = proveComparison(secret, {
+  signals: [secret, "text"],
+  observations: ["a", "b"].map((id) => ({
+    id,
+    samples: [
+      [id, "x"],
+      [id, "x"],
+    ],
+  })),
+});
+assert.deepEqual(compare.evidence.input.finding.minimal, [[0]]);
+assert.ok(!compare.proof.includes("untrusted-name"));
+const forged = compare.proof.replace(
+  /def alternatives : .*$/mu,
+  "def alternatives : List (List (Fin 2)) := [[1]]",
+);
+const rejected = spawnSync("lean", ["-DwarningAsError=true", "--stdin"], {
+  input: forged,
+  encoding: "utf8",
+  timeout: 60000,
+});
+assert.equal(rejected.status, 1);
+assert.match(rejected.stdout, /Tactic `decide` proved that the proposition[\s\S]*is false/);
+const controls = ["ok", "bad", "other"].map((id) => ({
+  id,
+  witness: id,
+  failures: id === "ok" ? [] : [{ id: secret, code: "missing" }],
+}));
+const checks = [{ id: secret, coverage: 1 }];
+const diagnosis = {
+  engine: "webkit",
+  name: secret,
+  book: "shop",
+  storyId: "story",
+  plan: { checks, controls },
+  evidence: controls.map(({ id, witness, failures }) => ({
+    id,
+    witness,
+    checks: [
+      {
+        ...checks[0],
+        ...(failures.length ? { outcome: "fail", code: "missing" } : { outcome: "pass" }),
+      },
+    ],
+  })),
+};
+const diagnosed = proveDiagnosis(secret, [diagnosis]);
+assert.ok(!diagnosed.proof.includes("untrusted-name"));
+assert.deepEqual(diagnosed.evidence.input.finding.collision, [1, 2]);
+diagnosis.evidence[2].checks = diagnosis.evidence[0].checks;
+const missed = proveDiagnosis(secret, [diagnosis]);
+assert.equal(missed.evidence.input.finding.classifies, false);
+assert.equal(missed.evidence.input.finding.misclassified, 2);
 
 const slots = [
   { id: "save", expected: "current" },

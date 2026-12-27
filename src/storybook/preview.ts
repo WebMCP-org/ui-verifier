@@ -27,6 +27,7 @@ import { events, type Ready } from "./channel.ts";
 type Stage = "initial" | "rendered" | "played" | "failed";
 interface Bridge extends Ready {
   stage: Stage;
+  completed: boolean;
   verify(runId: string): Promise<Report>;
 }
 
@@ -131,7 +132,8 @@ function ready(storyId: string, stage: Stage, completion: Finding[]) {
       if (pending?.controller === controller) pending = undefined;
     }
   }
-  window.__uiVerifier = { ...key, stage, verify };
+  const completed = completion.some((item) => item.ruleId === "story" && item.outcome === "pass");
+  window.__uiVerifier = { ...key, stage, completed, verify };
   channel.emit(events.ready, key);
 }
 

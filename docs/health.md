@@ -2,6 +2,8 @@
 
 [UI Verifier](../README.md)
 
+[Add optional calibration and journey comparisons](studies.md#show-the-evidence-in-storybook) to an existing dashboard.
+
 ## Add a health page
 
 The project chooses the sources, ownership, book IDs and token prefix. Supply a `viteFinal` hook in the existing Storybook config. Keep `health.json` in the same directory as the preview. In development the plugin recomputes on request, sharing work across concurrent readers. A static build captures one snapshot.

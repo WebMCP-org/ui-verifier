@@ -2,6 +2,8 @@
 
 Use a valid story, a different valid implementation and a deliberate defect. Run the **same** observation on all three. Declare the expected failures before replay. A failing control only gets credit when the right check reports the right cause.
 
+For a runnable example with reversible edits and two simultaneous failures, [try the paired study](studies.md#catch-a-second-defect).
+
 ## Try the Orders example
 
 After [building the React example](../README.md), run this module from the Orders directory. It changes a hidden field in memory. The visible quantity stays the same. The check reads what the form would submit.

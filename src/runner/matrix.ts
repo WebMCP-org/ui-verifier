@@ -1,7 +1,8 @@
 import { readHealthRevision } from "../health/builds.ts";
 import type { Browser, BrowserContextOptions, LaunchOptions, Page } from "playwright";
 import { isDeepStrictEqual } from "node:util";
-import { renameSync, mkdirSync, writeFileSync, existsSync } from "node:fs";
+import { mkdirSync, existsSync } from "node:fs";
+import { writeReport } from "./output.ts";
 import { resolve, dirname } from "node:path";
 import { isPreviewRequest, serveStorybook, type PreviewOptions } from "./preview-server.ts";
 import { browsers, withBrowser, type Engine } from "./browser.ts";
@@ -139,11 +140,7 @@ export async function runBrowserMatrix(options: MatrixOptions) {
     report.timings = plan.flatMap(({ engine: browser, suite, durationMs }) =>
       durationMs === undefined ? [] : [{ browser, suite, durationMs }],
     );
-    if (!options.out) return;
-    mkdirSync(dirname(options.out), { recursive: true });
-    const next = options.out + "." + process.pid + ".tmp";
-    writeFileSync(next, JSON.stringify(report, null, 2) + "\n");
-    renameSync(next, options.out);
+    writeReport(options.out, report);
   }
   save();
 
@@ -275,7 +272,7 @@ export async function runBrowserMatrix(options: MatrixOptions) {
             job.durationMs = Math.round(performance.now() - start);
             const passed = job.checks.filter((r) => r.outcome === "pass").length;
             write([name, suite, passed, "of", job.checks.length, "passed"].join(" "));
-            save();
+            if (options.out) save();
           }
         });
       } catch (error) {

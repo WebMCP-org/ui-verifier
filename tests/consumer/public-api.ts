@@ -1,3 +1,10 @@
+import { attributeScenario, runBrowserCalibration } from "@mcp-b/ui-verifier/runner/calibration";
+import { compareStorybook } from "@mcp-b/ui-verifier/runner/comparison";
+import { planPairs, calibratePairs } from "@mcp-b/ui-verifier/calibration/pairs";
+import { diagnosisTable } from "@mcp-b/ui-verifier/calibration/diagnosis";
+import { compareStories, selectSignals } from "@mcp-b/ui-verifier/comparison";
+import { proveComparison } from "@mcp-b/ui-verifier/lean/comparison";
+import { proveDiagnosis } from "@mcp-b/ui-verifier/lean/diagnosis";
 import { createElement } from "react";
 import type { Reporter } from "vitest/node";
 import QualityReporter from "@mcp-b/ui-verifier/vitest/reporter";
@@ -49,6 +56,16 @@ contrastRatios([{ foreground: "#111", backgrounds: ["#fff", "rgb(0 0 0 / 10%)"] 
 sourceStoryDocs({ packageName: "shop", subpaths: ["controls/"] });
 const suites: BrowserSuite[] = [];
 export const consumer = {
+  attributeScenario,
+  runBrowserCalibration,
+  compareStorybook,
+  planPairs,
+  calibratePairs,
+  diagnosisTable,
+  compareStories,
+  selectSignals,
+  proveComparison,
+  proveDiagnosis,
   reporters,
   proveJsxComposition,
   proveMemo,

@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { compareStories } from "@mcp-b/ui-verifier/comparison";
+import { planPairs } from "@mcp-b/ui-verifier/calibration/pairs";
+import { diagnosisTable } from "@mcp-b/ui-verifier/calibration/diagnosis";
 import { resolvePolicy } from "@mcp-b/ui-verifier/policy";
 import { checkActionTrace } from "@mcp-b/ui-verifier/behavior/actions";
 import { proposeJsxComposition } from "@mcp-b/ui-verifier/composition/jsx";
@@ -22,6 +25,15 @@ for (const [subpath, target] of Object.entries(metadata.exports)) {
 }
 for (const peer of ["playwright", "react", "vite", "storybook", "vitest"])
   assert.throws(() => import.meta.resolve(peer), { code: "ERR_MODULE_NOT_FOUND" });
+assert.equal(typeof planPairs, "function");
+assert.equal(typeof diagnosisTable, "function");
+assert.equal(
+  compareStories({
+    signals: ["tree"],
+    observations: ["a", "b"].map((id) => ({ id, samples: [[id], [id]] })),
+  }).unresolved,
+  0,
+);
 const plan = { records: ["order"], steps: [{ action: "submit", target: "order" }] };
 assert.equal(
   checkActionTrace("cart", plan, [{ displayed: "order", effects: ["order", "order"] }]).outcome,

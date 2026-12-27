@@ -22,7 +22,9 @@ function expectedFiles() {
       const base = file.replace(/^src\//, "dist/").replace(/\.tsx?$/, "");
       files.push(base + ".js", base + ".d.ts");
     } else if (
-      /^proofs\/(?:Verifier\.lean|lean-toolchain|setup-linux\.sh)$/.test(file) ||
+      /^proofs\/(?:(?:Verifier|Comparison|Diagnosis)\.lean|lean-toolchain|setup-linux\.sh)$/.test(
+        file,
+      ) ||
       /^docs\/[\w-]+\.md$/.test(file) ||
       /^examples\/approval\.[\w-]+\.json$/.test(file) ||
       /^assets\/[\w-]+\.(?:css|css\.d\.ts|html)$/.test(file)

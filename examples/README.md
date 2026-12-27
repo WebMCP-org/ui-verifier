@@ -32,6 +32,14 @@ pnpm run check:native
 
 Each `check:` script builds a Storybook, runs the installed CLI and checks that the original fails for the expected reason and the repair passes. The native example also checks a six-state model.
 
+## Check what the verifier can distinguish
+
+After the builds above, run `pnpm run study` for React or `pnpm run study --native` for the native element. Add `--prove` with Lean installed. These commands update the matching static health snapshot and save raw observations in `results/`.
+
+In **Health → All reports → Test results → Calibration**, open **Paired changes**. Disabling the submitted field hides a second mistake in its name. Restoring the field should reveal it. **Reuse → Journeys** lets you switch between image and accessibility measurements. The React stories look alike even though resetting produces different form data. Keep the behavioral check.
+
+The host owns the `scenarios.ts` and `study.ts` files. UI Verifier supplies the browser, grading, health views and optional proofs.
+
 ## Open Storybook
 
 In `orders/`, run `pnpm run dev` for React on port 6006 or `pnpm run dev:native` for custom elements on port 6007. To [choose a different port](https://storybook.js.org/docs/api/cli-options), append `--port 6017` to either command. Open the URL Storybook prints.

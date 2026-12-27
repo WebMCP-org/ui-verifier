@@ -1,3 +1,6 @@
+import { readCalibration, type CalibrationHealth, type CalibrationSource } from "./calibration.ts";
+import { readComparison, type ComparisonHealth, type ComparisonSource } from "./comparison.ts";
+export type { CalibrationSource, CalibrationHealth, ComparisonSource, ComparisonHealth };
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -30,6 +33,8 @@ export interface HealthOptions<Book extends string> {
     "scorecard" | "focusedScorecard" | "runs" | "structure"
   > & {
     folder: string;
+    calibration?: CalibrationSource;
+    comparison?: ComparisonSource<Book>;
     /** Vitest Storybook reporter files relative to the evidence folder. */
     storyTests?: readonly string[];
   };
@@ -45,6 +50,8 @@ export interface HealthReport<Book extends string = string> {
   /** Omit for projects without markup checks. null means inputs are missing. */
   markup?: MarkupReport | null;
   verification: Evidence<Book>;
+  calibration?: CalibrationHealth;
+  comparison?: ComparisonHealth;
   storyRuns?: StoryRun<Book>[];
   behavior: ReturnType<typeof browserCoverage>;
 }
@@ -113,6 +120,25 @@ export function collectHealth<Book extends string>(
   return {
     schemaVersion: 2,
     ...(storyRuns && { storyRuns }),
+    ...(evidence?.calibration && {
+      calibration: readCalibration(
+        evidence.folder,
+        revision,
+        inventory.stories,
+        evidence.calibration,
+        plan.engines,
+        verification.problems,
+      ),
+    }),
+    ...(evidence?.comparison && {
+      comparison: readComparison(
+        evidence.folder,
+        revision,
+        inventory.stories,
+        evidence.comparison,
+        verification.problems,
+      ),
+    }),
     collectedAt: new Date().toISOString(),
     revision,
     inventory,

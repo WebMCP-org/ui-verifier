@@ -1,3 +1,4 @@
+import { named, readChecks, unique } from "./readings.ts";
 import { isCount, isRecord, records } from "../json.ts";
 import type { Outcome } from "./report.ts";
 
@@ -43,17 +44,6 @@ export interface ControlResult {
   reason?: string;
 }
 
-const named = (value: unknown): value is string =>
-  typeof value === "string" && value.length > 0 && value.trim() === value;
-
-function unique(rows: unknown, key: string) {
-  return (
-    records(rows) &&
-    rows.every((row) => named(row[key])) &&
-    new Set(rows.map((row) => row[key])).size === rows.length
-  );
-}
-
 /** A positive control catches an always-red verifier. A negative one catches an always-green verifier. */
 export function validateCalibrationPlan(plan: CalibrationPlan): void {
   if (
@@ -91,8 +81,7 @@ function compare(
   required: ReadonlyMap<string, number>,
   row: ControlObservation | undefined,
 ): ControlResult {
-  const observed: Failure[] = [];
-  const incomplete = (reason: string): ControlResult => ({
+  const incomplete = (reason: string, observed: Failure[] = []): ControlResult => ({
     id,
     verdict: "inconclusive",
     expected,
@@ -102,18 +91,8 @@ function compare(
   if (!row) return incomplete("No unique observation for this control.");
   if (row.error !== undefined) return incomplete("The runner reported an error.");
   if (row.witness !== witness) return incomplete("The control did not reach its intended state.");
-  if (!unique(row.checks, "id") || row.checks.length !== required.size)
-    return incomplete("Check inventory changed.");
-
-  for (const check of row.checks) {
-    const minimum = required.get(check.id);
-    if (minimum === undefined || !isCount(check.coverage) || check.coverage < minimum)
-      return incomplete("Check coverage changed for " + check.id);
-    if (check.outcome === "fail" && named(check.code))
-      observed.push({ id: check.id, code: check.code });
-    else if (check.outcome !== "pass" || check.code !== undefined)
-      return incomplete("No conclusive result for " + check.id);
-  }
+  const { observed, reason } = readChecks(required, row.checks);
+  if (reason) return incomplete(reason, observed);
 
   let verdict: Verdict;
   if (!expected.length) verdict = observed.length ? "false-alarm" : "allowed";

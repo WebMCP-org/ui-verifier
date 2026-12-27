@@ -15,6 +15,7 @@ import {
 import type { Issue } from "../health/scorecard.ts";
 import { Scans, Platform, BrowserChecks } from "./platform.tsx";
 import { Accessibility } from "./accessibility.tsx";
+import { Calibration } from "./calibration.tsx";
 import { Markup } from "./markup.tsx";
 
 export function Verification(props: Inspect) {
@@ -51,6 +52,12 @@ export function Verification(props: Inspect) {
     views.set("Browsers", {
       filter: "Filter by browser, suite, story or check",
       render: (query) => <BrowserChecks {...props} query={query} />,
+    });
+  const calibration = data.calibration;
+  if (calibration)
+    views.set("Calibration", {
+      filter: "Filter by change, story, browser or result",
+      render: (query) => <Calibration {...props} report={calibration} query={query} />,
     });
   for (const [name, view] of Object.entries(checks ?? {})) views.set(name, view);
   const { markup } = data;
