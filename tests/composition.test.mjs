@@ -3,7 +3,11 @@ import { test } from "node:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { checkComposition, verifyComposition } from "../src/composition/placement.ts";
+import {
+  checkComposition,
+  verifyComposition,
+  verifyCompositionStates,
+} from "../src/composition/placement.ts";
 import { checkJsxComposition, proposeJsxComposition } from "../src/composition/jsx.ts";
 import { inspectJsxImports } from "../src/composition/imports.ts";
 import { collect } from "../src/storybook/inputs.ts";
@@ -19,6 +23,39 @@ const account = {
     { part: "Profile", owner: "Shell", slot: "panel", when: { signedIn: true } },
   ],
 };
+void test("state separation respects aliases, guarded slots and default children", () => {
+  const states = [
+    { id: "edit", meaning: "full", facts: { compact: false } },
+    { id: "view", meaning: "compact", facts: { compact: true } },
+    { id: "wide", meaning: "full", facts: { compact: false } },
+  ];
+  const check = (slot, cases = states) =>
+    verifyCompositionStates(
+      "form",
+      {
+        id: "form",
+        version: "1",
+        parts: [
+          { part: "Shell" },
+          { part: "Save", owner: "Shell", when: { compact: false } },
+          { part: "Save", owner: "Shell", slot, when: { compact: true } },
+        ],
+      },
+      cases,
+    );
+  assert.equal(check("footer").outcome, "pass");
+  const failure = check("children");
+  assert.equal(failure.outcome, "fail");
+  assert.deepEqual(failure.coverage, { states: 3, meanings: 2, pairs: 2, collisions: 2 });
+  assert.equal(failure.witness.first, "edit");
+  assert.equal(failure.witness.second, "view");
+  assert.equal(check("footer", [{ ...states[0], facts: {} }, states[1]]).outcome, "unknown");
+  assert.equal(check("footer", [states[0], states[2]]).outcome, "error");
+  assert.equal(check("footer", [...states, states[0]]).outcome, "error");
+  const orphan = { ...account, parts: [{ part: "Profile", owner: "Shell" }] };
+  assert.equal(verifyCompositionStates("form", orphan, states).outcome, "error");
+});
+
 const source = `function Account({signedIn}) {
   const panel = <Profile />;
   return <Shell panel={signedIn ? panel : null}>

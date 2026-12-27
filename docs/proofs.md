@@ -27,15 +27,55 @@ if (evidence.input.finding.outcome !== "pass") process.exitCode = 1;
 
 Run `lean -DwarningAsError=true Form.lean` to [check the proof independently](https://lean-lang.org/doc/reference/latest/ValidatingProofs/). Change the source key to `footer` and rerun the script. The command now exits 1. Lean verifies a counterexample with `ready = true` and the finding identifies the misplaced part.
 
+## Can one screen satisfy two states?
+
+A story can match its own requirements while the wrong screen would match too.
+Declare the meanings independently of the rules. Two viewport variants can
+share a meaning. Use the same named parts, selectors and scope throughout.
+
+```js
+import { verifyCompositionStates } from "@mcp-b/ui-verifier/composition";
+import { proveCompositionStates } from "@mcp-b/ui-verifier/lean/composition";
+
+const contract = {
+  id: "order-form",
+  version: "1",
+  parts: [{ part: "Form" }, { part: "Save", owner: "Form", when: { ready: true } }],
+};
+const states = [
+  { id: "loading", meaning: "wait", facts: { ready: false } },
+  { id: "ready", meaning: "edit", facts: { ready: true } },
+  { id: "wide", meaning: "edit", facts: { ready: true } },
+];
+
+const check = verifyCompositionStates("orders", contract, states);
+console.log(check.coverage); // 3 states, 2 meanings, 2 unordered pairs, no collisions
+const { evidence } = proveCompositionStates("orders", contract, states);
+if (evidence.input.finding.outcome !== "pass") process.exitCode = 1;
+```
+
+Remove the Save rule and both pairs collide. The finding identifies two
+stories and a shared arrangement. The TypeScript check needs no browser or
+Lean installation. The proof covers the listed fact assignments. Continue
+checking the actual rendered states and actions separately. A different
+destination behind the same link requires an interaction check.
+
 ## What Lean checks
 
-| Import under `@mcp-b/ui-verifier`                                      | Claim                                                                                                                                                                                                                                                                                                                                                   |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/lean/composition` · `proveJsxComposition(source, subject, contract)` | For every assignment of the named predicates, each required part has a unique occurrence, its immediate owner and ordered slot segments match and its ownership chain reaches a root. Every projected occurrence is required. The contract selects the names and can close specific child lists.                                                        |
-| `/lean/memo` · `proveMemo(source, subject, scope)`                     | Every strict-equality pattern permitting reuse leaves the selected bindings unchanged. Choose `direct-bindings` (default) or `destructured-inputs`. This models a fragment of [React's comparator contract](https://react.dev/reference/react/memo#specifying-a-custom-comparison-function). A comparator that always returns false is safe by vacuity. |
-| `/lean/quantity` · `proveQuantityModel(step, subject)`                 | For a pure deterministic step function on the [0–2 quantity model](contracts.md), sample each of 30 edges once. From the enabled zero state, every finite trace follows the declared effects and preserves displayed and stored equality. A failure replays the actual trace, including reset while disabled.                                           |
+| Import under `@mcp-b/ui-verifier`                                         | Claim                                                                                                                                                                                                                                                                                                                                                   |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/lean/composition` · `proveJsxComposition(source, subject, contract)`    | For every assignment of the named predicates, each required part has a unique occurrence, its immediate owner and ordered slot segments match and its ownership chain reaches a root. Every projected occurrence is required. The contract selects the names and can close specific child lists.                                                        |
+| `/lean/composition` · `proveCompositionStates(subject, contract, states)` | Each listed state admits a match. No one projection of named parts can satisfy two different declared meanings.                                                                                                                                                                                                                                         |
+| `/lean/memo` · `proveMemo(source, subject, scope)`                        | Every strict-equality pattern permitting reuse leaves the selected bindings unchanged. Choose `direct-bindings` (default) or `destructured-inputs`. This models a fragment of [React's comparator contract](https://react.dev/reference/react/memo#specifying-a-custom-comparison-function). A comparator that always returns false is safe by vacuity. |
+| `/lean/quantity` · `proveQuantityModel(step, subject)`                    | For a pure deterministic step function on the [0–2 quantity model](contracts.md), sample each of 30 edges once. From the enabled zero state, every finite trace follows the declared effects and preserves displayed and stored equality. A failure replays the actual trace, including reset while disabled.                                           |
 
 The TypeScript checks and Lean use the same parsed inputs. Lean independently checks the claim or its negation. A proof of failure is useful evidence. Always inspect `evidence.input.finding.outcome` before accepting a change. Unsupported syntax, incomplete coverage, invalid data, a missing or mismatched compiler, a 60-second timeout or a rejected proof throw. Larger formulas can exhaust Lean's resources even within a TypeScript case budget.
+
+## When an action happens too early
+
+Suppose the user waits for a result, then chooses B. The final callback log is `[B]` whether the app opened B on arrival or waited for the user. Rule ST08 checks the log after each step. It expects `[]` after the reply and `[B]` after the choice. It also checks which record was visible at the time of the choice.
+
+The [action-history model](https://github.com/WebMCP-org/ui-verifier/blob/main/tests/consumer/ActionHistory.lean) proves that its checker accepts exactly when every prefix satisfies those conditions. The [packed consumer check](https://github.com/WebMCP-org/ui-verifier/blob/main/tests/consumer/check-action-history.mjs) compares the installed TypeScript implementation with Lean for all 42,875 three-step histories in a small model. Each step can be idle or select one of two records, show either record during a selection and emit up to two callbacks. This comparison assumes complete observations. The browser adapter still has to capture the right events and choose when to sample them.
 
 ## What stays trusted
 

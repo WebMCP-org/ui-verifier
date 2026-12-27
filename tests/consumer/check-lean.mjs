@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { proveJsxComposition } from "@mcp-b/ui-verifier/lean/composition";
+import { proveCompositionStates, proveJsxComposition } from "@mcp-b/ui-verifier/lean/composition";
 import { proveMemo } from "@mcp-b/ui-verifier/lean/memo";
 
 const sha = (text) => createHash("sha256").update(text).digest("hex");
@@ -48,6 +48,18 @@ rejectFalsePass(placed(source), placed(source.replace("actions:", "footer:")));
 assert.throws(() => proveJsxComposition(source, "form.tsx", { ...form, maxCases: 1 }), /cases/);
 assert.throws(() => placed(source.replace("actions:", '"actions.main":')), /literal dot/);
 
+// Both variants of the form can pass separately even if the condition
+// distinguishing a ready action disappears from the shared requirements.
+const states = [
+  { id: "loading", meaning: "wait", facts: { ready: false } },
+  { id: "ready", meaning: "edit", facts: { ready: true } },
+  { id: "wide", meaning: "edit", facts: { ready: true } },
+];
+const views = (contract) => proveCompositionStates("form", contract, states);
+const collapsed = views({ ...form, parts: [{ part: "Shell" }] });
+assert.equal(collapsed.evidence.input.finding.coverage.collisions, 2);
+rejectFalsePass(views(form), collapsed);
+
 const row = `import { memo } from "react";
   type Props = { label: string, busy: boolean };
   const Row = memo(({label,busy}: Props) => <button disabled={busy}>{label}</button>,
@@ -65,4 +77,6 @@ function saved(name) {
 }
 check(saved("cart"), "pass");
 rejectFalsePass(saved("repaired"), saved("original"));
-console.log("Lean rejected false passes for a moved slot, an ignored prop and a stale reset.");
+console.log(
+  "Lean rejected false passes for indistinguishable states, a moved slot, an ignored prop and a stale reset.",
+);

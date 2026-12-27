@@ -1,3 +1,4 @@
+import { isRecord } from "../json.ts";
 import type { Finding } from "../policy/report.ts";
 
 /** One named occurrence. An omitted owner is the root, an omitted slot is children. */
@@ -28,8 +29,9 @@ export interface LocatedPart extends Placement {
 const active = (part: Placement, facts: Record<string, boolean>) =>
   Object.entries(part.when ?? {}).every(([key, value]) => facts[key] === value);
 
+const text = (s: unknown) => typeof s === "string" && s.trim().length > 0;
+
 function validate(contract: Composition) {
-  const text = (s: unknown) => typeof s === "string" && s.trim().length > 0;
   if (
     !text(contract?.id) ||
     !text(contract.version) ||
@@ -105,6 +107,13 @@ function difference(
 const scope = "unique named parts and their immediate owners and slots";
 export const compositionRule = "composition";
 
+function missingCondition(contract: Composition, facts: Readonly<Record<string, boolean>>) {
+  for (const part of contract.parts) {
+    for (const name of Object.keys(part.when ?? {}))
+      if (!Object.hasOwn(facts, name) || typeof facts[name] !== "boolean") return name;
+  }
+}
+
 /** Compare a single observed state. Adapters must supply the complete set of
  * occurrences of each declared name, including duplicates and stray roots. */
 export function checkComposition(
@@ -116,16 +125,14 @@ export function checkComposition(
   const base = { ruleId: compositionRule, subject, scope, method: "browser" as const };
   try {
     validate(contract);
-    for (const part of contract.parts) {
-      for (const name of Object.keys(part.when ?? {}))
-        if (!Object.hasOwn(facts, name) || typeof facts[name] !== "boolean")
-          return {
-            ...base,
-            outcome: "unknown",
-            summary: "Incomplete composition state.",
-            reason: "Supply the condition " + name + ".",
-          };
-    }
+    const missing = missingCondition(contract, facts);
+    if (missing)
+      return {
+        ...base,
+        outcome: "unknown",
+        summary: "Incomplete composition state.",
+        reason: "Supply the condition " + missing + ".",
+      };
     const selected = contract.parts.filter((part) => active(part, facts));
     validateOwnership(selected);
     const diff = difference(selected, observed, new Set(contract.parts.map(({ part }) => part)));
@@ -160,6 +167,101 @@ function violation(
     witness: { facts, part, expected, observed },
     ...(source && { source }),
   };
+}
+
+/** Several stories can be variants of the same semantic state. Only pairs
+ * with distinct meanings must exclude one another. */
+export interface CompositionState {
+  id: string;
+  meaning: string;
+  facts: Readonly<Record<string, boolean>>;
+}
+
+function validFacts(value: unknown): value is CompositionState["facts"] {
+  return isRecord(value) && Object.values(value).every((v) => typeof v === "boolean");
+}
+
+/** Can one projected tree pass as two different states? Check the declared
+ * cases of one contract, independently of browser or source conformance. */
+export function verifyCompositionStates(
+  subject: string,
+  contract: Composition,
+  states: readonly CompositionState[],
+): Finding {
+  const base = {
+    ruleId: compositionRule,
+    subject,
+    scope: "separation of declared states by named parts, owners and slots",
+    method: "formula" as const,
+    assumptions: [
+      "All states use the same projection. Meanings and fact assignments are supplied independently.",
+    ],
+  };
+  try {
+    validate(contract);
+    if (!Array.isArray(states)) throw new Error("Supply an array of composition states.");
+    const identity = { ...base, contract: { id: contract.id, version: contract.version } };
+    const ids = new Set<string>();
+    const meanings = new Set<string>();
+    const names = new Set(contract.parts.map(({ part }) => part));
+    const seen: { state: CompositionState; parts: Placement[] }[] = [];
+    let pairs = 0;
+    let collisions = 0;
+    let witness: { first: string; second: string; shared: Placement[] } | undefined;
+    for (const state of states) {
+      if (!text(state?.id) || ids.has(state.id) || !text(state.meaning))
+        throw new Error("Each state needs a unique ID and a meaning.");
+      ids.add(state.id);
+      meanings.add(state.meaning);
+      const { facts } = state;
+      if (!validFacts(facts)) throw new Error("Supply Boolean facts for " + state.id + ".");
+      const missing = missingCondition(contract, facts);
+      if (missing)
+        return {
+          ...identity,
+          outcome: "unknown",
+          summary: "Incomplete composition state.",
+          reason: `Supply the condition ${missing} for ${state.id}.`,
+        };
+      const parts = contract.parts.filter((p) => active(p, facts));
+      validateOwnership(parts);
+      for (const prior of seen) {
+        if (prior.state.meaning === state.meaning) continue;
+        pairs++;
+        if (difference(prior.parts, parts, names)) continue;
+        collisions++;
+        witness ??= {
+          first: prior.state.id,
+          second: state.id,
+          shared: parts.map(({ part, owner, slot }) => ({ part, owner, slot })),
+        };
+      }
+      seen.push({ state, parts });
+    }
+    if (!pairs) throw new Error("Supply at least two distinct meanings.");
+    const coverage = { states: seen.length, meanings: meanings.size, pairs, collisions };
+    return witness
+      ? {
+          ...identity,
+          outcome: "fail",
+          summary: `${witness.first} and ${witness.second} accept the same composition.`,
+          coverage,
+          witness,
+        }
+      : {
+          ...identity,
+          outcome: "pass",
+          summary: `No composition can satisfy two of the ${meanings.size} distinct meanings.`,
+          coverage,
+        };
+  } catch (error) {
+    return {
+      ...base,
+      outcome: "error",
+      summary: "Invalid composition states.",
+      reason: error instanceof Error ? error.message : String(error),
+    };
+  }
 }
 
 /** Exhaust the finite projection. No sampling, and no inferring that an

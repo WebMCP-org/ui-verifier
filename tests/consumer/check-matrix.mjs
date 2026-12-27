@@ -6,6 +6,7 @@ import { observeKeyboard, focusDestination } from "@mcp-b/ui-verifier/runner/key
 import { scoreSample } from "@mcp-b/ui-verifier/runner/score";
 import { scanStories } from "@mcp-b/ui-verifier/runner/stories";
 import { readFileSync } from "node:fs";
+import { checkFormOwners } from "./check-form-owners.mjs";
 import { checkShadowLayout } from "./check-shadow.mjs";
 
 // The same library can drive bespoke behavior in a project with one book.
@@ -83,7 +84,10 @@ export async function checkMatrix(directory, native) {
         check("Increment", await submitted(), "1");
         await page.locator("form").evaluate((el) => el.reset());
         check("Reset", await submitted(), "0");
-        if (native) await checkShadowLayout(page);
+        if (native) {
+          await checkFormOwners(page.context());
+          await checkShadowLayout(page);
+        }
       },
       attribution: async ({ page, open }) => {
         for (const id of ["order--original", "order--repaired"]) {

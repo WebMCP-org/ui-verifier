@@ -209,7 +209,16 @@ function verifyOrders() {
   copyExample(consumer);
   install(consumer);
   copyCheck(consumer, "public-api.ts");
-  for (const name of ["health", "matrix", "panel", "runtime", "saved", "scorecard", "shadow"])
+  for (const name of [
+    "form-owners",
+    "health",
+    "matrix",
+    "panel",
+    "runtime",
+    "saved",
+    "scorecard",
+    "shadow",
+  ])
     copyCheck(consumer, "check-" + name + ".mjs");
   verifyQuality(consumer);
   run(consumer, "node", [
@@ -235,8 +244,11 @@ function verifyOrders() {
   }
   if (process.env.UI_VERIFIER_TEST_LEAN === "1") {
     copyCheck(consumer, "check-lean.mjs");
+    copyCheck(consumer, "ActionHistory.lean");
+    copyCheck(consumer, "check-action-history.mjs");
     console.log(run(consumer, "node", ["prove.mjs"]).trim());
     console.log(run(consumer, "node", ["check-lean.mjs"]).trim());
+    console.log(run(consumer, "node", ["check-action-history.mjs"]).trim());
   }
   const contracts = ["native", "react"].map((renderer) => {
     run(consumer, "pnpm", ["run", "build:" + renderer]);

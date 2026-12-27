@@ -1,5 +1,39 @@
 export type ControlCheck = { outcome: "pass" } | { outcome: "fail" | "unknown"; reason: string };
 
+/** Require a particular native form owner. Self-contained for locator.evaluate.
+ * Native association can differ from visual containment and submit events. */
+export function checkFormOwner(control: Element | null, expected: Element | null): ControlCheck {
+  if (!control?.isConnected || !expected?.isConnected)
+    return { outcome: "fail", reason: "Expected a mounted control and form." };
+  const view = control.ownerDocument.defaultView;
+  if (!view) return { outcome: "unknown", reason: "The control has no browsing context." };
+  if (!(expected instanceof view.HTMLFormElement))
+    return { outcome: "fail", reason: "Expected a form in the control's document." };
+  if (
+    !(control instanceof view.HTMLInputElement) &&
+    !(control instanceof view.HTMLButtonElement) &&
+    !(control instanceof view.HTMLTextAreaElement) &&
+    !(control instanceof view.HTMLSelectElement)
+  )
+    return { outcome: "unknown", reason: "Expected a native input, button, textarea or select." };
+  if (!control.form) return { outcome: "fail", reason: "The control has no form owner." };
+  if (control.form !== expected)
+    return { outcome: "fail", reason: "A different form owns the control." };
+  // Image inputs have an owner, but are deliberately omitted from form.elements.
+  if (control instanceof view.HTMLInputElement && control.type === "image")
+    return { outcome: "pass" };
+  // A control called "elements" can hide the normal form.elements property.
+  const elements = Object.getOwnPropertyDescriptor(
+    view.HTMLFormElement.prototype,
+    "elements",
+  )?.get?.call(expected);
+  if (!(elements instanceof view.HTMLFormControlsCollection))
+    return { outcome: "unknown", reason: "Cannot read the form's control collection." };
+  return Array.from(elements).includes(control)
+    ? { outcome: "pass" }
+    : { outcome: "fail", reason: "The form does not list the control." };
+}
+
 /** Check a specific required action in its current position. Never scroll,
  * click or focus it. Keep this function self-contained for Playwright's
  * locator.evaluate and use the element's document, including in an iframe.

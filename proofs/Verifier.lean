@@ -135,6 +135,45 @@ theorem refute {n} (contract model : List (Clause n)) (facts : Facts n) (name : 
     ¬ Conforms contract model :=
   fun h => bad ((h facts).same name)
 
+/-- Several variants may have the same meaning. Only different meanings must
+    exclude one another. Check that every case admits a matching example too. -/
+structure Scenario where
+  meaning : Nat
+  required : List Place
+  deriving DecidableEq
+
+def Separated (xs : List Scenario) : Prop :=
+  (∀ a ∈ xs, Exact a.required a.required) ∧
+  ∀ a ∈ xs, ∀ b ∈ xs, ∀ observed : List Place,
+    Exact a.required observed → Exact b.required observed → a.meaning = b.meaning
+
+def separates (names : List Nat) (xs : List Scenario) : Bool :=
+  xs.all fun a => checkCase a.required a.required && xs.all fun b =>
+    a.meaning == b.meaning ||
+    names.any fun k => decide (named a.required k ≠ named b.required k)
+
+theorem separation_sound (names : List Nat) (xs : List Scenario)
+    (ok : separates names xs = true) : Separated xs := by
+  simp only [separates, List.all_eq_true, Bool.and_eq_true] at ok
+  constructor
+  · intro a ha
+    exact case_sound _ _ (ok a ha).1
+  · intro a ha b hb observed left right
+    have pair := (ok a ha).2 b hb
+    rcases Bool.or_eq_true_iff.mp pair with eq | apart
+    · exact eq_of_beq eq
+    · obtain ⟨k, _, diff⟩ := List.any_eq_true.mp apart
+      have ne : named a.required k ≠ named b.required k := of_decide_eq_true diff
+      exact (ne ((left.same k).trans (right.same k).symm)).elim
+
+/-- One tree satisfying two distinct meanings is a counterexample. -/
+theorem collision (xs : List Scenario) (a b : Scenario)
+    (bad : a ∈ xs ∧ b ∈ xs ∧ a.meaning ≠ b.meaning ∧
+      checkCase a.required b.required = true ∧ checkCase b.required b.required = true) :
+    ¬ Separated xs := by
+  obtain ⟨ha, hb, ne, left, right⟩ := bad
+  exact fun h => ne (h.2 a ha b hb b.required (case_sound _ _ left) (case_sound _ _ right))
+
 end Composition
 
 namespace Memo
