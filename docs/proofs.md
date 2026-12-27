@@ -84,3 +84,32 @@ The parser, projection, encoders, supplied model, reviewed contract and toolchai
 Each standalone file contains the generic lemmas, a numeric or constructor encoding of this instance and the theorem `verdict`. Only trusted templates and finite values enter Lean. The runner checks the compiler exit status, treats warnings as errors and accepts only the [standard axioms](https://lean-lang.org/doc/reference/latest/Axioms/) `propext`, `Classical.choice` and `Quot.sound`. The JSON contains the verifier and Lean versions, actual axioms, input and SHA-256 digests of `JSON.stringify(input)` and the proof text. Recreate the evidence from the reviewed source to check freshness. Treat the JSON as project data and replay only trusted Lean code.
 
 For GitHub Actions on Linux x86-64, run `bash node_modules/@mcp-b/ui-verifier/proofs/setup-linux.sh` in a separate step before your script. It checks the upstream archive digest and adds Lean to the job path. The [Orders example](https://github.com/WebMCP-org/ui-verifier/tree/main/tests/consumer/orders) includes a runnable proof command.
+
+## Check independent assignments
+
+A link can look right while pointing at a different record. To check the verifier, hold every other slot fixed, substitute every allowed choice at each slot and record that slot's verdict. Read the actual choice back from the browser. Keep the required slots and allowed choices separate from the measurements.
+
+```ts
+import { proveAssignments } from "@mcp-b/ui-verifier/lean/assignments";
+
+const result = proveAssignments(
+  "toolbar",
+  {
+    choices: ["current", "previous"],
+    slots: [
+      { id: "save", expected: "current" },
+      { id: "undo", expected: "previous" },
+    ],
+  },
+  [
+    { slot: "save", choice: "current", outcome: "pass" },
+    { slot: "save", choice: "previous", outcome: "fail" },
+    { slot: "undo", choice: "current", outcome: "fail" },
+    { slot: "undo", choice: "previous", outcome: "pass" },
+  ],
+);
+```
+
+Lean checks the complete Boolean table. A positive certificate proves that the intended assignment passes, all other assignments fail and omitting any one slot admits a wrong assignment. A negative certificate identifies a specific slot and choice that refute the claim. Missing, duplicate, unrelated or inconclusive trials cannot certify the table. Check `result.evidence.input.finding.outcome` since a successfully checked proof can establish a failure.
+
+The theorem assumes the screen accepts exactly when all independent slot checks accept. It does not establish the independence of browser code. Swap several destinations together as a separate challenge. If the behavior depends on another slot, capture the joint state or use a different model. Keep the raw trials, the ordered plan and `result.proof` together.

@@ -210,6 +210,7 @@ function verifyOrders() {
   install(consumer);
   copyCheck(consumer, "public-api.ts");
   for (const name of [
+    "calibration",
     "form-owners",
     "health",
     "matrix",

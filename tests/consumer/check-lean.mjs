@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { proveCompositionStates, proveJsxComposition } from "@mcp-b/ui-verifier/lean/composition";
+import { proveAssignments } from "@mcp-b/ui-verifier/lean/assignments";
 import { proveMemo } from "@mcp-b/ui-verifier/lean/memo";
 
 const sha = (text) => createHash("sha256").update(text).digest("hex");
@@ -32,6 +33,29 @@ function rejectFalsePass(good, bad) {
   assert.equal(result.status, 1);
   assert.match(result.stdout, /Tactic `decide` proved that the proposition[\s\S]*is false/);
 }
+
+const slots = [
+  { id: "save", expected: "current" },
+  { id: "undo", expected: "previous" },
+];
+const choices = ["current", "previous"];
+const trials = slots.flatMap(({ id, expected }) =>
+  choices.map((choice) => ({
+    slot: id,
+    choice,
+    outcome: choice === expected ? "pass" : "fail",
+  })),
+);
+const prove = (rows) => proveAssignments("toolbar", { slots, choices }, rows);
+const escaped = structuredClone(trials);
+escaped[1].outcome = "pass";
+rejectFalsePass(prove(trials.toReversed()), prove(escaped));
+assert.throws(() => prove(trials.slice(1)), /complete/);
+assert.throws(() => prove([trials[0], ...trials.slice(0, -1)]), /repeated/);
+assert.throws(
+  () => prove([{ ...trials[0], outcome: "unknown" }, ...trials.slice(1)]),
+  /inconclusive/,
+);
 
 const form = {
   id: "form",

@@ -6,6 +6,7 @@ import { observeKeyboard, focusDestination } from "@mcp-b/ui-verifier/runner/key
 import { scoreSample } from "@mcp-b/ui-verifier/runner/score";
 import { scanStories } from "@mcp-b/ui-verifier/runner/stories";
 import { readFileSync } from "node:fs";
+import { checkCalibration } from "./check-calibration.mjs";
 import { checkFormOwners } from "./check-form-owners.mjs";
 import { checkShadowLayout } from "./check-shadow.mjs";
 
@@ -121,6 +122,7 @@ export async function checkMatrix(directory, native) {
     report.timings.every(({ durationMs }) => Number.isSafeInteger(durationMs) && durationMs >= 0),
   );
   assert.equal(origins.size, 1);
+  if (!native) await checkCalibration(directory);
   assert.equal(report.results[0].storyId, "order--repaired");
   assert.deepEqual(
     report.results

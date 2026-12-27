@@ -253,3 +253,73 @@ theorem refute (table : Table) (trace : List Action)
   fun h => Bool.false_ne_true (bad.symm.trans (h trace))
 
 end Quantity
+
+/- One slot independently observes one destination. The input is a complete
+   rectangular table, not executable UI code. Repeated choices are allowed. -/
+namespace Assignments
+
+structure Row where
+  expected : Nat
+  outcomes : List Bool
+
+def valid (width : Nat) (r : Row) : Bool :=
+  decide (r.expected < width) &&
+    r.outcomes == (List.range width).map (fun j => decide (j = r.expected))
+
+def check (width : Nat) (rows : List Row) : Bool :=
+  decide (2 ≤ width) && !rows.isEmpty && rows.all (valid width)
+
+abbrev Selection (width : Nat) (rows : List Row) := Fin rows.length → Fin width
+
+def Passes (row : Row) (j : Nat) : Prop := row.outcomes[j]? = some true
+
+def Intended {width : Nat} {rows : List Row} (a : Selection width rows) : Prop :=
+  ∀ i, (a i).val = rows[i].expected
+
+def Accepts {width : Nat} {rows : List Row} (a : Selection width rows) : Prop :=
+  ∀ i, Passes rows[i] (a i).val
+
+structure Adequate (width : Nat) (rows : List Row) : Prop where
+  exactRow : ∀ (i : Fin rows.length) (j : Fin width),
+    Passes rows[i] j.val ↔ j.val = rows[i].expected
+  inhabited : ∃ a : Selection width rows, Accepts (rows := rows) a
+  exactScreen : ∀ a : Selection width rows,
+    Accepts (rows := rows) a ↔ Intended (rows := rows) a
+  necessary : ∀ k : Fin rows.length, ∃ a : Selection width rows,
+    ¬ Intended (rows := rows) a ∧ ∀ i, i ≠ k → Passes rows[i] (a i).val
+
+theorem sound {width : Nat} {rows : List Row} (ok : check width rows = true) :
+    Adequate width rows := by
+  simp only [check, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at ok
+  have size := ok.1.1
+  have row (i : Fin rows.length) : valid width rows[i] = true :=
+    ok.2 rows[i] (List.getElem_mem _)
+  have bound (i : Fin rows.length) : rows[i].expected < width := by
+    exact of_decide_eq_true (Bool.and_eq_true_iff.mp (row i)).1
+  have exactRow (i : Fin rows.length) (j : Fin width) :
+      Passes rows[i] j.val ↔ j.val = rows[i].expected := by
+    have data := eq_of_beq (Bool.and_eq_true_iff.mp (row i)).2
+    unfold Passes
+    rw [data, List.getElem?_map, List.getElem?_eq_getElem (by simp)]
+    simp
+  let expected : Selection width rows := fun i => ⟨rows[i].expected, bound i⟩
+  refine ⟨exactRow, ⟨expected, fun i => (exactRow i (expected i)).mpr rfl⟩, ?_, ?_⟩
+  · intro a
+    exact forall_congr' (fun i => exactRow i (a i))
+  · intro k
+    let different : Fin width := if rows[k].expected = 0 then ⟨1, by omega⟩ else ⟨0, by omega⟩
+    have ne : different.val ≠ rows[k].expected := by
+      dsimp [different]
+      split <;> simp <;> omega
+    let changed : Selection width rows := fun i => if i = k then different else expected i
+    refine ⟨changed, ?_, ?_⟩
+    · intro h
+      exact ne (by simpa [changed] using h k)
+    · intro i away
+      exact (exactRow i (changed i)).mpr (by simp [changed, away, expected])
+
+theorem refute {width : Nat} {rows : List Row} (i : Fin rows.length) (j : Fin width)
+    (bad : ¬ (Passes rows[i] j.val ↔ j.val = rows[i].expected)) : ¬ Adequate width rows :=
+  fun h => bad (h.exactRow i j)
+
+end Assignments
