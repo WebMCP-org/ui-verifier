@@ -40,6 +40,12 @@ In **Health → All reports → Test results → Calibration**, open **Paired ch
 
 The host owns the `scenarios.ts` and `study.ts` files. UI Verifier supplies the browser, grading, health views and optional proofs.
 
+## Measure something specific to your product
+
+Run `node submission.mjs` after the React build. It visits each story twice, increments the quantity, resets the form and reads both the visible value and the actual form entry. Only the form entry consistently distinguishes the two stories. Add `--prove` to check all four combinations of those two signals with Lean. Use `--json` to see the captured inputs.
+
+To try your own behavior, change the interaction and measurements in `submission.mjs`. Keep separate runs for each story. Use `compareStories` to find combinations with no unnecessary measurements and `selectSignals` to check which pairs are still unresolved.
+
 ## Open Storybook
 
 In `orders/`, run `pnpm run dev` for React on port 6006 or `pnpm run dev:native` for custom elements on port 6007. To [choose a different port](https://storybook.js.org/docs/api/cli-options), append `--port 6017` to either command. Open the URL Storybook prints.
