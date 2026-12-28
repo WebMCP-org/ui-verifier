@@ -120,7 +120,7 @@ For project-specific checks, pass a `validate` type guard and an `extend` callba
 
 ### Use your own charts
 
-Pass components in `options` to use the same charts as your application. Both hooks are optional. The [orders example](../tests/consumer/orders/health.tsx) uses a small SVG and native meters.
+Pass components in `options` to use the same charts as your application. Both hooks are optional. The [orders example](https://github.com/WebMCP-org/ui-verifier/blob/main/tests/consumer/orders/health.tsx) uses a small SVG and native meters.
 
 - `Highlights` receives `{ data, book }` on the landing page. It stays visible when you change report tabs. Put longer comparisons in the `overview` element returned by `extend`. Read from this displayed report so refresh, download and visuals stay in sync.
 - `Comparison` replaces the local property distribution and interaction coverage charts. It receives `{ label, rows }`. Each row supplies a label, count, total and formatted text. Scale each count against its own total and handle zero totals without division. Keep the exact text available to assistive technology.

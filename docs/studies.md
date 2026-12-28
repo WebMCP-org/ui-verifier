@@ -53,7 +53,7 @@ Use `unresolvedPairs(comparison, [0])` to iterate every matching pair on demand.
 
 ## Catch a second defect
 
-The [Orders demo](../examples/README.md) pairs two independent mistakes on one form. Renaming the field submits the quantity under the wrong name. Disabling it hides the field from submission. Together, only the missing quantity is visible. Restoring the disabled field reveals the wrong name.
+The [Orders demo](https://github.com/WebMCP-org/ui-verifier/blob/main/examples/README.md) pairs two independent mistakes on one form. Renaming the field submits the quantity under the wrong name. Disabling it hides the field from submission. Together, only the missing quantity is visible. Restoring the disabled field reveals the wrong name.
 
 Declare the valid variations, intentional mistakes and expected codes in the host. The same inspector runs on every variation without receiving the edit IDs. Here is a complete scenario for the React demo.
 

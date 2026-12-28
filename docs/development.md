@@ -1,4 +1,4 @@
-# Source layout
+# Contributing to UI Verifier
 
 [UI Verifier](../README.md) is an ESM package. A public import resolves directly to the module that owns the operation. Keep application policies, paths, selectors, deployment and CI decisions in the host.
 
@@ -30,4 +30,8 @@ The [packed consumer check](https://github.com/WebMCP-org/ui-verifier/blob/main/
 3. Validate the affected contract at the end. Use `node --test tests/<name>.test.mjs` for a focused check. Use `vp run test:consumer` for packaging, Storybook and public type changes.
 4. To check concurrent pointer input, run `vp exec playwright install firefox` and `UI_VERIFIER_TEST_FIREFOX=1 vp run test:consumer`. CI exercises a captured drag and an overlapping click against the packed runner.
 5. For a change to [proofs](proofs.md), set `UI_VERIFIER_TEST_LEAN=1` on the packed test. CI also tries to certify deliberately incorrect verdicts for each model and requires Lean to reject them.
-6. For a private distribution, hand off the verified `artifacts/` folder or pin its tarball in a consumer. The package does not require access to this Git repository after installation.
+6. For a release, use the [distribution guide](https://github.com/WebMCP-org/ui-verifier/blob/main/DISTRIBUTION.md). Keep the exact tarball that passed CI.
+
+## Sending a change
+
+Open a pull request against `main`. Explain the user-visible problem, include one small example and list the checks you ran. For a new rule, show a failure, a valid control and what happens when evidence is missing. Keep credentials, real customer data and private host reports out of fixtures and issues. Use [private reporting](https://github.com/WebMCP-org/ui-verifier/blob/main/SECURITY.md) for security findings.

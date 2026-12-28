@@ -4,18 +4,23 @@ The two Order stories look alike after a reset. In **Original**, incrementing an
 
 ## Get the demo
 
-Use Node 24.11 or newer and pnpm 11.9. If you already downloaded the preview, skip to [Run the checks](#run-the-checks).
+Use Node 24.11+ and pnpm 11.9.0. If you already extracted the ZIP, go to [Run the checks](#run-the-checks).
 
-With [GitHub CLI](https://cli.github.com/manual/gh_run_download) signed in to an account with read access, download the preview from the latest successful push to `main`. Run this in a directory where `ui-verifier-demo/` does not yet exist.
+[Download the demo](https://github.com/WebMCP-org/ui-verifier/releases/download/v0.19.0/ui-verifier-demo.zip) and extract it into a new directory, or run the following in a fresh folder.
 
 ```sh
-repo=WebMCP-org/ui-verifier
-run=$(gh run list -R "$repo" -w ci.yml -b main -e push -s success -L 1 \
-  --json databaseId --jq '.[0].databaseId // empty')
-test -n "$run" && gh run download "$run" -R "$repo" -n ui-verifier-preview -D ui-verifier-demo
+(
+  set -e
+  release=https://github.com/WebMCP-org/ui-verifier/releases/download/v0.19.0
+  curl -fLsS "$release/ui-verifier-demo.zip" -o ui-verifier-demo.zip
+  curl -fLsS "$release/ui-verifier-demo.zip.sha256" -o ui-verifier-demo.zip.sha256
+  shasum -a 256 -c ui-verifier-demo.zip.sha256
+  unzip -q ui-verifier-demo.zip -d ui-verifier-demo
+)
+cd ui-verifier-demo
 ```
 
-Open `ui-verifier-demo/`. The preview expires after 14 days. To build locally from a source checkout, run the [packed consumer check](https://github.com/WebMCP-org/ui-verifier#working-on-the-verifier) and open `artifacts/` instead.
+On Linux you can use `sha256sum -c` in place of `shasum -a 256 -c`. From a source checkout, run the [packed consumer check](https://github.com/WebMCP-org/ui-verifier#working-on-the-verifier) and open `artifacts/` instead.
 
 ## Run the checks
 
@@ -52,14 +57,14 @@ In `orders/`, run `pnpm run dev` for React on port 6006 or `pnpm run dev:native`
 
 Select **Order → Original** and the **UI Verifier** panel. Expand **FC01** to see the reset, then select **Repaired**. Both stories display the same count. Compare the reported form entries and the replay steps.
 
-For the native build, open **Health → Verification → Markup**. The example in `checkout.html` has two deliberate mistakes. Search for `hlp` to find a misspelled slot and `--orders-txt` to find an undeclared CSS token. These are independent of the reset behavior checked in the browser.
+For the native build, open **Health → All reports → Test results → Markup**. The example in `checkout.html` has two deliberate mistakes. Search for `hlp` to find a misspelled slot and `--orders-txt` to find an undeclared CSS token. These are independent of the reset behavior checked in the browser.
 
 To see the raw finding, run `pnpm exec verify-ui stories build-react --story order--original --json`. This command exits with code 1. Change the story ID to `order--repaired` for a passing result.
 
 ## Replay the model with Lean
 
-With [Lean 4.37.1](https://github.com/leanprover/lean4/releases/tag/v4.37.1) on your path, run `pnpm run prove` in `orders/`. The command writes the cart composition, repaired counter and original counter to `proofs/`. Each pair has readable JSON and a standalone theorem. Run `lean -DwarningAsError=true proofs/original.lean` to check the counterexample again. A checked counterexample means the original model is broken. Browser checks still verify what the form submits.
+The release ZIP includes the checked models and theorems in `proofs/` beside `orders/`. With [Lean 4.37.1](https://github.com/leanprover/lean4/releases/tag/v4.37.1) on your path, run `pnpm run prove` in `orders/`. The command writes the cart composition, repaired counter and original counter to `proofs/`. Each pair has readable JSON and a standalone theorem. Run `lean -DwarningAsError=true proofs/original.lean` to check the counterexample again. A checked counterexample means the original model is broken. Browser checks still verify what the form submits.
 
 ## Bring it to another Storybook
 
-For a lasting pin, use the [verified package from a successful main build](https://github.com/WebMCP-org/ui-verifier/blob/main/DISTRIBUTION.md). Use the [Storybook integration guide](https://github.com/WebMCP-org/ui-verifier/blob/main/docs/storybook.md). The policy, selectors, manifests and source inventory in `orders/config.ts` belong to the example. Replace them with one real interaction from your project. Keep a deliberately broken case to verify the check can fail.
+Use the [integration guide](https://github.com/WebMCP-org/ui-verifier/blob/v0.19.0/docs/integration.md) to install this version in your own Storybook. The policy, selectors, manifests and source inventory in `orders/config.ts` belong to the example. Replace them with one real interaction from your project. Keep a deliberately broken case to verify the check can fail.

@@ -1,21 +1,40 @@
 # Distributing UI Verifier
 
-## Install a verified build
+## Install or upgrade
 
-1. Pick a successful [Verify push to main](https://github.com/WebMCP-org/ui-verifier/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush). The run summary links to the source commit, package and Orders demo.
-2. Copy the install block into a shell in the consuming project. It downloads to a temporary directory, verifies the run’s SHA-256 and moves the files to a directory named for the first 16 digits of the digest. At a pnpm workspace root, change `-D` to `-Dw`. For a manual download, check `shasum -a 256 ui-verifier.tgz` against the summary and use the same directory and install command.
-3. Check that `node -p "require('@mcp-b/ui-verifier/package.json').version"` prints the expected version. Remove the previous pin once nothing references it. Commit the new directory, manifest and lockfile together with the run link in the change. A fresh checkout can then install with `pnpm install --frozen-lockfile` without access to this repository. Revert the same change to roll back.
+Use the [public release](https://github.com/WebMCP-org/ui-verifier/releases) and follow the [integration guide](docs/integration.md). The package name is `@mcp-b/ui-verifier`. The `private` flag prevents accidental publication to npm. The source and release archives are MIT licensed.
 
-Replacing a `file:` tarball in place can update the lockfile while pnpm still loads the previous installation. Changing the path when the bytes change avoids that problem.
+Each release lives at a new path, for example `vendor/ui-verifier-0.19.0/ui-verifier.tgz`. Replacing a `file:` archive in place can leave pnpm loading a previous installation. Commit the archive, checksum, manifest and lockfile together. Revert the same change to roll back.
 
-The package artifact `ui-verifier-<commit>` lasts 90 days. The [Orders preview](examples/README.md) lasts 14 days and is available on pull requests too. Keep the archive you install. Repacking identical files on macOS and Linux can change the gzip header and invalidate a lockfile pin.
+Check the installed version with `node -p "require('@mcp-b/ui-verifier/package.json').version"`. Rebuild Storybook, replay a known passing story and confirm that a deliberately broken fixture still fails for the expected reason. Remove the old archive after checking that no package still references it.
 
-## Check a change
+## Check an unreleased change
 
-Run `vp run test:consumer` to build and exercise a local preview. To replay a trusted download at its source commit, run `node tests/pack.mjs /path/to/ui-verifier.tgz`. The consumer check runs the package’s code.
+Run `vp run test:consumer` for a local preview. To check an existing trusted archive at its source commit, run `node tests/pack.mjs /path/to/ui-verifier.tgz`. This executes the package.
 
-[Verify](.github/workflows/ci.yml) packs once. It checks the files, dependencies and package metadata in that archive, installs it outside the repository, and runs the CLI, Vitest reporter and both Storybooks. The API check without optional UI peers also runs on the minimum Node version and Node 26. The browser checks use the [repository pin](.node-version). CI checks both the development lockfile and the lockfile included in the download for high and critical advisories before saving artifacts.
+[Verify](.github/workflows/ci.yml) builds once, checks the tarball contents, installs it outside the checkout and exercises the CLI, guide, Vitest reporter, proofs and both Storybook renderers. It also checks the API without UI peers on Node 24.11.0 and 26. Browser tests use the [repository pin](.node-version). CI audits the development and demo lockfiles for high and critical advisories.
 
-## Registry releases
+For an unreleased [push to main](https://github.com/WebMCP-org/ui-verifier/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush), a signed-in contributor can copy the install command from the run summary. It pins a path by digest. The package artifact lasts 90 days and the preview lasts 14 days. Use a release for a lasting public download.
 
-The package is private. Verify has read access to the source and no publishing credentials. If we move to npm, follow the [SDK’s version PR process](https://github.com/WebMCP-org/agent-skills-ts-sdk/blob/main/docs/release.md). Set the package scope and visibility explicitly. Give only a dedicated release job on the canonical repository’s main branch access to a protected `npm-publish` environment. Configure [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) for that workflow. npm can generate provenance when both the source repository and package are public.
+## Publish a GitHub release
+
+1. Update the version in `package.json` and the pinned download links and paths in the README, guides and example. Merge the change after Verify passes. Wait for the **push** build of that exact commit.
+2. Check out that commit in a clean clone. With [GitHub CLI](https://cli.github.com/manual/gh_release_create), `jq`, `unzip`, `tar` and `shasum` installed, stage the run by numeric ID.
+
+   ```sh
+   bash scripts/stage-release.sh RUN_ID
+   ```
+
+   The script checks the workflow, commit, ZIP digest, tarball checksum, package identity and required files. It leaves four files in `artifacts/release/v<version>/`. Keep the original bytes. Repacking can change the digest even with identical source.
+
+3. Inspect the ZIP in a fresh folder. Follow [the demo](examples/README.md) with a frozen install. Record the commit, Verify run, both SHA-256 digests, changes and limitations in `release-notes.md`.
+4. Create a draft with these four files. The Verify workflow has read-only repository access and never publishes a release.
+
+   ```sh
+   tag=v$(node -p "require('./package.json').version")
+   gh release create "$tag" --repo WebMCP-org/ui-verifier --draft \
+     --target "$(git rev-parse HEAD)" --title "UI Verifier $tag" \
+     --notes-file release-notes.md artifacts/release/"$tag"/*
+   ```
+
+5. Review the target and downloads, then publish the draft. From a signed-out session, verify both checksums and follow [the install guide](docs/integration.md). Publish fixes under a new version so existing lockfiles keep working.
