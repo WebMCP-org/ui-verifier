@@ -2,20 +2,20 @@
 
 Select invoice **1043** and click **Approve**. Did the callback receive **1043**, exactly once? This guide adds a local story, shows a stale callback in the UI Verifier panel and runs the same check in CI. It never contacts a payment service.
 
-Want to try it before changing a project? [Download the Orders demo](https://github.com/WebMCP-org/ui-verifier/releases/download/v0.19.0/ui-verifier-demo.zip) and follow the README inside. It includes React, native custom elements and a lockfile.
+Want to try it before changing a project? [Download the Orders demo](https://github.com/WebMCP-org/ui-verifier/releases/download/v0.19.1/ui-verifier-demo.zip) and follow the README inside. It includes React, native custom elements and a lockfile.
 
 ## Install the release
 
 Run these commands in the package that owns your Storybook. Use Node **24.11.0+**. The example uses pnpm **11.9.0**, Storybook **11.1.0**, `@storybook/react-vite`, Vite **8** and React **19**. See the [peer ranges](../package.json) if you already have these dependencies. The [web components example](https://github.com/WebMCP-org/ui-verifier/blob/main/tests/consumer/orders/config.ts) uses `@storybook/web-components-vite` and the preset’s default preview annotations.
 
-The [MIT release](https://github.com/WebMCP-org/ui-verifier/releases/tag/v0.19.0) includes an installable tarball. You can download it without a GitHub account, a registry token or a source checkout.
+The [MIT release](https://github.com/WebMCP-org/ui-verifier/releases/tag/v0.19.1) includes an installable tarball. You can download it without a GitHub account, a registry token or a source checkout.
 
 ```sh
 (
   set -e
-  release=https://github.com/WebMCP-org/ui-verifier/releases/download/v0.19.0
-  mkdir -p vendor/ui-verifier-0.19.0
-  cd vendor/ui-verifier-0.19.0
+  release=https://github.com/WebMCP-org/ui-verifier/releases/download/v0.19.1
+  mkdir -p vendor/ui-verifier-0.19.1
+  cd vendor/ui-verifier-0.19.1
   curl -fLsS "$release/ui-verifier.tgz" -o ui-verifier.tgz
   curl -fLsS "$release/ui-verifier.tgz.sha256" -o ui-verifier.tgz.sha256
   shasum -a 256 -c ui-verifier.tgz.sha256
@@ -25,9 +25,11 @@ The [MIT release](https://github.com/WebMCP-org/ui-verifier/releases/tag/v0.19.0
 Continue only after `ui-verifier.tgz: OK`. On Linux you can use `sha256sum -c ui-verifier.tgz.sha256`. At a pnpm workspace root use `-Dw`. With npm, replace `pnpm add -D` with `npm install --save-dev` and `pnpm exec` with `npx`.
 
 ```sh
-pnpm add -D ./vendor/ui-verifier-0.19.0/ui-verifier.tgz playwright@1.61.1
+pnpm add -D ./vendor/ui-verifier-0.19.1/ui-verifier.tgz playwright@1.61.1 --ignore-scripts
 pnpm exec playwright install chromium
 ```
+
+These commands skip install scripts so a fresh project can run unattended. If your application relies on build scripts, follow its [reviewed dependency policy](https://pnpm.io/cli/approve-builds). Install Chromium explicitly as shown above.
 
 Commit the versioned directory, manifest and lockfile together. Check that Git includes the `.tgz` if your project ignores archives. Use a new path for each [upgrade](https://github.com/WebMCP-org/ui-verifier/blob/main/DISTRIBUTION.md). Vitest and Lean are optional. The Storybook panel works without Playwright. Install Playwright for CLI browser checks.
 
@@ -129,7 +131,7 @@ Start `pnpm exec storybook dev -p 6006`. Open **Billing → Approval → Stale**
 Build once from the same checkout as the verifier. In a second terminal, run the passing story first.
 
 ```sh
-pnpm install --frozen-lockfile
+pnpm install --frozen-lockfile --ignore-scripts
 pnpm exec playwright install chromium
 pnpm exec storybook build -o storybook-static
 pnpm exec verify-ui stories storybook-static --story billing-approval--review --json > review.json
