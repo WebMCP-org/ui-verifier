@@ -10,12 +10,15 @@ import type { UserConfig } from "vite";
 import { cart } from "./composition.ts";
 import { fixed, stale } from "./counter.ts";
 
-function orderHealth(native: boolean) {
+import { studyOptions } from "./scenarios.ts";
+
+export function orderHealth(native: boolean) {
   const source = (path: string) => ({ path, owner: "checkout", text: readFileSync(path, "utf8") });
   const tokens = source("tokens.css");
   const files = [
     tokens,
     source("order.css"),
+    source("scenarios.ts"),
     ...(native ? [source("native.stories.ts")] : [source("react.stories.tsx"), source("Cart.tsx")]),
   ];
   const checkout = native && {
@@ -25,6 +28,7 @@ function orderHealth(native: boolean) {
   if (checkout) files.push(checkout.example, checkout.manifest);
   const report = collectHealth({
     books: ["shop"],
+    evidence: studyOptions(native),
     files,
     storyBook: (file) => (file.path.includes(".stories.") ? "shop" : undefined),
     styles: {

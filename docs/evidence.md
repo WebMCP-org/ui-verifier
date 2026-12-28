@@ -51,7 +51,7 @@ Errors take precedence, then failures, then unknowns. The detailed report retain
 
 ### Check a proposed repair
 
-Use [`createRepairReview`](https://github.com/WebMCP-org/ui-verifier/blob/main/src/policy/repair.ts) from `@mcp-b/ui-verifier/repair` to evaluate changes against fixed observations and independent negative controls. Supply the baseline, the names of every deliberately broken variant that must be caught and a callback that checks for a stop request. Call `review.guard()` before an edit and `review.record(observed)` after the checks. The [tests](https://github.com/WebMCP-org/ui-verifier/blob/main/tests/repair.test.mjs) show accepted, stalled and rejected changes.
+Use `createRepairReview(baseline, plan, stopped)` from `@mcp-b/ui-verifier/repair`. The second argument is a protected [calibration plan](calibration.md). A list of caught control names no longer qualifies. For each baseline and trial, supply `storyId`, `inputRevision`, a fresh `runId`, `protectedRevision`, the target `checks` and `calibration`. The calibration object contains the same story, input and run IDs plus the measured `observations`. Call `review.guard()` before editing and `review.record(trial)` afterward. The [repair tests](https://github.com/WebMCP-org/ui-verifier/blob/main/tests/repair.test.mjs) include stale and unrelated evidence.
 
 The host supplies the protected revision, executes trusted checks and controls which edits are allowed. The reviewer closes on a changed revision, lost evidence, a missing negative control, an inconclusive result, a regression or an operator stop. Two stalled attempts or three unsuccessful attempts end the trial. An accepted result means the specified checks passed. It grants no authority to merge or publish.
 

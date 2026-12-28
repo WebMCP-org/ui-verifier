@@ -50,7 +50,7 @@ export interface DashboardOptions {
   Navigation?: React.ComponentType<NavigationProps>;
   /** Visible before reports open. A confirmed failure takes precedence. */
   Highlights?: React.ComponentType<{ data: Health; book: string }>;
-  /** Replace both built-in bar groups with the host's chart component. */
+  /** Render bar comparisons with the host's chart component. */
   Comparison?: React.ComponentType<ComparisonProps>;
   icons?: Partial<
     Record<"open" | "pass" | "refresh" | "download" | "warning" | "next", React.ReactNode>
@@ -254,6 +254,26 @@ export function MetricsTable({
       </thead>
       <tbody>{children}</tbody>
     </table>
+  );
+}
+
+export function Breakdown({ label, rows, wide = false }: ComparisonProps & { wide?: boolean }) {
+  const { Comparison } = useSettings();
+  if (Comparison) return <Comparison label={label} rows={rows} />;
+  return (
+    <div
+      className={wide ? "health-bars health-wide-labels" : "health-bars"}
+      role="group"
+      aria-label={label}
+    >
+      {rows.map((row) => (
+        <div key={row.label}>
+          <span>{row.label}</span>
+          <Bar value={row.count} total={row.total} />
+          <strong>{row.text}</strong>
+        </div>
+      ))}
+    </div>
   );
 }
 

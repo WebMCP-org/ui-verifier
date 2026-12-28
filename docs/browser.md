@@ -64,6 +64,25 @@ await save.click();
 
 In a story's play function, call `await checkReachability(button, panel)` with the actual elements to require containment in a particular panel. The check allows one CSS pixel of rounding, includes ancestor clipping and follows center hits through slots and shadow hosts. It returns `unknown` if a shadow host could intercept the press through generated content and the browser omits that host from its inner hit stack. Check the actual action result separately.
 
+### Require a particular form owner
+
+A composer inside a checkout can intercept submission and still put its textarea in a second form. In a story, pass the field and the expected form to `checkFormOwner(field, checkout)`. In a Playwright suite, keep both elements in the same frame.
+
+```js
+import { checkFormOwner } from "@mcp-b/ui-verifier/browser/controls";
+
+const checkout = await page.getByRole("form", { name: "Checkout" }).elementHandle();
+try {
+  const field = page.getByRole("textbox", { name: "Message" });
+  const result = await field.evaluate(checkFormOwner, checkout);
+  if (result.outcome !== "pass") throw new Error(result.reason);
+} finally {
+  await checkout.dispose();
+}
+```
+
+The check reads the native owner and the form's control collection. An explicit `form` attribute can associate a control outside the form. Image inputs expose only the owner. Unsupported elements return `unknown`. For custom elements with a declared form contract see [FC04](evidence.md). Test submission and payload separately.
+
 For controls that use a single CSS outline, capture the resting control or wrapper just before moving keyboard focus to it.
 
 ```js

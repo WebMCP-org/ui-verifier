@@ -1,4 +1,5 @@
 import { isCount, isMember, isRecord, isStringList, records } from "../json.ts";
+import { validCalibration, validComparison } from "./experiments.ts";
 import { validStoryRuns } from "../health/story-tests.ts";
 import type { HealthReport } from "../health/report.ts";
 
@@ -208,6 +209,8 @@ export function hasCollections(value: unknown): value is HealthReport {
     typeof value.collectedAt === "string" &&
     Number.isFinite(Date.parse(value.collectedAt)) &&
     inventory(value.inventory) &&
+    (value.calibration === undefined || validCalibration(value.calibration)) &&
+    (value.comparison === undefined || validComparison(value.comparison)) &&
     (value.storyRuns === undefined || validStoryRuns(value.storyRuns, value.revision)) &&
     styles(value.styles) &&
     verification(value.verification) &&

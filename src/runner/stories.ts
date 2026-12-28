@@ -1,5 +1,5 @@
 import { readStoryIndex, storyIds } from "../storybook/story-index.ts";
-import { createHash } from "node:crypto";
+import { viewportDigest, treeDigest } from "./fingerprints.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -138,21 +138,14 @@ export async function scanStories(dir: string, values: ScanOptions = {}) {
               // Compare only the final viewport. Never write pixels or page text
               // to the report. Matching scenes can still have different behavior.
               try {
-                const pixels = await page.screenshot({
-                  animations: "disabled",
-                  caret: "hide",
-                  scale: "css",
-                  timeout,
-                });
-                run.environment.viewportDigest = createHash("sha256").update(pixels).digest("hex");
+                run.environment.viewportDigest = await viewportDigest(page, timeout);
               } catch {
                 run.environment.viewportDigest = "unavailable";
               }
               // Two identical pictures can describe different actions. Hash
               // the whole document to include dialogs mounted in portals.
               try {
-                const tree = await page.locator("body").ariaSnapshot({ timeout });
-                run.environment.treeDigest = createHash("sha256").update(tree).digest("hex");
+                run.environment.treeDigest = await treeDigest(page, timeout);
               } catch {
                 run.environment.treeDigest = "unavailable";
               }

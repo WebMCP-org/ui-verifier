@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, lstatSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -204,12 +212,71 @@ function copyExample(dir) {
   cpSync(join(checks, "orders.package.json"), join(dir, "package.json"));
 }
 
+// Compile and replay the exact snippets a user gets from the installed guide.
+// Reuse the Orders dependencies, but keep the guide's config and stories isolated.
+function copyGuide(consumer) {
+  const guide = readFileSync(
+    join(consumer, "node_modules/@mcp-b/ui-verifier/docs/integration.md"),
+    "utf8",
+  );
+  const files = [".storybook/main.ts", ".storybook/preview.ts", "src/Approval.stories.tsx"];
+  for (const dir of [".storybook", "src"])
+    mkdirSync(join(consumer, "guide", dir), { recursive: true });
+  return files.map((file) => {
+    const block = guide.split("```").find((item) => item.split("\n", 2)[1] === "// " + file);
+    assert.ok(block, "Missing integration example for " + file);
+    const path = join("guide", file);
+    writeFileSync(join(consumer, path), block.slice(block.indexOf("\n") + 1));
+    return path;
+  });
+}
+
+function verifyGuide(consumer) {
+  run(consumer, "node_modules/.bin/storybook", [
+    "build",
+    "--quiet",
+    "-c",
+    "guide/.storybook",
+    "-o",
+    "build-guide",
+  ]);
+  for (const [storyId, code, observed] of [
+    ["billing-approval--stale", 1, "1042"],
+    ["billing-approval--review", 0, "1043"],
+  ]) {
+    const output = run(
+      consumer,
+      "node_modules/.bin/verify-ui",
+      ["stories", "build-guide", "--story", storyId, "--json"],
+      code,
+    );
+    const [report] = JSON.parse(output).reports;
+    assert.equal(report.storyId, storyId);
+    const action = report.findings.find((finding) => finding.ruleId === "ST08");
+    assert.equal(action.outcome, code ? "fail" : "pass");
+    assert.equal(action.expected, "1043");
+    assert.equal(action.observed, observed);
+  }
+  console.log("The installed guide catches the wrong approval and accepts the selected invoice.");
+}
+
 function verifyOrders() {
   const consumer = join(temp, "orders");
   copyExample(consumer);
   install(consumer);
   copyCheck(consumer, "public-api.ts");
-  for (const name of ["health", "matrix", "panel", "runtime", "saved", "scorecard", "shadow"])
+  for (const name of [
+    "calibration",
+    "comparison",
+    "form-owners",
+    "health",
+    "matrix",
+    "panel",
+    "runtime",
+    "saved",
+    "scorecard",
+    "shadow",
+  ])
     copyCheck(consumer, "check-" + name + ".mjs");
   verifyQuality(consumer);
   run(consumer, "node", [
@@ -225,9 +292,13 @@ function verifyOrders() {
     "esnext",
     "--moduleResolution",
     "bundler",
+    "--jsx",
+    "react-jsx",
     "public-api.ts",
+    ...copyGuide(consumer),
   ]);
 
+  verifyGuide(consumer);
   verifyComposition(consumer);
   if (process.env.UI_VERIFIER_TEST_FIREFOX === "1") {
     copyCheck(consumer, "check-firefox.mjs");
@@ -235,11 +306,20 @@ function verifyOrders() {
   }
   if (process.env.UI_VERIFIER_TEST_LEAN === "1") {
     copyCheck(consumer, "check-lean.mjs");
+    copyCheck(consumer, "ActionHistory.lean");
+    copyCheck(consumer, "check-action-history.mjs");
     console.log(run(consumer, "node", ["prove.mjs"]).trim());
     console.log(run(consumer, "node", ["check-lean.mjs"]).trim());
+    console.log(run(consumer, "node", ["check-action-history.mjs"]).trim());
   }
   const contracts = ["native", "react"].map((renderer) => {
     run(consumer, "pnpm", ["run", "build:" + renderer]);
+    if (renderer === "react") {
+      const proof = process.env.UI_VERIFIER_TEST_LEAN === "1" ? ["--prove"] : [];
+      for (const script of ["study.ts", "submission.mjs"]) {
+        console.log(run(consumer, "node", [script, ...proof]).trim());
+      }
+    }
     const dir = "build-" + renderer;
     console.log(run(consumer, "node", ["check-health.mjs", dir, renderer]).trim());
     const contract = JSON.parse(run(consumer, "node", ["check.mjs", renderer, "--json"]));

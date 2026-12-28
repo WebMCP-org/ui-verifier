@@ -1,9 +1,11 @@
-import type { Outcome } from "./report.ts";
+import { isCount, isRecord, records } from "../json.ts";
+import { calibrate, type CalibrationPlan, type ControlObservation } from "./calibration.ts";
+import { sameRun, type Identity, type Outcome } from "./report.ts";
 
-export interface RepairEvidence {
+export interface RepairEvidence extends Identity {
   protectedRevision: string;
   checks: readonly { id: string; outcome: Outcome; coverage: number }[];
-  caught: readonly string[];
+  calibration: Identity & { observations: readonly ControlObservation[] };
 }
 
 type Decision = "retry" | "accepted" | "exhausted" | "stalled";
@@ -13,11 +15,12 @@ type Decision = "retry" | "accepted" | "exhausted" | "stalled";
  * This function never executes candidate code or changes a file. */
 export function createRepairReview(
   baseline: RepairEvidence,
-  controls: readonly string[],
+  controls: CalibrationPlan,
   stopped: () => boolean,
 ) {
   const required = structuredClone(baseline);
-  const mutations = new Set(controls);
+  const plan = structuredClone(controls);
+  const runs = new Set<string>();
   let attempts = 0,
     stalled = 0,
     closed: string | undefined;
@@ -29,16 +32,40 @@ export function createRepairReview(
     if (closed) throw new Error("The review is closed. " + closed);
     if (stopped()) stop("Operator stop requested.");
   }
-  if (!mutations.size || mutations.size !== controls.length || mutations.has(""))
-    stop("Specify distinct negative controls.");
+  if (!records(required.checks)) stop("Missing baseline observations.");
   const keys = new Map(required.checks.map((item) => [item.id, item.coverage]));
   function evaluate(input: RepairEvidence) {
     guard();
-    if (!required.protectedRevision || input.protectedRevision !== required.protectedRevision)
-      stop("Protected evidence or policy changed.");
-    if ([...mutations].some((name) => !input.caught.includes(name)))
-      stop("A negative control escaped.");
     if (
+      !isRecord(input) ||
+      typeof required.protectedRevision !== "string" ||
+      !required.protectedRevision.trim() ||
+      input.protectedRevision !== required.protectedRevision
+    )
+      stop("Protected evidence or policy changed.");
+    if (
+      input.storyId !== required.storyId ||
+      [input.storyId, input.runId, input.inputRevision].some(
+        (id) => typeof id !== "string" || !id.trim(),
+      ) ||
+      !sameRun(input, input.calibration) ||
+      runs.has(input.runId)
+    )
+      stop("Missing, stale or mismatched control evidence.");
+    runs.add(input.runId);
+    const report = calibrate(plan, input.calibration.observations);
+    if (report.outcome !== "pass") {
+      const issue = report.controls.find(
+        ({ verdict }) => verdict !== "allowed" && verdict !== "caught",
+      );
+      stop(
+        issue
+          ? "Control " + issue.id + " was " + issue.verdict + "."
+          : "Unexpected control evidence.",
+      );
+    }
+    if (
+      !records(input.checks) ||
       !keys.size ||
       keys.size !== input.checks.length ||
       new Set(input.checks.map((row) => row.id)).size !== keys.size
@@ -49,9 +76,10 @@ export function createRepairReview(
         stop("Inconclusive observation. Review required.");
       const requiredCoverage = keys.get(item.id);
       if (
-        !item.id ||
+        typeof item.id !== "string" ||
+        !item.id.trim() ||
         requiredCoverage === undefined ||
-        !Number.isFinite(item.coverage) ||
+        !isCount(item.coverage) ||
         item.coverage <= 0 ||
         item.coverage < requiredCoverage
       )

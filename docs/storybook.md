@@ -1,15 +1,12 @@
 # Storybook integration
 
-[UI Verifier](../README.md)
+[UI Verifier](../README.md) · [Install and run a complete example](integration.md)
 
 ## Add to an existing Storybook
 
-Add one [preset](https://storybook.js.org/docs/addons/writing-presets) to the existing addons array. The preset installs a preview and a manager panel. It reads declared inputs, watches them during development and emits `ui-verifier.json` next to `index.json` during a static build.
+The [preset](https://storybook.js.org/docs/addons/writing-presets) installs a preview and a manager panel. It reads declared inputs, watches them during development and emits `ui-verifier.json` next to `index.json` during a static build.
 
-```ts
-// .storybook/main.ts
-addons: ["@mcp-b/ui-verifier/storybook"];
-```
+In `.storybook/main.ts`, append `"@mcp-b/ui-verifier/storybook"` to `addons`. Use the configured entry below instead if you need a policy or targets.
 
 For [CSF 4](https://storybook.js.org/docs/addons/addon-migration-guide) also register the preview addon in the existing factory. A factory composes its own addons, so it skips legacy preset annotations.
 

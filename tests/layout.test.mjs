@@ -90,9 +90,10 @@ await test("a consumer supplies its own CSS vocabulary, source scope and breakpo
       ["layout-literal", 6],
     ],
   );
-  assert.match(data.layout.findings[2].message, /--shop-track/);
-  assert.match(data.layout.findings[3].message, /--shop-space/);
-  assert.doesNotMatch(JSON.stringify(data.layout), /sigvelo/i);
+  assert.deepEqual(
+    data.layout.findings.flatMap(({ message }) => message.match(/--[\w-]+/g) ?? []),
+    ["--space-1", "--shop-pad", "--shop-track", "--shop-space"],
+  );
   const missing = layoutInventory([file], policy);
   assert.deepEqual(
     missing.findings.filter((x) => x.rule === "break-compact-lockstep").map((x) => x.file),

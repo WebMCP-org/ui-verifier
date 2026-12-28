@@ -69,6 +69,7 @@ jobs:
             artifacts/ui-verifier.tgz
             artifacts/ui-verifier.tgz.sha256
             artifacts/orders/
+            artifacts/proofs/
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 14

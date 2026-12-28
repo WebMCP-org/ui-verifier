@@ -39,6 +39,8 @@ function Dashboard({ data, book, file }: { data: Health; book: string; file?: Bl
   const { files, tokens } = data.styles;
   const stale =
     extensions.stale ||
+    data.calibration?.status === "Older build" ||
+    data.comparison?.status === "Older build" ||
     data.verification.structure.some((s) => s.revision !== data.revision) ||
     samples.some((s) => s.revision !== data.revision) ||
     platform.some((r) => Object.keys(books).some((id) => r.revisions?.[id] !== data.revision));

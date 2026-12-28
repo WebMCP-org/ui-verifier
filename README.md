@@ -2,11 +2,11 @@
 
 UI Verifier is a Storybook addon and CLI for React and custom elements. Check which record a button changes, what a form submits and how components fit together. Replay the same checks in CI.
 
-[Demo](#try-orders) · [Install](#add-it-to-your-project) · [Dashboard](#design-system-health) · [Lean proofs](docs/proofs.md)
+[Install in Storybook](docs/integration.md) · [Download demo](https://github.com/WebMCP-org/ui-verifier/releases/download/v0.19.0/ui-verifier-demo.zip) · [Dashboard](#design-system-health) · [Lean proofs](docs/proofs.md) · [Releases](https://github.com/WebMCP-org/ui-verifier/releases)
 
 **The user selects invoice 1043. The button approves 1042.** The story’s `play` function completes successfully. The browser check (`ST08`) catches the wrong ID in the callback log. The source check (`RC01`) shows how React can reuse a handler that still holds the previous `invoiceId`.
 
-![Invoice 1043 is selected, the approval log shows 1042, and the UI Verifier panel flags both the action and the stale handler.](.github/media/invoice-original.png)
+![Invoice 1043 is selected, the approval log shows 1042, and the UI Verifier panel flags both the action and the stale handler.](https://raw.githubusercontent.com/WebMCP-org/ui-verifier/main/.github/media/invoice-original.png)
 
 <details>
 <summary>See the one-line fix and the passing story</summary>
@@ -21,9 +21,9 @@ Both invoices have the same payee. Adding `invoiceId` to the button’s `memo` c
     before.onApprove === after.onApprove,
 ```
 
-![The repaired story approves 1043. All 12 checks pass, including the callback and memo checks.](.github/media/invoice-repaired.png)
+![The repaired story approves 1043. All 12 checks pass, including the callback and memo checks.](https://raw.githubusercontent.com/WebMCP-org/ui-verifier/main/.github/media/invoice-repaired.png)
 
-[Configure this check for your own story](docs/storybook.md) · [Check a recorded callback log](docs/contracts.md#check-which-record-an-action-affects)
+[Reproduce the wrong approval in your Storybook](docs/integration.md) · [Check a recorded callback log](docs/contracts.md#check-which-record-an-action-affects)
 
 </details>
 
@@ -31,7 +31,7 @@ Both invoices have the same payee. Adding `invoiceId` to the button’s `memo` c
 
 Increment the quantity and reset it. Both counters show **0**. **Original** submits **1** and **Repaired** submits **0**.
 
-You need Node 24.11+, pnpm 11.9 and read access to this repo. Download and unzip **ui-verifier-preview** from a successful [Verify run on main](https://github.com/WebMCP-org/ui-verifier/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush), or [use the GitHub CLI](https://github.com/WebMCP-org/ui-verifier/blob/main/examples/README.md#get-the-demo). Start in the folder containing `ui-verifier.tgz`.
+Use Node 24.11+ and pnpm 11.9.0. [Download the demo ZIP](https://github.com/WebMCP-org/ui-verifier/releases/download/v0.19.0/ui-verifier-demo.zip), extract it into a new directory and open that directory in your terminal. The [release](https://github.com/WebMCP-org/ui-verifier/releases/tag/v0.19.0) includes checksums. You can run the example without a GitHub account.
 
 ```sh
 shasum -a 256 -c ui-verifier.tgz.sha256
@@ -45,7 +45,7 @@ Open [Order → Original](http://localhost:6006/?path=/story/order--original&add
 <details>
 <summary>Inspect the form entries and reproduce the failure from the CLI</summary>
 
-![The FC01 result shows increment followed by reset. The visible value is zero, but the form entry is one.](.github/media/orders-reset.png)
+![The FC01 result shows increment followed by reset. The visible value is zero, but the form entry is one.](https://raw.githubusercontent.com/WebMCP-org/ui-verifier/main/.github/media/orders-reset.png)
 
 In a second terminal, open `orders/` and build the React stories once. The original replay exits `1` for the deliberate failure. The repaired replay exits `0`.
 
@@ -64,20 +64,16 @@ Run `pnpm run dev:native` for the [custom element version](http://localhost:6007
 
 ## Add it to your project
 
-`@mcp-b/ui-verifier` is private. Copy the install command from a successful [main build](https://github.com/WebMCP-org/ui-verifier/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush). It verifies the tarball and installs it from a directory named for its checksum. [Commit the tarball, manifest and lockfile together](https://github.com/WebMCP-org/ui-verifier/blob/main/DISTRIBUTION.md).
+Follow the [integration guide](docs/integration.md) to install the verified tarball, register the addon and exercise a working and broken invoice approval. It includes a CI command, expected results and how to adapt the check to your own story.
 
-For Storybook 11.1 with Vite, add `"@mcp-b/ui-verifier/storybook"` to `addons` in `.storybook/main.ts`. If you use `definePreview`, also [register the preview addon](docs/storybook.md). Use safe fixtures and declare the selectors and expected behavior for interactions. The verifier will activate the controls.
+| If you want to…                                          | Start here                                                    |
+| -------------------------------------------------------- | ------------------------------------------------------------- |
+| Check a React or custom element story                    | [Storybook 11.1 with Vite](docs/storybook.md)                 |
+| Run the same check on a static build                     | [CLI and exit codes](docs/integration.md#run-the-check-in-ci) |
+| Check source, HTML or service fixtures without Storybook | [CLI and policy](docs/evidence.md)                            |
+| Bring existing tests into the dashboard                  | [Vitest 5 reports](docs/reports.md)                           |
 
-For CI, install Playwright and point the CLI at a trusted build. Replace `order--repaired` with a story ID from `storybook-static/index.json`.
-
-```sh
-pnpm add -D playwright@1.61.1
-pnpm exec playwright install chromium
-pnpm exec storybook build
-pnpm exec verify-ui stories storybook-static --story order--repaired --json
-```
-
-The CLI exits `0` when your [policy](docs/evidence.md#policy-and-ci) finds no blockers. A required check that fails returns `1`, missing required evidence returns `2`, and a run or input error returns `3`.
+Use local fixtures. A configured check can click buttons or reset a form. [Review the data your build exposes](https://github.com/WebMCP-org/ui-verifier/blob/main/SECURITY.md) before sharing it.
 
 ## Design system health
 
@@ -85,7 +81,7 @@ The CLI exits `0` when your [policy](docs/evidence.md#policy-and-ci) finds no bl
 
 In **Styles → Unobserved**, expand a token to see which other definitions still depend on it. A missing component reference can hide a whole chain of related tokens. [Trace the source lines](docs/health.md) before removing any of them.
 
-![Three rings summarize browser tests, layout rules and token usage above a searchable breakdown by component.](.github/media/health-overview.png)
+![Three rings summarize browser tests, layout rules and token usage above a searchable breakdown by component.](https://raw.githubusercontent.com/WebMCP-org/ui-verifier/main/.github/media/health-overview.png)
 
 Use your own chart library with [the dashboard hooks](docs/health.md#use-your-own-charts). The [component results helper](docs/health.md#show-component-results) separates authored interaction steps from tests with recorded outcomes.
 
@@ -98,6 +94,9 @@ Use your own chart library with [the dashboard hooks](docs/health.md#use-your-ow
 | Does every modeled reset keep display and storage in sync? | [Optional Lean 4 proofs](docs/proofs.md) over the captured transition table                  |
 | Can someone reach the control with a keyboard?             | [Browser suites](docs/browser.md) for the scenarios you run                                  |
 | Do examples match declared elements and tokens?            | [HTML and manifest checks](docs/health.md#inspect-html-examples)                             |
+| Would a broken variant fail for the right reason?          | [Calibrate your checks](docs/calibration.md) on valid and deliberately broken variants       |
+| Can the first reported defect hide another?                | [Replay pairs and check diagnosis](docs/studies.md#catch-a-second-defect)                    |
+| Which stories can our measurements distinguish?            | [Compare repeated captures](docs/studies.md#try-it-on-a-small-selection)                     |
 | Which stories or tests dropped out of CI?                  | [Preview comparisons and Vitest reports](docs/reports.md)                                    |
 
 [Source, HTML and service checks](docs/evidence.md) can run without a browser. Lean verifies the encoded model. Browser findings cover the interactions observed. Unsupported syntax or missing evidence can produce `unknown`.
@@ -114,4 +113,4 @@ vp run test:consumer
 
 The verified tarball and Orders demo appear in `artifacts/`. See [development](docs/development.md) for focused checks and [distribution](https://github.com/WebMCP-org/ui-verifier/blob/main/DISTRIBUTION.md) for upgrades.
 
-[MIT license](LICENSE)
+[Contribute](docs/development.md) · [Report a vulnerability](https://github.com/WebMCP-org/ui-verifier/blob/main/SECURITY.md) · [MIT license](LICENSE)
