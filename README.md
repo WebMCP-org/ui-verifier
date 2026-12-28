@@ -2,7 +2,7 @@
 
 UI Verifier is a Storybook addon and CLI for React and custom elements. Check which record a button changes, what a form submits and how components fit together. Replay the same checks in CI.
 
-[Install in Storybook](docs/integration.md) · [Download demo](https://github.com/WebMCP-org/ui-verifier/releases/download/v0.19.0/ui-verifier-demo.zip) · [Dashboard](#design-system-health) · [Lean proofs](docs/proofs.md) · [Releases](https://github.com/WebMCP-org/ui-verifier/releases)
+[Install in Storybook](docs/integration.md) · [Download demo](https://github.com/WebMCP-org/ui-verifier/releases/download/v0.19.1/ui-verifier-demo.zip) · [Dashboard](#design-system-health) · [Lean proofs](docs/proofs.md) · [Releases](https://github.com/WebMCP-org/ui-verifier/releases)
 
 **The user selects invoice 1043. The button approves 1042.** The story’s `play` function completes successfully. The browser check (`ST08`) catches the wrong ID in the callback log. The source check (`RC01`) shows how React can reuse a handler that still holds the previous `invoiceId`.
 
@@ -31,7 +31,7 @@ Both invoices have the same payee. Adding `invoiceId` to the button’s `memo` c
 
 Increment the quantity and reset it. Both counters show **0**. **Original** submits **1** and **Repaired** submits **0**.
 
-Use Node 24.11+ and pnpm 11.9.0. [Download the demo ZIP](https://github.com/WebMCP-org/ui-verifier/releases/download/v0.19.0/ui-verifier-demo.zip), extract it into a new directory and open that directory in your terminal. The [release](https://github.com/WebMCP-org/ui-verifier/releases/tag/v0.19.0) includes checksums. You can run the example without a GitHub account.
+Use Node 24.11+ and pnpm 11.9.0. [Download the demo ZIP](https://github.com/WebMCP-org/ui-verifier/releases/download/v0.19.1/ui-verifier-demo.zip), extract it into a new directory and open that directory in your terminal. The [release](https://github.com/WebMCP-org/ui-verifier/releases/tag/v0.19.1) includes checksums. You can run the example without a GitHub account.
 
 ```sh
 shasum -a 256 -c ui-verifier.tgz.sha256

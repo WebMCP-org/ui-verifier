@@ -4,7 +4,7 @@
 
 Use the [public release](https://github.com/WebMCP-org/ui-verifier/releases) and follow the [integration guide](docs/integration.md). The package name is `@mcp-b/ui-verifier`. The `private` flag prevents accidental publication to npm. The source and release archives are MIT licensed.
 
-Each release lives at a new path, for example `vendor/ui-verifier-0.19.0/ui-verifier.tgz`. Replacing a `file:` archive in place can leave pnpm loading a previous installation. Commit the archive, checksum, manifest and lockfile together. Revert the same change to roll back.
+Each release lives at a new path, for example `vendor/ui-verifier-0.19.1/ui-verifier.tgz`. Replacing a `file:` archive in place can leave pnpm loading a previous installation. Commit the archive, checksum, manifest and lockfile together. Revert the same change to roll back.
 
 Check the installed version with `node -p "require('@mcp-b/ui-verifier/package.json').version"`. Rebuild Storybook, replay a known passing story and confirm that a deliberately broken fixture still fails for the expected reason. Remove the old archive after checking that no package still references it.
 
@@ -12,7 +12,7 @@ Check the installed version with `node -p "require('@mcp-b/ui-verifier/package.j
 
 Run `vp run test:consumer` for a local preview. To check an existing trusted archive at its source commit, run `node tests/pack.mjs /path/to/ui-verifier.tgz`. This executes the package.
 
-[Verify](.github/workflows/ci.yml) builds once, checks the tarball contents, installs it outside the checkout and exercises the CLI, guide, Vitest reporter, proofs and both Storybook renderers. It also checks the API without UI peers on Node 24.11.0 and 26. Browser tests use the [repository pin](.node-version). CI audits the development and demo lockfiles for high and critical advisories.
+[Verify](.github/workflows/ci.yml) builds once, checks the tarball contents, installs it outside the checkout and exercises the CLI, Vitest reporter, proofs and both Storybook renderers. A separate React project runs the guide’s install commands and checks both invoice outcomes. It also checks the API without UI peers on Node 24.11.0 and 26. Browser tests use the [repository pin](.node-version). CI audits the development and demo lockfiles for high and critical advisories.
 
 For an unreleased [push to main](https://github.com/WebMCP-org/ui-verifier/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush), a signed-in contributor can copy the install command from the run summary. It pins a path by digest. The package artifact lasts 90 days and the preview lasts 14 days. Use a release for a lasting public download.
 

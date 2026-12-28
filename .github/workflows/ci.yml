@@ -109,7 +109,7 @@ jobs:
             mkdir -p "\$pin"
             mv "\$stage/ui-verifier.tgz" "\$stage/ui-verifier.tgz.sha256" "\$pin/"
             rmdir "\$stage"
-            pnpm add -D "./\$pin/ui-verifier.tgz"
+            pnpm add -D "./\$pin/ui-verifier.tgz" --ignore-scripts
           )
           ~~~
           EOF

@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 
 import { cart } from "./consumer/orders/composition.ts";
 import { checkArchive } from "./distribution.ts";
+import { installGuide, verifyGuide } from "./guide.mjs";
 
 const pkg = fileURLToPath(new URL("../", import.meta.url));
 const checks = join(pkg, "tests/consumer");
@@ -212,55 +213,7 @@ function copyExample(dir) {
   cpSync(join(checks, "orders.package.json"), join(dir, "package.json"));
 }
 
-// Compile and replay the exact snippets a user gets from the installed guide.
-// Reuse the Orders dependencies, but keep the guide's config and stories isolated.
-function copyGuide(consumer) {
-  const guide = readFileSync(
-    join(consumer, "node_modules/@mcp-b/ui-verifier/docs/integration.md"),
-    "utf8",
-  );
-  const files = [".storybook/main.ts", ".storybook/preview.ts", "src/Approval.stories.tsx"];
-  for (const dir of [".storybook", "src"])
-    mkdirSync(join(consumer, "guide", dir), { recursive: true });
-  return files.map((file) => {
-    const block = guide.split("```").find((item) => item.split("\n", 2)[1] === "// " + file);
-    assert.ok(block, "Missing integration example for " + file);
-    const path = join("guide", file);
-    writeFileSync(join(consumer, path), block.slice(block.indexOf("\n") + 1));
-    return path;
-  });
-}
-
-function verifyGuide(consumer) {
-  run(consumer, "node_modules/.bin/storybook", [
-    "build",
-    "--quiet",
-    "-c",
-    "guide/.storybook",
-    "-o",
-    "build-guide",
-  ]);
-  for (const [storyId, code, observed] of [
-    ["billing-approval--stale", 1, "1042"],
-    ["billing-approval--review", 0, "1043"],
-  ]) {
-    const output = run(
-      consumer,
-      "node_modules/.bin/verify-ui",
-      ["stories", "build-guide", "--story", storyId, "--json"],
-      code,
-    );
-    const [report] = JSON.parse(output).reports;
-    assert.equal(report.storyId, storyId);
-    const action = report.findings.find((finding) => finding.ruleId === "ST08");
-    assert.equal(action.outcome, code ? "fail" : "pass");
-    assert.equal(action.expected, "1043");
-    assert.equal(action.observed, observed);
-  }
-  console.log("The installed guide catches the wrong approval and accepts the selected invoice.");
-}
-
-function verifyOrders() {
+function verifyOrders(archive) {
   const consumer = join(temp, "orders");
   copyExample(consumer);
   install(consumer);
@@ -279,6 +232,12 @@ function verifyOrders() {
   ])
     copyCheck(consumer, "check-" + name + ".mjs");
   verifyQuality(consumer);
+  const dir = join(temp, "guide");
+  const guide = readFileSync(
+    join(consumer, "node_modules/@mcp-b/ui-verifier/docs/integration.md"),
+    "utf8",
+  );
+  const guideFiles = installGuide({ dir, guide, archive, run });
   run(consumer, "node", [
     join(pkg, "node_modules/typescript/bin/tsc"),
     "--strict",
@@ -295,10 +254,10 @@ function verifyOrders() {
     "--jsx",
     "react-jsx",
     "public-api.ts",
-    ...copyGuide(consumer),
+    ...guideFiles,
   ]);
 
-  verifyGuide(consumer);
+  verifyGuide(dir, run);
   verifyComposition(consumer);
   if (process.env.UI_VERIFIER_TEST_FIREFOX === "1") {
     copyCheck(consumer, "check-firefox.mjs");
@@ -348,7 +307,7 @@ try {
   rmSync(artifacts, { recursive: true, force: true });
   const digest = await checkArchive(archive);
   verifyHtml();
-  const consumer = verifyOrders();
+  const consumer = verifyOrders(archive);
   savePreview(consumer, archive, digest);
 } finally {
   if (process.env.KEEP_UI_CONSUMER) console.log("Packed test directory", temp);
