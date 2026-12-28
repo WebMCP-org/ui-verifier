@@ -13,11 +13,13 @@ pnpm exec verify-ui compare storybook-static --book shop --filter order-- \
 
 Each repeat opens each story twice per viewport in isolated contexts. The first visit embeds the story before play. The second allows play to complete. For 10 stories, two viewports and the default two repeats, budget 80 visits. Omit the viewport flags for a single 800 × 720 viewport. Use `--workers` to adjust concurrency or `--repeats` to repeat the entire selection more times. A missing story, failed play, changing build or missing capture invalidates the run.
 
+The readiness wait defaults to 24 seconds. For stories with long play functions, choose `--timeout 60000`. To retry only visits that time out during readiness, add `--retry-timeout 90000`. This makes one fresh attempt per affected visit, keeps the other measurements and records each retry. Page errors, failed assertions, mixed revisions and browser changes still invalidate the comparison. The API options are `timeout` and `retryTimeout` in milliseconds.
+
 Read the number of **unresolved pairs**. If it is nonzero, inspect the linked stories and compare interactions, outputs and failure cases. A successful command means the comparison completed. Even a perfect image and accessibility match cannot justify deleting a story on its own.
 
 Each viewport contributes three signals in order. They are the opening image, the final image and the final accessibility tree. Only digests are saved. A difference counts only if each story produced a stable value across all repeats. A **minimal set** distinguishes all observed pairs and stops doing so if you remove any one member. Different minimal sets may have different sizes. If no set works, the report says so.
 
-Use `compareStorybook(directory, options)` from `@mcp-b/ui-verifier/runner/comparison` to set `engine`, `now` (fixed epoch milliseconds), `theme`, `viewports` or `ready(page, id, stage)`. Without the addon, the host must confirm that the requested story reached `opening` or `final` successfully in `ready`. Throw on uncertainty. The runner fixes locale, timezone and motion preferences. Keep clocks, data and network fixtures deterministic. Health integration requires a matching [build revision](health.md).
+Use `compareStorybook(directory, options)` from `@mcp-b/ui-verifier/runner/comparison` to set `engine`, `now` (fixed epoch milliseconds), `theme`, `viewports` or `ready(page, id, stage, timeout)`. Without the addon, the host must confirm that the requested story reached `opening` or `final` successfully in `ready`. Throw on uncertainty. The runner fixes locale, timezone and motion preferences. Keep clocks, data and network fixtures deterministic. Health integration requires a matching [build revision](health.md).
 
 Already have measurements? The pure module accepts up to 16 named signals, including behavioral observations from your own runner. Use the same column order and at least two repeats per story.
 

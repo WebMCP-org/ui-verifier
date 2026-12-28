@@ -1,13 +1,14 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import type { Page } from "playwright";
 import { writeReport } from "./output.ts";
 import { readHealthRevision } from "../health/builds.ts";
 import { compareStories, viewportSignals, type Viewport } from "../health/signals.ts";
 import { readStoryIndex, storyIds } from "../storybook/story-index.ts";
 import type { Engine } from "./browser.ts";
-import { runBrowserMatrix, type BrowserSuite, type MatrixOptions } from "./matrix.ts";
+import type { BrowserSuite, MatrixOptions } from "./matrix.ts";
+import { captureBatch, type Capture, type StoryReady } from "./comparison-batch.ts";
+import { confirmStory } from "./ready.ts";
 import { treeDigest, viewportDigest } from "./fingerprints.ts";
 
 export interface ComparisonOptions extends Pick<
@@ -17,6 +18,9 @@ export interface ComparisonOptions extends Pick<
   book?: string;
   out?: string;
   prove?: boolean;
+  timeout?: number;
+  /** Retry only isolated readiness timeouts once, with this wait in milliseconds. */
+  retryTimeout?: number;
   engine?: Engine;
   story?: readonly string[];
   filter?: string;
@@ -28,7 +32,7 @@ export interface ComparisonOptions extends Pick<
   sandboxAssets?: readonly string[];
   /** On a Storybook without the addon, confirm identity and successful
    * completion at the requested stage. Throw on any uncertainty. */
-  ready?: (page: Page, id: string, stage: "opening" | "final") => Promise<void>;
+  ready?: StoryReady;
 }
 
 function buildIdentity(directory: string) {
@@ -55,24 +59,6 @@ function targets(directory: string, { story, filter }: ComparisonOptions) {
   )
     throw new Error("Select at least two distinct stories from index.json.");
   return selected.sort();
-}
-
-async function confirm(page: Page, id: string, opening: boolean) {
-  const ok = await page.evaluate(
-    ({ id, opening }) => {
-      const bridge = window.__uiVerifier;
-      return (
-        bridge?.storyId === id &&
-        bridge.completed &&
-        (opening
-          ? bridge.stage === "initial"
-          : bridge.stage === "rendered" || bridge.stage === "played")
-      );
-    },
-    { id, opening },
-  );
-  if (!ok)
-    throw new Error("Unconfirmed story completion. Check the addon, reporters and play function.");
 }
 
 /** Measure opening and final states in separate browser contexts. Never
@@ -104,7 +90,7 @@ export async function compareStorybook(directory: string, options: ComparisonOpt
     id,
     samples: Array.from({ length: repeats }, () => Array<string>(signals.length).fill("")),
   }));
-  const suites: Record<string, BrowserSuite> = {};
+  const jobs = new Map<string, { capture: Capture; run: BrowserSuite }>();
   // Repeat the entire selection before revisiting a story.
   for (let repeat = 0; repeat < repeats; repeat++) {
     for (const [index, viewport] of viewports.entries()) {
@@ -114,48 +100,41 @@ export async function compareStorybook(directory: string, options: ComparisonOpt
         for (const stage of ["opening", "final"] as const) {
           const opening = stage === "opening";
           const suite = `sample-${repeat}-${index}-${row}-${stage}`;
-          suites[suite] = async ({ page, open, check }) => {
-            await page.setViewportSize(viewport);
-            if (now !== undefined) await page.clock.setFixedTime(now);
-            await open(book, id, "theme:" + theme, opening ? "story" : "played");
-            if (!ready) await confirm(page, id, opening);
-            const column = index * 3;
-            sample[column + (opening ? 0 : 1)] = await viewportDigest(page);
-            if (!opening) sample[column + 2] = await treeDigest(page);
-            if (!ready) await confirm(page, id, opening);
-            check("Preview identity", new URL(page.url()).searchParams.get("id"), id);
-          };
+          jobs.set(suite, {
+            capture: { id, repeat, width: viewport.width, height: viewport.height, stage },
+            run: async ({ page, open, check }) => {
+              await page.setViewportSize(viewport);
+              if (now !== undefined) await page.clock.setFixedTime(now);
+              await open(book, id, "theme:" + theme, opening ? "story" : "played");
+              if (!ready) await confirmStory(page, id, opening);
+              const column = index * 3;
+              sample[column + (opening ? 0 : 1)] = await viewportDigest(page);
+              if (!opening) sample[column + 2] = await treeDigest(page);
+              if (!ready) await confirmStory(page, id, opening);
+              check("Preview identity", new URL(page.url()).searchParams.get("id"), id);
+            },
+          });
         }
       }
     }
   }
-  const { report, exitCode } = await runBrowserMatrix({
+  const { started, revisions, version, retries } = await captureBatch({
     books: { [book]: { directory, sandboxAssets: options.sandboxAssets } },
-    engines: [engine],
-    suites,
+    jobs,
+    engine,
     concurrency,
     launchOptions,
     log,
+    ready,
+    timeout: options.timeout ?? 24000,
+    retryTimeout: options.retryTimeout,
     context: () => ({ timezoneId: "UTC", colorScheme: theme, deviceScaleFactor: 1 }),
-    ready: ready
-      ? async (page, _, id) => {
-          const opening = new URL(page.url()).searchParams.get("embed") === "true";
-          await ready(page, id, opening ? "opening" : "final");
-        }
-      : undefined,
   });
-  const version = report.versions[engine];
-  if (exitCode || !version || report.results.length !== Object.keys(suites).length) {
-    const first = report.results.find((item) => item.outcome !== "pass");
-    throw new Error(
-      `Incomplete comparison for ${first?.storyId ?? engine} (${first?.suite ?? "launch"}). ${first?.reason ?? "Check the preview."}`,
-    );
-  }
   const after = buildIdentity(directory);
   if (
     after.revision !== build.revision ||
     after.manifest !== build.manifest ||
-    report.revisions[book] !== build.revision
+    revisions[book] !== build.revision
   )
     throw new Error("Storybook changed during capture. Rebuild and retry.");
   const input = { signals, observations };
@@ -167,7 +146,8 @@ export async function compareStorybook(directory: string, options: ComparisonOpt
     : undefined;
   const result = {
     schemaVersion: 1 as const,
-    started: report.started,
+    started,
+    retries,
     ...build,
     book,
     engine,

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { isRecord, isStringList, records } from "../json.ts";
+import { isCount, isRecord, isStringList, records } from "../json.ts";
 import { compareStories, viewportSignals, type StoryComparison, type Viewport } from "./signals.ts";
 import type { Story } from "./inventory.ts";
 
@@ -25,6 +25,7 @@ export interface ComparisonHealth {
   engine: string;
   theme: string;
   summary?: StoryComparison;
+  retried?: number;
 }
 
 /** Ignore every stored conclusion. Rebuild the comparison from the requested
@@ -94,7 +95,25 @@ export function readComparison(
       !isDeepStrictEqual(observations.map((o) => o.id).sort(), expected.sort())
     )
       throw new Error("Different story selection.");
-    return { ...base, status: "Complete", summary: compareStories({ signals, observations }) };
+    if (
+      !records(data.retries) ||
+      data.retries.some(
+        (item) =>
+          typeof item.id !== "string" ||
+          !expected.includes(item.id) ||
+          !isCount(item.repeat) ||
+          item.repeat >= repeats ||
+          (item.stage !== "opening" && item.stage !== "final") ||
+          !viewports.some((v) => v.width === item.width && v.height === item.height),
+      )
+    )
+      throw new Error("Invalid comparison retry.");
+    return {
+      ...base,
+      status: "Complete",
+      retried: data.retries.length,
+      summary: compareStories({ signals, observations }),
+    };
   } catch {
     problems.push("Incomplete story comparison. Recapture every selected story for this build.");
     return { ...base, status: "Incomplete" };

@@ -190,7 +190,10 @@ export function readCalibration(
     let incomplete = data.outcome === "unknown",
       failed = data.outcome === "fail";
     for (const engine of engines) {
-      const browser = browsers[engine] ?? engine;
+      const browser =
+        browsers[engine] ??
+        { chromium: "Chromium", webkit: "WebKit", firefox: "Firefox" }[engine] ??
+        engine;
       for (const [name, scenario] of entries) {
         const { plan, book, storyId, labels, pairing } = scenario;
         const matches = results.filter((row) => row.engine === engine && row.name === name);

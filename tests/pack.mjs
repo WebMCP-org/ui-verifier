@@ -211,6 +211,7 @@ function verifyOrders() {
   copyCheck(consumer, "public-api.ts");
   for (const name of [
     "calibration",
+    "comparison",
     "form-owners",
     "health",
     "matrix",

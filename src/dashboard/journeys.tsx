@@ -1,11 +1,61 @@
 import * as React from "react";
-import { Breakdown, Button, Rows, StoryRef, matches, number, type Inspect } from "./components.tsx";
+import {
+  Breakdown,
+  Button,
+  Rows,
+  StoryRef,
+  matches,
+  number,
+  type Inspect,
+  type HealthCheck,
+} from "./components.tsx";
 import type { ComparisonHealth } from "../health/comparison.ts";
 import { selectSignals, unresolvedPairs } from "../health/signals.ts";
 
 interface Props extends Pick<Inspect, "book" | "byId"> {
   report: ComparisonHealth;
   query: string;
+}
+
+export function journeyChecks(report?: ComparisonHealth): HealthCheck[] {
+  if (report?.status === "Incomplete")
+    return [
+      {
+        state: "review",
+        title: "Finish comparing stories",
+        explanation: "Some visits did not produce usable measurements for this build.",
+        action: "Show how to compare",
+        details: (
+          <p>
+            {report.command ? (
+              <>
+                Run <code>{report.command}</code> again.
+              </>
+            ) : (
+              "Repeat the comparison with every selected story."
+            )}{" "}
+            Refresh the report when the run finishes.
+          </p>
+        ),
+      },
+    ];
+  const count = report?.summary?.unresolved;
+  if (!count) return [];
+  return [
+    {
+      state: "review",
+      title: count === 1 ? "Compare one story pair" : "Compare " + number(count) + " story pairs",
+      explanation:
+        "Repeated measurements couldn’t tell these stories apart. They may still behave differently.",
+      action: "Show what to compare",
+      details: (
+        <p>
+          Open All reports, then Reuse and Journeys. Before merging a pair, check keyboard behavior,
+          submitted values and error handling in both stories.
+        </p>
+      ),
+    },
+  ];
 }
 
 export function Journeys({ report, book, byId, query }: Props) {
@@ -43,6 +93,9 @@ export function Journeys({ report, book, byId, query }: Props) {
         {number(stories)} stories · {repeats} runs each · {report.engine} · {report.theme} theme. A
         measurement counts only when it repeats on both stories and differs between them.
       </p>
+      {!!report.retried && (
+        <p className="health-note">Visits retried after a timeout · {number(report.retried)}</p>
+      )}
       <div className="health-options" role="group" aria-label="Use these measurements">
         {signals.map((name, i) => (
           <Button
@@ -60,25 +113,35 @@ export function Journeys({ report, book, byId, query }: Props) {
         ))}
       </div>
       <p role="status">
-        <strong>
-          {number(distinguished)} of {number(pairs)} {pairs === 1 ? "pair" : "pairs"}
-        </strong>{" "}
-        distinguishable.{" "}
-        {unresolved === 0 ? (
-          "Every pair is covered."
+        {pairs === 1 ? (
+          <strong>
+            {distinguished
+              ? "These measurements distinguish the two stories."
+              : "The two stories need a closer look."}
+          </strong>
         ) : (
           <>
-            {number(unresolved)} still {unresolved === 1 ? "needs" : "need"} review.
+            <strong>
+              {number(distinguished)} of {number(pairs)} pairs
+            </strong>{" "}
+            distinguishable.{" "}
+            {unresolved > 0 && (
+              <>
+                {number(unresolved)} still {unresolved === 1 ? "needs" : "need"} review.
+              </>
+            )}
           </>
         )}
       </p>
-      <Breakdown
-        wide
-        label="Distinguishable pairs"
-        rows={[
-          { label: "Selected", count: distinguished, total: pairs, text: number(distinguished) },
-        ]}
-      />
+      {pairs > 1 && (
+        <Breakdown
+          wide
+          label="Distinguishable pairs"
+          rows={[
+            { label: "Selected", count: distinguished, total: pairs, text: number(distinguished) },
+          ]}
+        />
+      )}
       {minimal.length > 0 && (
         <details className="health-methods">
           <summary>

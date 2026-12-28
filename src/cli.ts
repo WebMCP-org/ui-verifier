@@ -52,7 +52,7 @@ try {
       [
         "verify-ui check <file.tsx> [--inputs]",
         "verify-ui stories <storybook-static> [--story <id> ...] [--filter <pattern>] [--width <px>] [--height <px>] [--theme dark|light] [--initial] [--motion reduce|no-preference] [--forced-colors] [--fingerprint] [--sandbox-assets <directory> ...] [--workers <count>] [--timeout <ms>]",
-        "verify-ui compare <storybook-static> [--book <name>] [--out <file.json>] [--story <id> ... | --filter <text>] [--viewport 390x844 ...] [--theme dark|light] [--repeats <count>] [--workers <count>] [--sandbox-assets <directory> ...] [--prove]",
+        "verify-ui compare <storybook-static> [--book <name>] [--out <file.json>] [--story <id> ... | --filter <text>] [--viewport 390x844 ...] [--theme dark|light] [--repeats <count>] [--timeout <ms>] [--retry-timeout <ms>] [--workers <count>] [--sandbox-assets <directory> ...] [--prove]",
         "verify-ui html <file.html> [--manifest <file.json> ...] [--tokens <file.css> ...] [--oxlint <report.json>] [--preset <name-or-file>]",
         "verify-ui composition <component.tsx> --contract <slots.json> [--preset <name-or-file>]",
         "verify-ui composition <component.tsx> --propose <component-name> [--json]",

@@ -53,6 +53,7 @@ const comparison = {
   theme: "light",
   version: "1",
   viewports,
+  retries: [],
   comparison: { unresolved: 4 },
   input: {
     signals: viewportSignals(viewports),

@@ -10,6 +10,8 @@ export async function compareCommand(directory: string, args: string[]) {
       story: { type: "string", multiple: true },
       filter: { type: "string" },
       viewport: { type: "string", multiple: true },
+      timeout: { type: "string", default: "24000" },
+      "retry-timeout": { type: "string" },
       repeats: { type: "string", default: "2" },
       workers: { type: "string", default: "4" },
       theme: { type: "string", default: "light" },
@@ -34,6 +36,9 @@ export async function compareCommand(directory: string, args: string[]) {
     theme: values.theme,
     viewports,
     repeats: Number(values.repeats),
+    timeout: Number(values.timeout),
+    retryTimeout:
+      values["retry-timeout"] === undefined ? undefined : Number(values["retry-timeout"]),
     concurrency: Number(values.workers),
     sandboxAssets: values["sandbox-assets"],
   });
@@ -45,6 +50,7 @@ export async function compareCommand(directory: string, args: string[]) {
     console.log(
       `${stories} stories, ${repeats} repeats. ${pairs - unresolved} of ${pairs} pairs distinguishable.`,
     );
+    if (run.retries.length) console.log("Retried", run.retries.length, "timed-out visits.");
     for (const [i, changed] of variable.entries())
       if (changed.length) console.log(`${signals[i]} varied in ${changed.length} stories.`);
     for (const set of minimal)

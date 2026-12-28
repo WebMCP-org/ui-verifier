@@ -117,7 +117,7 @@ try {
       assert.equal(await button("Overview").count(), 0);
       assert.match(
         await action.innerText(),
-        native ? /Fix the HTML examples/ : /No browser results yet/,
+        native ? /Fix the HTML examples/ : /Compare one story pair/,
       );
       const stories = health.inventory.stories;
       const count = stories.filter((s) => s.assertion).length;
@@ -178,6 +178,8 @@ try {
         );
       }
       if (!native) {
+        assert.match(await panel.innerText(), /No story scans yet/);
+        assert.match(await panel.innerText(), /recognized all 7 calibration cases/);
         assert.equal(health.calibration.status, "Complete");
         assert.equal(health.calibration.pairs.length, 3);
         assert.equal(health.comparison.summary.unresolved, 1);
@@ -185,9 +187,7 @@ try {
         await button("Test results").press("Enter");
         await button("Calibration").press("Enter");
         await button("Paired changes").press("Enter");
-        const pair = panel
-          .locator(".health-rows details")
-          .filter({ hasText: "Second cause confirmed" });
+        const pair = panel.locator(".health-rows details").filter({ hasText: "Both caught" });
         await pair.locator("summary").press("Enter");
         assert.match(await pair.innerText(), /Identical readings.*other defect surfaced/);
         assert.equal(await pair.locator('a[href$="order--repaired"]').count(), 1);

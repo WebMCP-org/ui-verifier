@@ -61,6 +61,7 @@ export function validComparison(value: unknown) {
     !(value.command === undefined || text(value.command))
   )
     return false;
+  if (value.retried !== undefined && !isCount(value.retried)) return false;
   const data = value.summary;
   if (value.status !== "Complete") return data === undefined;
   if (

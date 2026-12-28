@@ -1,5 +1,6 @@
 import * as React from "react";
 import { calibrationChecks } from "./calibration.tsx";
+import { journeyChecks } from "./journeys.tsx";
 import { browserChecks, sourceChecks, storyChecks } from "./checks.tsx";
 import {
   Button,
@@ -95,7 +96,7 @@ export function Summary({ stale, ...props }: Inspect & { stale: boolean }) {
           ? "Results are out of date"
           : "Some results are out of date"
         : missing
-          ? "No browser results yet"
+          ? "No story scans yet"
           : "Some checks haven’t run",
       explanation: stale
         ? "Some results are from an earlier version. The summary only includes checks for this build."
@@ -133,6 +134,8 @@ export function Summary({ stale, ...props }: Inspect & { stale: boolean }) {
       ),
     });
   }
+  // A reuse suggestion must never displace stale or inconclusive scan results.
+  if (!stale) checks.push(...journeyChecks(data.comparison));
   const sorted = checks.sort((a, b) => priority[a.state] - priority[b.state]);
   const lead = sorted[0]?.state === "passed" ? undefined : sorted[0];
   const rest = lead ? sorted.slice(1) : sorted;

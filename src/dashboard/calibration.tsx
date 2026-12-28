@@ -14,7 +14,7 @@ import type { CalibrationHealth, CalibrationRow } from "../health/calibration.ts
 const names = {
   allowed: "Allowed",
   caught: "Caught",
-  masked: "Second cause confirmed",
+  masked: "Both caught",
   missed: "Missed",
   "false-alarm": "False alarm",
   "wrong-reason": "Wrong reason",
@@ -37,6 +37,21 @@ function issue({ results }: CalibrationRow) {
 
 export function calibrationChecks(props: Inspect): HealthCheck[] {
   const report = props.data.calibration;
+  if (report?.status === "Complete") {
+    const cases = report.controls.length + report.pairs.length;
+    return [
+      {
+        state: "passed",
+        title: "The verifier recognized all " + number(cases) + " calibration cases",
+        details: (
+          <p>
+            Every valid example passed and each planted defect produced the expected result. Open
+            All reports, then Test results and Calibration to inspect individual changes.
+          </p>
+        ),
+      },
+    ];
+  }
   if (!report || (report.status !== "Failed" && report.status !== "Incomplete")) return [];
   const failed = report.status === "Failed";
   return [
@@ -136,17 +151,16 @@ export function Calibration({
       {paired ? (
         <>
           <p>
-            We applied two independent changes to one story. A check can report only one cause at a
+            We applied two separate changes to one story. A check can report only one cause at a
             time.
           </p>
           {competing.length > 0 && (
             <p>
-              After we fixed the first reported cause, the other defect surfaced in{" "}
               <strong>
-                {number(replayed)} of {number(competing.length)}
+                {number(replayed)} / {number(competing.length)}
               </strong>{" "}
-              cases across all measured browsers. Each replay also checks the reverse edit order and
-              the original story.
+              competing pairs exposed the second defect after we fixed the first in every measured
+              browser. Each replay also checks the reverse edit order and the original story.
             </p>
           )}
           {excluded.overlap + excluded.structural > 0 && (

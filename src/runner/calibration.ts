@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { readHealthRevision } from "../health/builds.ts";
+import { waitForStory, confirmStory } from "./ready.ts";
 import { writeReport } from "./output.ts";
 import type { Page } from "playwright";
 import {
@@ -96,14 +97,8 @@ export async function runBrowserCalibration({
     ready:
       options.ready ??
       (async (page, _, storyId) => {
-        await page.waitForFunction((id) => window.__uiVerifier?.storyId === id, storyId, {
-          timeout: 24000,
-        });
-        const complete = await page.evaluate((id) => {
-          const bridge = window.__uiVerifier;
-          return bridge?.storyId === id && bridge.stage === "initial" && bridge.completed;
-        }, storyId);
-        if (!complete) throw new Error("The initial story did not complete successfully.");
+        await waitForStory(page, storyId, 24000);
+        await confirmStory(page, storyId, true);
       }),
     suites: Object.fromEntries(suites),
     selected: [...suites.keys()],
