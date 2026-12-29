@@ -55,6 +55,62 @@ Use `createRepairReview(baseline, plan, stopped)` from `@mcp-b/ui-verifier/repai
 
 The host supplies the protected revision, executes trusted checks and controls which edits are allowed. The reviewer closes on a changed revision, lost evidence, a missing negative control, an inconclusive result, a regression or an operator stop. Two stalled attempts or three unsuccessful attempts end the trial. An accepted result means the specified checks passed. It grants no authority to merge or publish.
 
+### Watch a repair get rejected
+
+Use the [Orders preview](https://github.com/WebMCP-org/ui-verifier/tree/main/tests/consumer/orders)
+from a successful **Verify** run containing `repair.ts`. Download the
+`ui-verifier-preview` artifact or use the `artifacts/` directory from the
+[packed consumer check](https://github.com/WebMCP-org/ui-verifier#working-on-the-verifier).
+The v0.19.1 release ZIP predates the exercise. Its verifier already supports it.
+
+From the extracted preview directory, keep `ui-verifier.tgz` beside `orders/`.
+
+```sh
+cd orders
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm exec playwright install chromium
+pnpm run build:react
+pnpm run repair
+```
+
+The exercise changes two Storybook arguments so the hidden field keeps the
+previous quantity on decrease and reset. The visible value still looks right.
+The [search](https://github.com/WebMCP-org/ui-verifier/blob/main/tests/consumer/orders/repair-search.ts)
+receives the damaged settings and observed disagreements. It can choose
+zero, the previous entry or the next count for one action per attempt.
+
+| Action sequence              | Displayed | Submitted | What the next trial changes      |
+| ---------------------------- | --------: | --------: | -------------------------------- |
+| Increase, decrease           |         0 |         1 | Write zero on decrease           |
+| Increase, reset              |         0 |         1 | Write zero on reset              |
+| Increase, increase, decrease |         1 |         0 | Write the next count on decrease |
+
+The first edit fits one example. The third example rules it out.
+Each trial opens the real React story in Chromium, replays every earlier
+counterexample, runs the addon and repeats two valid and two deliberately
+broken controls. The model and the component use the same reducer. The
+browser independently reads the visible quantity and the entries in
+`FormData`. A mismatch between the browser and the proposed witness stops the run.
+
+Try `pnpm run repair --fault reset` to introduce just one fault. With
+[Lean installed](proofs.md), use `pnpm run repair --prove`. The last
+certificate covers all traces through the measured six-state model
+with five actions per state. The browser evidence covers the executed
+sequences. Neither check searches arbitrary application code.
+
+Try `pnpm run repair --fault increment --fault decrement --fault reset` to
+see the reviewer refuse a regression. Correcting the increment exposes a
+failing check that had passed when the quantity never changed in the
+form data. The command exits with status 1. Open `1.json` for the reason
+and the evidence for that trial.
+
+Each run creates a new `results/repair-*` directory. Open `0.json` to inspect
+the baseline. Later files record the proposed arguments, controls and
+review decisions. Only an accepted run writes `accepted.json`. The example
+leaves the working tree's source files alone. To adapt the loop, replace
+the allowed edits and the browser observations with ones your product
+owns. Keep the policy, input identity and calibration outside the search.
+
 ### Static artifacts and service data
 
 ```sh

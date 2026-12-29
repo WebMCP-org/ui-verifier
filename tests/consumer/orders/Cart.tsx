@@ -1,34 +1,23 @@
 import * as React from "react";
+import { counter, type Writes } from "./counter.ts";
 
 /** Submit the visible order quantity through a hidden field. */
-export function Cart({
-  stale,
-}: {
-  /** Reproduce the stale form entry after resetting the visible count. */
-  stale: boolean;
-}) {
-  const [quantity, setQuantity] = React.useState(0);
-  const [entry, setEntry] = React.useState(0);
-  function change(next: number) {
-    const accepted = Math.min(2, Math.max(0, next));
-    setQuantity(accepted);
-    setEntry(accepted);
-  }
+export function Cart(writes: Writes) {
+  const [{ quantity, stored }, dispatch] = React.useReducer(counter(writes), {
+    quantity: 0,
+    stored: 0,
+    disabled: false,
+  });
   return (
-    <form
-      onReset={() => {
-        setQuantity(0);
-        if (!stale) setEntry(0);
-      }}
-    >
+    <form onReset={() => dispatch("reset")}>
       <fieldset>
         <legend>Items</legend>
-        <button type="button" id="decrease" onClick={() => change(quantity - 1)}>
+        <button type="button" id="decrease" onClick={() => dispatch("decrement")}>
           Decrease
         </button>
         <input type="text" aria-label="Quantity" size={3} value={quantity} readOnly />
-        <input type="hidden" name="quantity" value={entry} />
-        <button type="button" id="increase" onClick={() => change(quantity + 1)}>
+        <input type="hidden" name="quantity" value={stored} />
+        <button type="button" id="increase" onClick={() => dispatch("increment")}>
           Increase
         </button>
       </fieldset>

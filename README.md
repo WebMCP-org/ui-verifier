@@ -62,6 +62,8 @@ With Lean 4.37.1 installed, [run `pnpm run prove`](https://github.com/WebMCP-org
 
 Run `pnpm run dev:native` for the [custom element version](http://localhost:6007/?path=/story/order--original&addonPanel=mcp-b%2Fui-verifier%2Fpanel). If a port is busy, [choose another port](https://github.com/WebMCP-org/ui-verifier/blob/main/examples/README.md#open-storybook) and use the URL Storybook prints.
 
+**[Watch a repair get rejected](docs/evidence.md#watch-a-repair-get-rejected).** In the current CI preview, a small search tries to fix two broken form updates. Its first edit works for 1 → 0 and fails for 2 → 1. Inspect the counterexample, the corrected settings and the optional Lean certificates.
+
 ## Add it to your project
 
 Follow the [integration guide](docs/integration.md) to install the verified tarball, register the addon and exercise a working and broken invoice approval. It includes a CI command, expected results and how to adapt the check to your own story.

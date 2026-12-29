@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
   cpSync,
+  existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -275,9 +276,21 @@ function verifyOrders(archive) {
     run(consumer, "pnpm", ["run", "build:" + renderer]);
     if (renderer === "react") {
       const proof = process.env.UI_VERIFIER_TEST_LEAN === "1" ? ["--prove"] : [];
-      for (const script of ["study.ts", "submission.mjs"]) {
+      for (const script of ["study.ts", "submission.mjs", "repair.ts"]) {
         console.log(run(consumer, "node", [script, ...proof]).trim());
       }
+      const refused = run(
+        consumer,
+        "node",
+        ["repair.ts", "--fault", "increment", "--fault", "decrement", "--fault", "reset"],
+        1,
+      );
+      const folder = /^Evidence in (results\/repair-\w+)$/m.exec(refused)?.[1];
+      assert.ok(folder, refused);
+      const trial = JSON.parse(readFileSync(join(consumer, folder, "1.json"), "utf8"));
+      assert.equal(trial.decision, "rejected");
+      assert.match(trial.reason, /previously passing observation regressed/);
+      assert.equal(existsSync(join(consumer, folder, "accepted.json")), false);
     }
     const dir = "build-" + renderer;
     console.log(run(consumer, "node", ["check-health.mjs", dir, renderer]).trim());

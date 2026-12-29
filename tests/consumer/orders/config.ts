@@ -19,6 +19,7 @@ export function orderHealth(native: boolean) {
     tokens,
     source("order.css"),
     source("scenarios.ts"),
+    source("counter.ts"),
     ...(native ? [source("native.stories.ts")] : [source("react.stories.tsx"), source("Cart.tsx")]),
   ];
   const checkout = native && {
