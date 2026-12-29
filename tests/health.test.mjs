@@ -646,6 +646,40 @@ void test("Story Controls count explicit controls after overrides and separate f
   );
 });
 
+void test("typed stories keep their factory, controls and inherited interactions", () => {
+  const sample = file(
+    "cart",
+    "Meter.stories.tsx",
+    `
+    const meta = preview.type<{args: {value: number}}>().meta({ title: "Meter" });
+    export const Default = meta.story();
+    export const Custom = meta.type<{args: {count: number}}>().story({
+      argTypes: {count: {control: "number"}}, play: async () => { expect(true) }
+    });
+    export const Narrow = meta.story({ ...Custom.input, name: "Phone" });
+    export const Other = unrelated.type<number>().story({});
+    export const Helper = meta.build().story({});
+    export const Dynamic = meta.type(config).story({});
+  `,
+  );
+  const inventory = storyInventory([sample]);
+  assert.deepEqual(inventory.unsupported, []);
+  assert.deepEqual(
+    inventory.stories.map(({ id, name, play, assertion, controls }) => [
+      id,
+      name,
+      play,
+      assertion,
+      controls?.names,
+    ]),
+    [
+      ["meter--default", "Default", false, false, undefined],
+      ["meter--custom", "Custom", true, true, ["count"]],
+      ["meter--narrow", "Phone", true, true, ["count"]],
+    ],
+  );
+});
+
 void test("factory stories use meta defaults, explicit IDs and spread input, ignoring helper exports", () => {
   const storyFile = file(
     "cart",

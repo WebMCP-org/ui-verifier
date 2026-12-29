@@ -17,16 +17,17 @@ import type { UserConfig } from "vite";
 function viteFinal(config: UserConfig): UserConfig {
   const health = healthPlugin(() => {
     const paths = ["src/Order.stories.ts", "src/tokens.css", "src/order.css", "src/Order.tsx"];
+    const isStory = (path: string) => /\.stories\.[cm]?[jt]sx?$/.test(path);
     return collectHealth({
       books: ["shop"],
       files: paths.map((path) => ({ path, owner: "checkout", text: readFileSync(path, "utf8") })),
-      storyBook: (file) => (file.path.includes(".stories.") ? "shop" : undefined),
+      storyBook: (file) => (isStory(file.path) ? "shop" : undefined),
       styles: {
         tokenPrefix: "--orders-",
         role: (file) =>
           file.path.endsWith("tokens.css")
             ? "tokens"
-            : !file.path.includes(".stories.")
+            : !isStory(file.path)
               ? "component"
               : undefined,
       },
@@ -62,6 +63,8 @@ import "@mcp-b/ui-verifier/storybook/health.css";
 
 <HealthDashboard options={{ books: { shop: "Orders" } }} book="shop" />
 ```
+
+Match the files selected by your Storybook config. A CSS module such as `Order.stories.module.css` belongs in the style scan. Counting it as a story file would mark the inventory incomplete. After a static build, compare the story IDs with the entries of type `story` in `index.json`. The reader supports both `meta.story(...)` and `meta.type<...>().story(...)`.
 
 The page links findings back to stories and source paths. If a refresh fails, the JSON download still contains the last report shown on the page. Duplicate story bodies, repeated rules, local custom properties and tokens with no reachable use in the supplied files are review leads. Consumers outside those files can still use the tokens. A source inventory alone supplies no browser passes. To include runs, pass a browser plan and evidence paths to `collectHealth`. Include build configuration and dependencies in `sourceRevision(files, extra)` when they affect the output.
 
