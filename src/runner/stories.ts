@@ -1,11 +1,11 @@
-import { readStoryIndex, storyIds } from "../storybook/story-index.ts";
+import { selectStories, storyResults, type StorySelection } from "./scan.ts";
 import { viewportDigest, treeDigest } from "./fingerprints.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { chromium } from "playwright";
 import { isPreviewRequest, serveStorybook, verifyStory, unavailable } from "./preview-server.ts";
-import { report, exitCode, diagnostic, type Report } from "../policy/report.ts";
+import { report, diagnostic, type Report } from "../policy/report.ts";
 import { expiryWarnings } from "../policy/exceptions.ts";
 import { engineVersion, type Policy } from "../policy/resolve.ts";
 
@@ -46,54 +46,25 @@ export function checkCoverage(build: BuildManifest, ids: string[]) {
   );
 }
 
-function integer(input: number, max: number) {
-  const n = Number(input);
-  if (!Number.isInteger(n) || n < 1 || n > max)
-    throw new Error(`Expected an integer from 1 to ${max}.`);
-  return n;
-}
-
-export interface ScanOptions {
-  theme?: string;
+export interface ScanOptions extends StorySelection {
   motion?: string;
   forcedColors?: boolean;
   initial?: boolean;
-  story?: readonly string[];
-  filter?: string;
-  width?: number;
-  height?: number;
-  workers?: number;
-  timeout?: number;
   fingerprint?: boolean;
-  sandboxAssets?: readonly string[];
-  stop?: () => boolean;
 }
 
 /** Scan a static Storybook in Chromium using one isolated page per story.
  * CLI and API callers receive the same machine-readable report. */
 export async function scanStories(dir: string, values: ScanOptions = {}) {
-  const { theme = "dark", motion = "reduce" } = values;
+  const { motion = "reduce" } = values;
   if (motion !== "reduce" && motion !== "no-preference")
     throw new Error("Choose --motion reduce or no-preference.");
-  if (theme !== "dark" && theme !== "light") throw new Error("Choose --theme light or dark.");
-  const viewport = {
-    width: integer(values.width ?? 320, 8192),
-    height: integer(values.height ?? 780, 8192),
-  };
-  const workers = integer(values.workers ?? 4, 16);
-  const timeout = integer(values.timeout ?? 15000, 120000);
-  const root = resolve(dir);
-  const ids = storyIds(readStoryIndex(root));
-  if (values.story?.length && values.filter) throw new Error("Choose --story or --filter.");
-  const selected = values.story?.length
-    ? [...new Set(values.story)].sort()
-    : ids.filter((id) => !values.filter || id.includes(values.filter));
+  const { theme, viewport, workers, timeout, root, ids, selected } = selectStories(dir, values);
   const configPath = resolve(root, "ui-verifier.json");
   const build: BuildManifest | undefined = existsSync(configPath)
     ? JSON.parse(readFileSync(configPath, "utf8"))
     : undefined;
   const coverage = build && checkCoverage(build, ids);
-  if (!selected.length) throw new Error("No stories matched the requested targets.");
   const reports: Report[] = [];
   const server = await serveStorybook(root, { sandboxAssets: values.sandboxAssets });
   try {
@@ -164,22 +135,7 @@ export async function scanStories(dir: string, values: ScanOptions = {}) {
   } finally {
     await server.close();
   }
-  const findings = [...(coverage?.findings ?? []), ...reports.flatMap((run) => run.findings)];
-  const code = exitCode(findings);
-  const counts = Object.fromEntries(
-    ["pass", "fail", "unknown", "error", "not_applicable"].map((key) => [
-      key,
-      findings.filter((f) => f.outcome === key).length,
-    ]),
-  );
-  return {
-    schemaVersion: 1 as const,
-    exitCode: code,
-    counts,
-    coverage,
-    elements: build?.elements,
-    reports,
-  };
+  return storyResults(reports, coverage, build?.elements);
 }
 
 export async function stories(dir: string, args: string[]) {

@@ -49,6 +49,40 @@ const groups = shardSuites(names, 2, (name) => milliseconds[name] ?? 1000);
 
 Pass one group as `selected` to `runBrowserMatrix`. Use distinct output files and include them all in [the health report](health.md). The splitter places the longest remaining suite with the least loaded group. Ties use the suite name, so registration order cannot change which worker owns a test. Estimates must be finite and nonnegative. Call the splitter separately for browsers with different performance profiles.
 
+### Check focus after a key press
+
+A **Next** button may disable itself at the last step. A clean screenshot and an accessible name tell you little about where the keyboard went. Try one story in a **trusted, disposable static build** with local fixtures. The command activates real controls. It runs in a fresh Chromium context per press, blocks service workers and WebSockets, and restricts browser requests to the local preview.
+
+```sh
+pnpm exec verify-ui focus storybook-static --story order--repaired
+pnpm exec verify-ui focus storybook-static --sample --workers 6 --json > focus.json
+pnpm exec verify-ui focus storybook-static --story order--repaired --control 2
+```
+
+**AX07** focuses each eligible control, sends Enter, and checks the settled destination through open shadow roots. A drop to the document body, a hidden subtree or a disabled element fails. Moving to a visible heading or the next editor is fine. For a newly opened dialog, menu, popup listbox or popover, Escape must close it and restore focus. A frame change, an empty focused menu, an ambiguous popup or a missing opener can require review. See [keyboard focus persistence](https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/#discernibleandpredictablekeyboardfocus) and [dialog return targets](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/).
+
+- Some controls fire a click just from [receiving focus](https://www.w3.org/WAI/WCAG22/Understanding/on-focus.html). If AX07 observes a click on the target during focus, it skips the key to avoid repeating the action. Lost focus still fails. Otherwise the result needs review. The witness records `clickBeforeKey` and the focus destination.
+- Discovery covers visible, enabled tab stops such as buttons, summaries, tabs, menu items, tree items, comboboxes and popup triggers. Use `--selector 'button.next'` to choose candidates. Ordinary links and text fields are outside the default list. A pass covers focus persistence only. Test Tab order, action effects and keyboard reachability separately.
+- The default is the initial frame, dark theme, 320 × 780. Discovery allows a paint for mount effects. For an asynchronous initial state, wait for it in a [play function](https://storybook.js.org/docs/writing-stories/play-function) and use `--played` with the addon. A failed Storybook reporter stops the replay before activation. Use `--key Space` for a Space action or `--no-escape` for a specific story that requires an explicit decision. The first sample is after 250 ms. A lost destination or a closing popup gets up to one second in total to settle. Set `--settle-ms` for a slower transition.
+- `--sample` keeps the first matching control per Storybook title in story ID order. It compares tag, type, role, popup state and label or text, falling back to position. Different actions can look identical. Omit sampling for exhaustive coverage of discovered controls. Reproduce a finding using the same viewport, theme, selector and **one-based** control position, without sampling.
+- If a date or clock in a control's label changes between mounts, use `--fixed-time 2026-06-01T12:00:00Z` or `fixedTime: new Date("2026-06-01T12:00:00Z")` in Node. The [Playwright clock](https://playwright.dev/docs/clock) fixes the page's wall time while timers run. The report records the instant. Leave it unset for interactions that rely on elapsed wall time.
+- A [tooltip](https://www.w3.org/WAI/ARIA/apg/patterns/tooltip/) on the focused control inside a popup can take the first Escape. AX07 sends a second Escape only when the associated tooltip disappeared, the original popup stayed open and the same control kept focus. Both key presses appear in the report. An ignored Escape still fails.
+- To save results for Health, use `--book shop --json > focus.json` with your book ID. The runner checks the static build's story IDs against `health.json` and records the book and revision. Leave off `--book` on Storybooks without Health.
+- The report counts checked and skipped controls separately. A required failure exits 1, inconclusive evidence exits 2 and a runner or story error exits 3. An entirely empty selection of controls is inconclusive. Findings include the story ID and position. Labels, selectors, URLs and page content stay out of the evidence.
+
+When your workflow replaces the opener, pass the [intended return control](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/#keyboard-interaction) in a Playwright suite. This also works with your own fixtures and browser context. A custom `settle(key)` callback can wait for an application signal after each key.
+
+```js
+import { checkPressFocus } from "@mcp-b/ui-verifier/runner/keyboard";
+
+const result = await checkPressFocus(page.getByRole("button", { name: "Add row" }), {
+  returnTo: page.getByRole("button", { name: "Edit new row" }),
+});
+if (result.outcome !== "pass") throw new Error(result.summary);
+```
+
+Call `scanFocus("storybook-static", { story: ["order--repaired"], control: 2 })` from the same module to get the CLI reports in Node. This audit is opt-in. The standard `stories` command never presses every control.
+
 ### Check a required control before input
 
 An automated tap can scroll a clipped control into view. In a Playwright suite, sample its position first. This also works on a page without the addon.

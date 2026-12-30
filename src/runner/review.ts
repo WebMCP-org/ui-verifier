@@ -1,3 +1,4 @@
+import { bootstrapStacks, isBootstrapError } from "./worker-block.ts";
 import { parseStoryIndex } from "../storybook/story-index.ts";
 import { readHealthRevision } from "../health/builds.ts";
 import { isPreviewRequest, serveStorybook, type PreviewOptions } from "./preview-server.ts";
@@ -34,29 +35,6 @@ export type ReviewedStory = { id: string; errors: StartupError[] } & (
   | { status: "rendered"; observation: RenderedReview }
   | { status: "skipped"; reason: string }
 );
-
-// Playwright's worker-blocking script can raise an exception before an
-// opaque iframe runs any application code. Compare against a frame with
-// no scripts rather than guessing from a localized error message.
-async function bootstrapStacks(browser: Browser, url: URL, timeout: number) {
-  const page = await browser.newPage({ serviceWorkers: "block" });
-  const stacks = new Set<string>();
-  try {
-    page.on("pageerror", (error) => {
-      if (error.name === "SecurityError" && error.stack?.includes("\n")) stacks.add(error.stack);
-    });
-    await page.route("**/*", (route) =>
-      route.fulfill({
-        contentType: "text/html",
-        body: '<!doctype html><iframe sandbox="allow-scripts" srcdoc="<p>Preview</p>"></iframe>',
-      }),
-    );
-    await page.goto(url.href, { timeout });
-    return stacks;
-  } finally {
-    await page.close();
-  }
-}
 
 function firstLine(message: string, limit: number) {
   const end = message.indexOf("\n");
@@ -117,8 +95,7 @@ export async function reviewStories({
     const errors: StartupError[] = [];
     page.on("pageerror", (e) => {
       const current: StartupError = {
-        source:
-          e.name === "SecurityError" && e.stack && bootstrap.has(e.stack) ? "bootstrap" : "page",
+        source: isBootstrapError(e, bootstrap) ? "bootstrap" : "page",
         message: firstLine(e.message, 200),
       };
       if (!errors.some((v) => v.message === current.message && v.source === current.source))

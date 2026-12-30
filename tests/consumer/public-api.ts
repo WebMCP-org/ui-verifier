@@ -1,3 +1,4 @@
+import { checkPressFocus, scanFocus, type FocusOptions } from "@mcp-b/ui-verifier/runner/keyboard";
 import { attributeScenario, runBrowserCalibration } from "@mcp-b/ui-verifier/runner/calibration";
 import { compareStorybook } from "@mcp-b/ui-verifier/runner/comparison";
 import { planPairs, calibratePairs } from "@mcp-b/ui-verifier/calibration/pairs";
@@ -71,6 +72,14 @@ contrastRatios([{ foreground: "#111", backgrounds: ["#fff", "rgb(0 0 0 / 10%)"] 
 sourceStoryDocs({ packageName: "shop", subpaths: ["controls/"] });
 const suites: BrowserSuite[] = [];
 export const consumer = {
+  checkPressFocus,
+  scanFocus,
+  focus: {
+    story: ["order--repaired"],
+    control: 1,
+    key: "Enter",
+    fixedTime: new Date(0),
+  } satisfies FocusOptions,
   attributeScenario,
   runBrowserCalibration,
   compareStorybook,

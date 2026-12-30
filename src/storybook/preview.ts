@@ -21,13 +21,19 @@ import { checkShadow } from "../browser/shadow.ts";
 import { checkElements } from "../browser/elements.ts";
 import { replayQuantity } from "../behavior/quantity.ts";
 import { quantityDriver } from "../behavior/quantity-dom.ts";
-import { completionEvidence, interactionFailure, type Completion } from "./completion.ts";
+import {
+  completionEvidence,
+  completionStatus,
+  interactionFailure,
+  type Completion,
+} from "./completion.ts";
 import { events, type Ready } from "./channel.ts";
 
 type Stage = "initial" | "rendered" | "played" | "failed";
 interface Bridge extends Ready {
   stage: Stage;
   completed: boolean;
+  failedReporter?: "a11y" | "other";
   verify(runId: string): Promise<Report>;
 }
 
@@ -132,8 +138,7 @@ function ready(storyId: string, stage: Stage, completion: Finding[]) {
       if (pending?.controller === controller) pending = undefined;
     }
   }
-  const completed = completion.some((item) => item.ruleId === "story" && item.outcome === "pass");
-  window.__uiVerifier = { ...key, stage, completed, verify };
+  window.__uiVerifier = { ...key, stage, ...completionStatus(completion), verify };
   channel.emit(events.ready, key);
 }
 

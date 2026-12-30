@@ -10,7 +10,7 @@ import { sameViewport } from "../src/health/scorecard.ts";
 import { readEvidence } from "../src/health/evidence.ts";
 import { collectHealth, sourceRevision } from "../src/health/report.ts";
 import { hasCollections } from "../src/dashboard/snapshot.ts";
-import { updateHealthBuilds } from "../src/health/builds.ts";
+import { readHealthRevision, updateHealthBuilds } from "../src/health/builds.ts";
 
 const plan = {
   engines: { chromium: "Chromium", firefox: "Firefox", webkit: "WebKit" },
@@ -854,6 +854,9 @@ void test("refreshing two static sites never attaches results to a stale or inco
   assert.deepEqual(load(dirs.cart), valid);
   write(dirs.shop, "index", index);
   updateHealthBuilds(data, dirs);
+  assert.equal(readHealthRevision(dirs.shop, "shop"), data.revision);
+  assert.throws(() => readHealthRevision(dirs.shop, "unknown"), /inventory/);
+  assert.throws(() => readHealthRevision(dirs.shop, " "), /book/);
   for (const dir of Object.values(dirs)) assert.equal(load(dir).inventory.stories.length, 2);
 });
 

@@ -220,6 +220,7 @@ function verifyOrders(archive) {
   install(consumer);
   copyCheck(consumer, "public-api.ts");
   for (const name of [
+    "activation",
     "calibration",
     "comparison",
     "components",
