@@ -28,21 +28,30 @@ node scripts/release-notes.mjs > "$RUNNER_TEMP/notes.md"
 target=$(gh api "repos/$repo/git/matching-refs/tags/$tag" --jq ".[] | select(.ref == \"refs/tags/$tag\") | .object.sha")
 [[ -z $target || $target == "$sha" ]] || { echo "$tag points to another commit" >&2; exit 1; }
 
-fetch_package() {
-  curl --silent --show-error --retry 3 --output "$RUNNER_TEMP/registry.tgz" --write-out '%{http_code}' "$url"
+registry_status() {
+  curl --silent --show-error --retry 3 --max-time 30 --output "$2" --write-out '%{http_code}' "$1"
 }
 
-status=$(fetch_package)
+archive="$RUNNER_TEMP/registry.tgz"
+status=$(registry_status "$url" "$archive")
 if [[ $status == 404 ]]; then
-  env -u GH_TOKEN npm publish "$dir/ui-verifier.tgz" --access public --registry="$registry/" --ignore-scripts --provenance
-  for delay in 1 2 4 8 16 32; do
-    sleep "$delay"
-    status=$(fetch_package)
+  # A version can be indexed while its download is still unavailable. The
+  # first 0.21.0 publish took several minutes to reach the public registry.
+  metadata=$(registry_status "$registry/@mcp-b%2fui-verifier/$version" /dev/null)
+  case "$metadata" in
+    200) echo "npm already lists $version. Waiting for the archive." ;;
+    404) env -u GH_TOKEN npm publish "$dir/ui-verifier.tgz" --access public --registry="$registry/" --ignore-scripts --provenance ;;
+    *) echo "npm metadata returned HTTP $metadata for $version" >&2; exit 1 ;;
+  esac
+  for attempt in {1..40}; do
+    echo "Waiting for the public $version tarball ($attempt/40)"
+    sleep 15
+    status=$(registry_status "$url" "$archive")
     [[ $status == 404 ]] || break
   done
 fi
 [[ $status == 200 ]] || { echo "npm returned HTTP $status for $version" >&2; exit 1; }
-cmp "$dir/ui-verifier.tgz" "$RUNNER_TEMP/registry.tgz" ||
+cmp "$dir/ui-verifier.tgz" "$archive" ||
   { echo "The registry tarball differs from Verify. Stop and investigate." >&2; exit 1; }
 
 if [[ -z $target ]]; then
