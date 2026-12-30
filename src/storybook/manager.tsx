@@ -1,5 +1,5 @@
 import * as React from "react";
-import { addons, types, useStorybookState } from "storybook/manager-api";
+import { addons, types, useStorybookApi, useStorybookState } from "storybook/manager-api";
 import { AddonPanel, Button } from "storybook/internal/components";
 import { styled } from "storybook/theming/emotion";
 import { diagnostic, type Report } from "../policy/report.ts";
@@ -64,8 +64,17 @@ function exportJSON(run: Report) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function Panel({ storyId }: { storyId: string }) {
-  const { report: run, message, replay, checking, cancel, notify } = useVerification(storyId);
+function Panel({ storyId, refId }: { storyId: string; refId?: string }) {
+  const api = useStorybookApi();
+  const { previewHref } = api.getStoryHrefs(storyId, { refId });
+  const {
+    report: run,
+    message,
+    replay,
+    checking,
+    cancel,
+    notify,
+  } = useVerification(storyId, refId);
   async function copy(result: Report) {
     try {
       const problems = result.findings.filter((item) =>
@@ -83,11 +92,7 @@ function Panel({ storyId }: { storyId: string }) {
   return (
     <PanelBody aria-label="UI Verifier">
       <header>
-        <a
-          href={"./iframe.html?viewMode=story&id=" + encodeURIComponent(storyId)}
-          target="_blank"
-          rel="noreferrer"
-        >
+        <a href={previewHref} target="_blank" rel="noreferrer">
           {storyId}
         </a>
         <nav aria-label="Verification actions">
@@ -109,8 +114,9 @@ function Panel({ storyId }: { storyId: string }) {
 }
 
 function SelectedStory() {
-  const { storyId } = useStorybookState();
-  return storyId ? <Panel key={storyId} storyId={storyId} /> : null;
+  const { storyId, refId, refs } = useStorybookState();
+  if (!storyId || (refId && !refs[refId])) return null;
+  return <Panel key={JSON.stringify([refId, storyId])} storyId={storyId} refId={refId} />;
 }
 
 addons.register("mcp-b/ui-verifier", () => {
