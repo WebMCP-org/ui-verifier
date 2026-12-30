@@ -7,7 +7,7 @@ export interface ShadowTarget {
   host: string;
   /** Named slots promised for this specific story variant. */
   slots?: string[];
-  /** An isolated synchronous click expected to dispatch a public event from inside the root. */
+  /** An inner click expected to dispatch a public event on the host or in its root. */
   event?: { trigger: string; name: string };
 }
 
@@ -83,15 +83,21 @@ export async function checkShadow(
       missing("EV01", "Provide one visible enabled trigger in an open root and a declared event.");
       return findings;
     }
-    let inner: Event | undefined;
+    const inner: Event[] = [];
+    const direct: Event[] = [];
     const outer = new Set<Event>();
     const onInner = (event: Event) => {
-      inner = event;
+      inner.push(event);
+    };
+    const onHost = (event: Event) => {
+      // A composed inner event is retargeted to the host outside its root.
+      if (event.composedPath()[0] === host) direct.push(event);
     };
     const onOuter = (event: Event) => {
       if (event.composedPath().includes(host)) outer.add(event);
     };
     root.addEventListener(name, onInner, true);
+    host.addEventListener(name, onHost, true);
     canvas.addEventListener(name, onOuter);
     try {
       signal.throwIfAborted();
@@ -99,36 +105,49 @@ export async function checkShadow(
       await painted(signal);
     } finally {
       root.removeEventListener(name, onInner, true);
+      host.removeEventListener(name, onHost, true);
       canvas.removeEventListener(name, onOuter);
     }
-    if (!inner) {
+    // A host may translate a private inner event into a public one. Two
+    // separate deliveries to the canvas would make the observation ambiguous.
+    const events = direct.length ? [...direct, ...inner.filter((e) => outer.has(e))] : inner;
+    const [event] = events;
+    if (!event || events.length !== 1) {
       missing(
         "EV01",
-        "The trigger produced no observable inner event. Check reachability and the event name.",
+        event
+          ? "Isolate a single public dispatch for this trigger."
+          : "No event was observed on the host or inside its root. Check the trigger and event name.",
       );
       return findings;
     }
+    // The canvas queried this host in its own tree. A direct dispatch can
+    // arrive without composed, even if the handler then removes the host.
+    const crossesRoot = !direct.length;
     const flags = {
-      bubbles: inner.bubbles,
-      composed: inner.composed,
-      reachedAncestor: outer.has(inner),
+      origin: direct.length ? "host" : "shadow",
+      bubbles: event.bubbles,
+      composed: event.composed,
+      reachedAncestor: outer.has(event),
     };
-    const ok = flags.bubbles && flags.composed && flags.reachedAncestor;
+    const ok = flags.bubbles && (!crossesRoot || flags.composed) && flags.reachedAncestor;
     findings.push({
       ...base,
       ruleId: "EV01",
       outcome: ok ? "pass" : "fail",
-      scope: "one synchronous public event from an open shadow root",
-      steps: ["Activate " + trigger, "Observe " + name + " inside the root and at the canvas"],
+      scope: "one public event from the host or its open shadow root",
+      steps: ["Activate " + trigger, "Observe " + name + " at its origin and the canvas"],
       summary: ok
         ? "The public event reached its ancestor."
-        : "The inner event failed its public propagation contract.",
-      expected: "Bubbling, composed and received outside the host",
+        : "The public event failed its propagation contract.",
+      expected: crossesRoot
+        ? "Bubbling, composed and received at the canvas"
+        : "Bubbling from the host and received at the canvas",
       observed: JSON.stringify(flags),
       assumptions: [
         "One declared event per action. Payload shape and asynchronous dispatch are outside this check.",
       ],
-      ...(!ok && { witness: { name, ...flags } }),
+      witness: { name, ...flags },
     });
   }
   return findings;

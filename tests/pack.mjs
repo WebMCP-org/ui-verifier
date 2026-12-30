@@ -222,6 +222,7 @@ function verifyOrders(archive) {
   for (const name of [
     "calibration",
     "comparison",
+    "components",
     "form-owners",
     "health",
     "matrix",

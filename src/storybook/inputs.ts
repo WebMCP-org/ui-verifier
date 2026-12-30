@@ -12,7 +12,9 @@ import { checkJsxComposition, type JsxComposition } from "../composition/jsx.ts"
 import type { Preset, Policy } from "../policy/resolve.ts";
 import type { Finding } from "../policy/report.ts";
 import { recommended } from "../policy/recommended.ts";
-import { readManifests, type ElementContract } from "../markup/manifest.ts";
+import { isRecord, isStringList } from "../json.ts";
+import type { BrowserElementContract } from "../browser/elements.ts";
+import { readManifests } from "../markup/manifest.ts";
 import { checkQuantityModel, type Transition } from "../behavior/quantity.ts";
 import type { QuantityTarget } from "../behavior/quantity-dom.ts";
 
@@ -35,12 +37,14 @@ export interface Target {
 
 export interface Options {
   manifests?: string[];
+  /** Manifest attributes that must use attributeChangedCallback, by tag. */
+  requiredObservedAttributes?: Record<string, readonly string[]>;
   preset?: Preset;
   targets?: Record<string, Target>;
 }
 
 export interface Inputs {
-  contracts: ElementContract[];
+  contracts: BrowserElementContract[];
   evidence: Finding[];
   revision: string;
   defaults: { policy: Policy; revision: string };
@@ -62,7 +66,7 @@ export interface Inputs {
 
 /** Only the findings and reviewable policy cross into the preview, never the input module or its source. */
 export function collect(
-  { preset = recommended, targets = {}, manifests = [] }: Options,
+  { preset = recommended, targets = {}, manifests = [], requiredObservedAttributes = {} }: Options,
   root: string,
   watch: (path: string) => void,
 ): Inputs {
@@ -86,7 +90,7 @@ export function collect(
       return [];
     }
   });
-  let contracts: ElementContract[] = [];
+  let contracts: BrowserElementContract[] = [];
   try {
     contracts = readManifests(documents);
   } catch {
@@ -99,6 +103,23 @@ export function collect(
       summary: "The configured manifests could not be linked.",
       reason: "Check schema, duplicate declarations and superclass references.",
     });
+  }
+  if (!isRecord(requiredObservedAttributes))
+    throw new Error("Group requiredObservedAttributes by tag.");
+  for (const [tag, names] of Object.entries(requiredObservedAttributes)) {
+    const contract = contracts.find((entry) => entry.tag === tag);
+    // A missing or invalid manifest already has its own actionable finding.
+    if (!contract && missing.length) continue;
+    if (
+      !contract ||
+      !isStringList(names) ||
+      new Set(names).size !== names.length ||
+      names.some((name) => !contract.attributes.includes(name))
+    )
+      throw new Error(
+        "Specify distinct manifest attributes for " + tag + " in requiredObservedAttributes.",
+      );
+    contract.requiredObservedAttributes = names;
   }
   const inputs: Inputs = {
     defaults: policyInput(preset),

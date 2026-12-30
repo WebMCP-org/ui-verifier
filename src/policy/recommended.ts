@@ -153,14 +153,17 @@ export const recommended: Preset = {
       "A single edit emits each declared event stream in order.",
       "Publish input before change in each channel and keep programmatic updates silent.",
     ),
-    rule(
-      "EV01",
-      "Design system",
-      "manifest",
-      "component",
-      "A declared public shadow event bubbles across the host.",
-      "Dispatch the declared event with bubbles and composed on the inner control.",
-    ),
+    {
+      ...rule(
+        "EV01",
+        "Design system",
+        "manifest",
+        "component",
+        "The declared event bubbles to the canvas from its host or inner control.",
+        "Allow bubbling and propagation. Set composed when dispatching across a shadow boundary.",
+      ),
+      version: "2.0.0",
+    },
     rule(
       "HTML01",
       "Design system",
@@ -201,14 +204,17 @@ export const recommended: Preset = {
       "Each rendered custom element from the manifest is defined by the observation point.",
       "Import the element's registration in the consuming entrypoint or wait for its loader in play.",
     ),
-    rule(
-      "CE01",
-      "Design system",
-      "manifest",
-      "component",
-      "Declared reactive HTML attributes are observed.",
-      "Align attribute mappings with the public manifest.",
-    ),
+    {
+      ...rule(
+        "CE01",
+        "Design system",
+        "manifest",
+        "component",
+        "The element declares callbacks for the checked HTML attributes.",
+        "Check attributeChangedCallback and observedAttributes. Test CSS changes separately.",
+      ),
+      version: "2.0.0",
+    },
     rule(
       "SH01",
       "Design system",

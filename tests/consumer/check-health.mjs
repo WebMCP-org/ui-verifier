@@ -1,3 +1,4 @@
+import { checkComponents } from "./check-components.mjs";
 import { checkPanel } from "./check-panel.mjs";
 import { checkSavedPage } from "./check-saved.mjs";
 import { readFileSync } from "node:fs";
@@ -82,6 +83,7 @@ try {
     page.on("pageerror", (err) => errors.push(err.message));
     if (native) {
       await checkStartup(browser);
+      await checkComponents(browser);
       await checkRuntime(page);
     }
     const json = async (path) => (await page.request.get(server.base + path)).json();
