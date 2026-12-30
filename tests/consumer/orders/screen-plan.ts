@@ -32,11 +32,44 @@ export const reopen = {
   ],
 } as const satisfies ScreenStep;
 
+// Hold the last request open, then release it before either older reply.
+// Require exactly one invoice output in the summary at each boundary.
+export const invoiceSummary = {
+  id: "order/summary",
+  version: "1",
+  parts: [
+    { part: "order" },
+    { part: "summary", owner: "order" },
+    { part: "shipping", owner: "summary" },
+    { part: "loading", owner: "summary", when: { pending: true } },
+    { part: "total", owner: "summary", when: { pending: false } },
+  ],
+  selectors: {
+    order: "main.dispatch",
+    summary: "dl",
+    shipping: 'output[aria-label="Shipping"]',
+    loading: 'output[aria-label="Invoice total"][aria-busy="true"]',
+    total: 'output[aria-label="Invoice total"]:not([aria-busy="true"])',
+  },
+};
+
+export const waiting = {
+  kind: "composition",
+  name: "Keep the loading invoice in the order summary",
+  contract: { ...invoiceSummary, facts: { pending: true } },
+} as const satisfies ScreenStep;
+
+export const settled = {
+  kind: "composition",
+  name: "Replace the loading invoice with one total in the summary",
+  contract: { ...invoiceSummary, facts: { pending: false } },
+} as const satisfies ScreenStep;
+
 const screen = [openOrder, updateTotal, approve] satisfies ScreenStep[];
 
 export const targets = {
   "order--original": { screen },
   "order--late-display": { screen },
   "order--repaired": { screen },
-  "order--return-visit": { screen: [reopen] },
+  "order--return-visit": { screen: [reopen, waiting, settled] },
 };

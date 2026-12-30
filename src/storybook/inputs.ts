@@ -1,4 +1,4 @@
-import { validateScreen, type ScreenStep } from "./screen.ts";
+import { validateScreen, type ConfiguredStep, type ScreenStep } from "./screen.ts";
 import type { RenderedComposition } from "../composition/dom.ts";
 import { type CommitTarget, validateCommits } from "../behavior/commits.ts";
 import type { SearchTarget } from "../behavior/search-dom.ts";
@@ -56,7 +56,7 @@ export interface Inputs {
       action?: ActionTarget;
       search?: SearchTarget;
       commits?: CommitTarget;
-      screen?: readonly ScreenStep[];
+      screen?: readonly ConfiguredStep[];
       shadow?: ShadowTarget;
       renderedComposition?: RenderedComposition[];
       quantity?: QuantityTarget;
@@ -224,7 +224,11 @@ export function collect(
     inputs.targets[storyId] = {
       action,
       commits,
-      screen,
+      screen: screen?.map((step) =>
+        step.kind === "composition"
+          ? { ...step, contractRevision: revision(JSON.stringify(step.contract)) }
+          : step,
+      ),
       shadow,
       renderedComposition,
       search,
