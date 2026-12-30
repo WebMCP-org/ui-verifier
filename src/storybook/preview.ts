@@ -187,7 +187,12 @@ channel.on(STORY_FINISHED, (event: Completion) => {
     failure,
   });
   const screen = inputs.targets[storyId]?.screen;
-  if (screen) completed.push(...screenEvidence(screen, event.reporters, played === storyId));
+  if (screen) {
+    const { policy } = inputs.targets[storyId]?.overrides ?? inputs.defaults;
+    completed.push(
+      ...screenEvidence(screen, event.reporters, played === storyId, policy.rules.commits?.limit),
+    );
+  }
   const target = inputs.targets[storyId]?.commits;
   if (target) {
     completed.push(
