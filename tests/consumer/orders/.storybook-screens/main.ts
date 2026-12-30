@@ -1,4 +1,4 @@
-import { healthPlugin } from "@mcp-b/ui-verifier/health/plugin";
+import { withHealth } from "../storybook-health.ts";
 import type { UserConfig } from "vite";
 import { screenHealth } from "../screen-health.ts";
 import { targets } from "../screen-plan.ts";
@@ -10,10 +10,7 @@ export default {
   stories: ["../screen.stories.ts", "../Health.mdx"],
   addons: ["@storybook/addon-docs", { name: "@mcp-b/ui-verifier/storybook", options: { targets } }],
   viteFinal(config: UserConfig) {
-    return {
-      ...config,
-      plugins: [...(config.plugins ?? []), healthPlugin(screenHealth)],
-    };
+    return withHealth(config, screenHealth);
   },
   ...(native && { refs: { stock: { title: "Stock", url: native } } }),
   core: { disableTelemetry: true },

@@ -91,6 +91,7 @@
     "./oxlint": "./dist/markup/oxlint.js",
     "./package.json": "./package.json",
     "./performance": "./dist/performance/latency.js",
+    "./performance/region": "./dist/performance/region.js",
     "./policy": "./dist/policy/resolve.js",
     "./react": "./dist/react/memo.js",
     "./repair": "./dist/policy/repair.js",

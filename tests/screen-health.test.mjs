@@ -111,7 +111,21 @@ void test("the downloadable snapshot keeps just the approved step fields", (t) =
   assert.ok(hasCollections(clean));
   assert.deepEqual(clean.verification.samples[0].screenSteps, [measured]);
   assert.doesNotMatch(JSON.stringify(clean), /private/);
+  const render = { commits: 0, controlCommits: 2, limit: 0 };
+  const observation = { ...measured, rule: "commits", render };
+  const profiled = load([
+    { ...observation, render: { ...render, renderMs: 1.23, text: "private" } },
+  ]);
+  assert.deepEqual(profiled.verification.samples[0].screenSteps, [observation]);
+  // A same-name step for a different rule cannot lend its numbers to the plan.
+  assert.equal(screenResults(profiled)[0].results[0].render, undefined);
+  assert.doesNotMatch(JSON.stringify(profiled), /private|renderMs/);
   for (const invalid of [
+    [{ ...measured, render }],
+    [{ ...observation, render: { ...render, commits: 1 } }],
+    [{ ...observation, render: { ...render, controlCommits: 0 } }],
+    [{ ...observation, render: { ...render, limit: 0.5 } }],
+    [{ ...observation, outcome: "unknown" }],
     [{ ...measured, outcome: "ok" }],
     [{ ...measured, name: 17 }],
     [measured, measured],
@@ -120,5 +134,35 @@ void test("the downloadable snapshot keeps just the approved step fields", (t) =
     const broken = load(invalid);
     assert.equal(broken.verification.problems.length, 1);
     assert.ok(screenResults(broken).every((row) => row.outcome === "unknown"));
+  }
+});
+
+void test("only a confirmed warning is advisory and render counts stay attached to the viewport", () => {
+  const report = collectHealth({ ...options, revision: "current" });
+  const row = {
+    ...measured,
+    rule: "commits",
+    outcome: "fail",
+    render: { commits: 1, limit: 0, controlCommits: 2 },
+  };
+  const issue = { id, check: row.name, rule: row.rule, status: "fail", severity: "warn" };
+  const phone = { ...current(320, [row]), issues: [issue] };
+  report.verification.samples = [
+    phone,
+    current(1280, [{ ...row, outcome: "pass", render: { ...row.render, commits: 0 } }]),
+  ];
+  const [step] = screenResults(report);
+  assert.equal(step.outcome, "fail");
+  assert.equal(step.advisory, true);
+  assert.deepEqual(
+    step.results.map((s) => [s.width, s.render.commits]),
+    [
+      [320, 1],
+      [1280, 0],
+    ],
+  );
+  for (const issues of [[], [{ ...issue, severity: "error" }]]) {
+    report.verification.samples = [phone, { ...current(1280, [row]), issues }];
+    assert.equal(screenResults(report)[0].advisory, false);
   }
 });

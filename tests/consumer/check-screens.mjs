@@ -8,6 +8,7 @@ import { isReport } from "@mcp-b/ui-verifier/report";
 import { scanStories } from "@mcp-b/ui-verifier/runner/stories";
 import { serveStorybook } from "@mcp-b/ui-verifier/runner/preview-server";
 import { checkEditors } from "./check-editors.mjs";
+import { checkProfile } from "./check-profile.mjs";
 import { checkVisits } from "./check-visits.mjs";
 
 const run = promisify(execFile);
@@ -172,6 +173,7 @@ try {
       await checkVisits(page);
       await checkComposition(page, local.base, native.base);
       await checkDashboard(page, local.base);
+      await checkProfile(page);
     } finally {
       await browser.close();
     }
@@ -181,4 +183,6 @@ try {
 } finally {
   await native.close();
 }
-console.log("Screen steps, equal final views, composition, replay and dashboard checked.");
+console.log(
+  "Screen steps, render counts, equal final views, composition, replay and dashboard checked.",
+);

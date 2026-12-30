@@ -6,7 +6,9 @@ import { diagnosisTable } from "@mcp-b/ui-verifier/calibration/diagnosis";
 import { compareStories, selectSignals } from "@mcp-b/ui-verifier/comparison";
 import { proveComparison } from "@mcp-b/ui-verifier/lean/comparison";
 import { proveDiagnosis } from "@mcp-b/ui-verifier/lean/diagnosis";
-import { createElement } from "react";
+import { createElement, type ProfilerOnRenderCallback } from "react";
+import { checkRegion, type RegionPlan } from "@mcp-b/ui-verifier/performance/region";
+import { trackCommits } from "@mcp-b/ui-verifier/storybook/screen";
 import type { Reporter } from "vitest/node";
 import QualityReporter from "@mcp-b/ui-verifier/vitest/reporter";
 import { storybookReporter } from "@mcp-b/ui-verifier/vitest/storybook";
@@ -44,6 +46,8 @@ import {
 } from "@mcp-b/ui-verifier/vitest/results";
 import { runShard } from "@mcp-b/ui-verifier/vitest/shards";
 
+const region: RegionPlan = { region: "Draft", control: "Checkout", maxCommits: 0 };
+const onRender: ProfilerOnRenderCallback = trackCommits(region).onRender;
 const options = {
   manifests: ["custom-elements.json"],
   requiredObservedAttributes: { "order-quantity": ["stale"] },
@@ -85,6 +89,8 @@ export const consumer = {
   attributeScenario,
   runBrowserCalibration,
   compareStorybook,
+  checkRegion,
+  onRender,
   planPairs,
   calibratePairs,
   diagnosisTable,

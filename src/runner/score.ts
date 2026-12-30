@@ -1,4 +1,5 @@
 import { strict as assert } from "node:assert";
+import { commitCounts } from "../health/screens.ts";
 import { storyIds, type Entries } from "../storybook/story-index.ts";
 import { ruleDefinition } from "../policy/report.ts";
 import { summarizeStories } from "./summary.ts";
@@ -52,8 +53,19 @@ export function scoreSample(
     blockedRequests += Number(env.blockedRequests ?? 0);
     policies.add(run.policyRevision);
     for (const f of run.findings) {
-      if (f.screenStep)
-        screenSteps.push({ id: run.storyId, name: f.subject, rule: f.ruleId, outcome: f.outcome });
+      if (f.screenStep) {
+        const render =
+          f.ruleId === "commits" && (f.outcome === "pass" || f.outcome === "fail")
+            ? commitCounts(f.coverage)
+            : undefined;
+        screenSteps.push({
+          id: run.storyId,
+          name: f.subject,
+          rule: f.ruleId,
+          outcome: f.outcome,
+          ...(render && { render }),
+        });
+      }
       if (f.outcome === "pass" || f.outcome === "not_applicable") continue;
       const definition = ruleDefinition(run.policy, f.ruleId);
       issues.push({

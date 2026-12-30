@@ -85,6 +85,10 @@ pnpm exec verify-ui stories build-screens --story order--repaired
 
 The repaired screen should exit with **0**. In **Return Visit**, the $48 invoice stays visible after an older $42 reply for the same order. With Lean installed, `pnpm run prove` also checks that [reply decision](https://github.com/WebMCP-org/ui-verifier/blob/main/docs/proofs.md#which-reply-can-update-the-screen) and writes a counterexample for matching only the order number. [Adapt the checks to your own story](https://github.com/WebMCP-org/ui-verifier/blob/main/docs/screens.md).
 
+## Measure an unrelated update
+
+If your preview includes `orders/profile.stories.tsx`, run `pnpm run review:profile` and then `pnpm run dev:profile` inside `orders/`. Open [Health](http://localhost:6009/?path=/docs/health--docs) and select **All reports → Test results → Screen steps**. Both edits pass. One delivery note records an extra update. The check is advisory, so the expected exit code is **0**. [Measure your own screen](https://github.com/WebMCP-org/ui-verifier/blob/main/docs/rendering.md).
+
 ## Bring it to another Storybook
 
 Use the [integration guide](https://github.com/WebMCP-org/ui-verifier/blob/v0.20.0/docs/integration.md) to install this version in your own Storybook. The policy, selectors, manifests and source inventory in `orders/config.ts` belong to the example. Replace them with one real interaction from your project. Keep a deliberately broken case to verify the check can fail.
