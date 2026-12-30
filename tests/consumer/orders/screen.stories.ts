@@ -73,9 +73,15 @@ export default {
     await step(approve.name, async () => {
       const observations = [];
       const button = page.getByRole("button", { name: "Approve order" });
-      for (const _ of approve.steps) {
+      button.focus();
+      for (const [index] of approve.steps.entries()) {
         const displayed = page.getByRole("heading").textContent?.split(" ").at(-1);
-        await userEvent.click(button);
+        if (index === 0) {
+          await userEvent.keyboard("{Enter}");
+          await expect(button).toHaveFocus();
+        } else {
+          await userEvent.click(button);
+        }
         observations.push({ displayed, effects: [...order.approvals] });
       }
       await recordStep(reporting, approve, observations);

@@ -80,6 +80,32 @@ If Vite reloads the first time you open the MDX page, [include the dashboard in 
 
 The optional target list makes gaps visible even before a scan or if a story disappears. Without it the dashboard can show only steps present in current results. A missing viewport will only be visible if its scan is present. Check the planned scenarios separately. See the [Orders scorecard](https://github.com/WebMCP-org/ui-verifier/blob/main/tests/consumer/orders/measure-screens.ts) for two viewport sizes and a static refresh.
 
+### Find lost keyboard focus
+
+Use a trusted, disposable static build. The optional keyboard scan activates real controls. It checks where focus lands after a key press and after dismissing a new popup. Use the same book ID as `collectHealth`.
+
+```sh
+mkdir -p results
+pnpm exec verify-ui focus storybook-static --book shop --sample --json > results/keyboard.json
+```
+
+Keep the JSON even if the command exits with findings. In CI, preserve the exit status while collecting the report. Add `keyboard` to the existing evidence options and refresh the built dashboard using the same inputs that produced it.
+
+```ts
+import { collectHealth } from "@mcp-b/ui-verifier/health";
+import { updateHealthBuilds } from "@mcp-b/ui-verifier/health/builds";
+
+const data = collectHealth({
+  ...options,
+  evidence: { ...options.evidence, folder: "results", keyboard: ["keyboard.json"] },
+});
+updateHealthBuilds(data, { shop: "storybook-static" });
+```
+
+Open **All reports → Test results → Keyboard**. Each ring counts the controls checked in one run. A skipped control earns no pass. Failures appear first, grouped by component and symptom. Expand a row for the story, source and replay command. Replace `storybook-static` with your build path. Control numbers start at one. Use the original selector for a custom scan. The saved report omits the selector.
+
+Give each book, key and viewport its own file. The same control checked at two widths counts twice. A story that could not start is listed separately. Missing files, mismatched revisions and invalid counts need fresh evidence. A pass says where focus landed for that activation. Check Tab order, destination pages and the action's effect separately.
+
 ### Count generated controls
 
 The Stories view searches explicit CSF controls by default. To include generated controls, pass a `controlSource` function to `collectHealth` or as the third argument of `storyInventory`. The function runs once per story file. Supply the editable keys your renderer exposes, including any suffixes it adds for slots or attributes.
