@@ -56,6 +56,61 @@ async function checkNextStep(page, health, action, button) {
   assert.match(await action.innerText(), /could not finish/);
   await button("Show errors").press("Enter");
   assert.match(await action.innerText(), /Could not load results/);
+
+  // A blocked story in the first scan must not bury the failure in the second.
+  const run = {
+    book: "shop",
+    revision: health.revision,
+    browser: "Chromium 123",
+    width: 390,
+    height: 800,
+    theme: "light",
+    selection: "all",
+    key: "Enter",
+    escape: "auto",
+    settleMs: 250,
+  };
+  const blocked = {
+    ...run,
+    stories: [
+      {
+        id: "order--original",
+        controls: 0,
+        passed: 0,
+        skipped: 0,
+        issues: [{ outcome: "error", summary: "The preview could not render." }],
+      },
+    ],
+  };
+  const failed = {
+    ...run,
+    key: "Space",
+    width: 1280,
+    selection: "sample",
+    stories: [
+      {
+        id: "order--repaired",
+        controls: 3,
+        passed: 1,
+        skipped: 1,
+        issues: [{ position: 2, outcome: "fail", summary: "Focus was lost." }],
+      },
+    ],
+  };
+  await update({ ...health, keyboard: [blocked, failed] });
+  assert.match(await action.innerText(), /1 keyboard check failed/);
+  await button("Review keyboard results").press("Enter");
+  const first = action.locator("summary").first();
+  assert.match(await first.innerText(), /Focus was lost/);
+  await first.press("Enter");
+  assert.match(
+    await action.locator("pre").first().innerText(),
+    /--story order--repaired --control 2 --width 1280 --height 800 --theme light --key Space/,
+  );
+  assert.match(await action.getByRole("link").first().getAttribute("href"), /order--repaired$/);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await update({ ...health, keyboard: [{ unavailable: "older" }] });
+  assert.equal(await action.locator("pre").count(), 0);
 }
 
 const directory = process.argv[2];

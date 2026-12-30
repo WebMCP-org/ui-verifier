@@ -1,16 +1,9 @@
 import * as React from "react";
+import { ResultRing, labels } from "./result-ring.tsx";
 import { screenResults } from "../health/screens.ts";
 import { type HealthCheck, type Inspect, Rows, StoryRef, matches, number } from "./components.tsx";
 
 type Steps = ReturnType<typeof screenResults>;
-const labels = {
-  error: "Error",
-  fail: "Failed",
-  advisory: "Advisory",
-  unknown: "Needs evidence",
-  pass: "Passed",
-  not_applicable: "Excluded",
-};
 const order = { error: 0, fail: 1, unknown: 2, advisory: 3, pass: 4, not_applicable: 5 };
 const indicator = (step: Steps[number]) => (step.advisory ? "advisory" : step.outcome);
 
@@ -35,57 +28,13 @@ export function screenGaps(props: Inspect): HealthCheck[] {
 export function ScreenSummary({ steps }: { steps: Steps }) {
   if (!steps.length) return null;
   const groups = Object.groupBy(steps, indicator);
-  let start = 0;
-  const segments = (["pass", "advisory", "fail", "unknown", "error", "not_applicable"] as const)
-    .filter((key) => groups[key])
-    .map((key) => {
-      const count = groups[key]!.length;
-      const segment = { key, count, start };
-      start += count;
-      return segment;
-    });
+  const counts = Object.fromEntries(
+    Object.entries(groups).map(([key, rows]) => [key, rows.length]),
+  );
   return (
     <section>
       <h2>Screen steps</h2>
-      <div className="health-step-chart" role="group" aria-label="Screen steps by result">
-        <div className="health-step-ring" aria-hidden="true">
-          <svg viewBox="0 0 100 100" width="104" height="104">
-            {segments.map(({ key, count, start }) => (
-              <circle
-                key={key}
-                data-screen-result={key}
-                cx="50"
-                cy="50"
-                r="44"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="10"
-                transform="rotate(-90 50 50)"
-                pathLength={steps.length}
-                strokeDasharray={count + " " + steps.length}
-                strokeDashoffset={-start}
-              />
-            ))}
-          </svg>
-          <span>
-            <strong>
-              {number(groups.pass?.length ?? 0)}/{number(steps.length)}
-            </strong>{" "}
-            passed
-          </span>
-        </div>
-        <dl>
-          {segments.map(({ key, count }) => (
-            <div key={key}>
-              <dt>
-                <span aria-hidden="true" data-screen-result={key} />
-                {labels[key]}
-              </dt>
-              <dd>{number(count)}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
+      <ResultRing label="Screen steps by result" counts={counts} />
       <p className="health-note">
         Each step counts once per story. A pass covers every viewport and theme scanned in this
         build.{groups.advisory && " Advisory findings do not block CI."}

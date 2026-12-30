@@ -14,6 +14,7 @@ import {
 } from "./components.tsx";
 import type { Issue } from "../health/scorecard.ts";
 import { Scans, Platform, BrowserChecks } from "./platform.tsx";
+import { Keyboard } from "./keyboard.tsx";
 import { Accessibility } from "./accessibility.tsx";
 import { Calibration } from "./calibration.tsx";
 import { screenResults } from "../health/screens.ts";
@@ -55,6 +56,11 @@ export function Verification(props: Inspect) {
     views.set("Screen steps", {
       filter: "Filter by step, story, rule or result",
       render: (query) => <ScreenRows {...props} steps={steps} query={query} />,
+    });
+  if (data.keyboard?.length)
+    views.set("Keyboard", {
+      filter: "Filter by component, story or keyboard result",
+      render: (query) => <Keyboard {...props} query={query} />,
     });
   if (data.behavior.suites.length)
     views.set("Browsers", {

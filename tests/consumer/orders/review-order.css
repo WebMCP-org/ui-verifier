@@ -67,14 +67,20 @@
   cursor: pointer;
 }
 .dispatch header button,
-.dispatch button:disabled {
+.dispatch button[aria-disabled="true"] {
   background: #edf5ff;
   color: #164a83;
 }
-.dispatch button:disabled {
+.dispatch button[aria-disabled="true"] {
   cursor: default;
 }
-.dispatch button:enabled:hover {
+@media (forced-colors: active) {
+  .dispatch button[aria-disabled="true"] {
+    border-color: GrayText;
+    color: GrayText;
+  }
+}
+.dispatch button:not([aria-disabled="true"]):hover {
   text-decoration: underline;
 }
 .dispatch :focus-visible {

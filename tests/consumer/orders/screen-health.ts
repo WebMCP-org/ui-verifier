@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { collectHealth } from "@mcp-b/ui-verifier/health";
 import { profiles } from "./profile-plan.ts";
 import { targets } from "./screen-plan.ts";
@@ -14,10 +14,14 @@ function inventory(name: string, plan: typeof targets | typeof profiles, sources
     "package.json",
     "pnpm-lock.yaml",
   ].map((path) => ({ path, text: readFileSync(path, "utf8"), owner: "orders" }));
+  const folder = "results/" + name;
   return collectHealth({
     books: ["shop"],
     screenTargets: { shop: plan },
-    evidence: { folder: "results/" + name },
+    evidence: {
+      folder,
+      ...(existsSync(folder + "/keyboard.json") && { keyboard: ["keyboard.json"] }),
+    },
     files,
     storyBook: (file) => (/\.stories\.tsx?$/.test(file.path) ? "shop" : undefined),
     styles: {

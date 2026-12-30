@@ -44,7 +44,7 @@ export function reviewOrder(
     active = visit;
     heading.textContent = visit.record;
     view.querySelector("input")!.value = "";
-    submit.disabled = false;
+    submit.removeAttribute("aria-disabled");
     submit.textContent = "Approve order";
     invoice.setAttribute("aria-busy", "true");
     invoice.value = "Loading";
@@ -69,9 +69,11 @@ export function reviewOrder(
     }
   });
   submit.onclick = () => {
-    service.approve(active.record);
+    // Keep focus on the pending action. aria-disabled still allows click events.
+    if (submit.ariaDisabled === "true") return;
+    if (variant !== "original") submit.ariaDisabled = "true";
     submit.textContent = "Approval pending";
-    if (variant !== "original") submit.disabled = true;
+    service.approve(active.record);
   };
   return view;
 }

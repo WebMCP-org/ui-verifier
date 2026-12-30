@@ -239,6 +239,18 @@
 .system-health [data-screen-result="advisory"] {
   color: var(--health-color-warning-text, light-dark(#834200, #ffc56a));
 }
+.health-keyboard-scans {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--health-spacing-5, 1.25rem);
+}
+.health-keyboard-scans section {
+  min-inline-size: 0;
+}
+.health-keyboard-result {
+  flex: 1;
+  min-inline-size: 0;
+}
 .health-step-chart {
   display: flex;
   flex-wrap: wrap;

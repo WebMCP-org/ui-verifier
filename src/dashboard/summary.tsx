@@ -1,4 +1,5 @@
 import * as React from "react";
+import { keyboardChecks } from "./keyboard.tsx";
 import { calibrationChecks } from "./calibration.tsx";
 import { screenGaps } from "./screens.tsx";
 import { journeyChecks } from "./journeys.tsx";
@@ -81,6 +82,7 @@ export function Summary({ stale, ...props }: Inspect & { stale: boolean }) {
   );
   const checks = [
     ...sourceChecks(props),
+    ...keyboardChecks(props),
     ...calibrationChecks(props),
     ...(hasCurrentRuns ? browserChecks(data) : []),
     ...storyChecks(props, counterexample),
