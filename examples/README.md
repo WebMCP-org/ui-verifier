@@ -69,6 +69,22 @@ To see the raw finding, run `pnpm exec verify-ui stories build-react --story ord
 
 The release ZIP includes the checked models and theorems in `proofs/` beside `orders/`. With [Lean 4.37.1](https://github.com/leanprover/lean4/releases/tag/v4.37.1) on your path, run `pnpm run prove` in `orders/`. The command writes the cart composition, repaired counter and original counter to `proofs/`. Each pair has readable JSON and a standalone theorem. Run `lean -DwarningAsError=true proofs/original.lean` to check the counterexample again. A checked counterexample means the original model is broken. Browser checks still verify what the form submits.
 
+## Verify the order review screen
+
+If your preview includes `orders/screen.stories.ts`, run these commands inside `orders/` after installing Chromium.
+
+```sh
+pnpm run review:screens
+```
+
+The command should exit with **1**. Both **Original** and **Late Display** end with a total and shipping options. In Original, shipping starts after the invoice reply. In Late Display, the request starts on time but the result stays hidden. Original also replaces the editor and submits twice. Open `results/screens/current-scorecard.html` or run `pnpm run dev:screens` and [open Health](http://localhost:6008/?path=/docs/health--docs). Look for **5 passed** and **4 failed** under **All reports → Test results**.
+
+```sh
+pnpm exec verify-ui stories build-screens --story order--repaired
+```
+
+The repaired screen should exit with **0**. [Adapt the checks to your own story](https://github.com/WebMCP-org/ui-verifier/blob/main/docs/screens.md).
+
 ## Bring it to another Storybook
 
 Use the [integration guide](https://github.com/WebMCP-org/ui-verifier/blob/v0.20.0/docs/integration.md) to install this version in your own Storybook. The policy, selectors, manifests and source inventory in `orders/config.ts` belong to the example. Replace them with one real interaction from your project. Keep a deliberately broken case to verify the check can fail.

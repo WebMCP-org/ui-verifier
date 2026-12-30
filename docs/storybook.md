@@ -2,6 +2,8 @@
 
 [UI Verifier](../README.md) · [Install and run a complete example](integration.md)
 
+For a full screen, [record named steps inside play](screens.md) using the same addon. In a [composed Storybook](https://storybook.js.org/docs/sharing/storybook-composition), register it in the manager's book and in each book you want to check. The panel listens to the selected preview, even when two books share a story ID. Point the CLI at each book's own static build.
+
 ## Add to an existing Storybook
 
 The [preset](https://storybook.js.org/docs/addons/writing-presets) installs a preview and a manager panel. It reads declared inputs, watches them during development and emits `ui-verifier.json` next to `index.json` during a static build.

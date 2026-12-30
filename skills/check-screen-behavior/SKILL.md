@@ -1,0 +1,25 @@
+---
+name: check-screen-behavior
+description: Turn an agreed UI behavior into a reproducible Storybook check. Use to choose evidence for a user journey, expose a false pass or calibrate a check before handing off a repair.
+---
+
+# Check what happened after an action
+
+Find the approved story, product requirement or existing behavior that defines success. If two plausible outcomes differ, show the choice in the preview. Keep unresolved decisions visible. A request for review alone does not authorize changes.
+
+## Choose an observation
+
+Describe the starting state, user action and expected effect in the team's words. Include what must remain intact when it matters. Reuse the existing story, play step or browser check. Observe the effect independently of the code that chose it.
+
+- **Selection.** Select invoice 1043. Compare the intended target with the ID recorded by the actual submit callback. Reading the selected label twice misses stale handlers. A callback record establishes what crossed that boundary. Claims about a request or a server write need their own evidence.
+- **Composition.** Check the required parts in their intended regions at the relevant screen size. Include focus and overlays when they affect the journey. A source import alone cannot establish that a control is reachable.
+- **Ordering.** If two reads should progress independently, hold one reply in a fixture the project controls. Observe whether the other operation starts and whether its result becomes usable before release. Release pending work on cleanup. A timeout alone cannot identify the cause.
+- **Continuity.** Make a background change visible, then check the user's draft, focus or selection. If a performance claim matters, measure the affected region under comparable conditions. A render count by itself says little about what the user experienced.
+
+Keep application-specific selectors, fixtures and timing decisions with the product. If UI Verifier is present, check its installed guide. Versions with [screen steps](https://github.com/WebMCP-org/ui-verifier/blob/main/docs/screens.md) can record observations during play. Use the project's compatible browser runner for stories that require a service worker or external HTTP. The standalone runner blocks both. Confirm the intended fixture responded.
+
+## Show the check can distinguish outcomes
+
+After alignment, replay the intended case, another allowed outcome when applicable, and a plausible failure against the same expectation using local fixtures. Prefer an existing isolated example. Keep deliberately broken cases separate from normal passing stories. Check the reason for failure. A crashed preview proves nothing about the expected effect.
+
+Report the story, steps, expected and observed values, what was simulated and how to replay it. Mark missing required evidence as unknown. A zero exit code alone does not tell you whether the requested check ran.

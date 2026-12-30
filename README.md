@@ -46,6 +46,12 @@ Open [Order → Original](http://localhost:6006/?path=/story/order--original&add
 
 [Run the repair exercise](https://github.com/WebMCP-org/ui-verifier/blob/v0.20.0/docs/evidence.md#watch-a-repair-get-rejected) to see why always writing zero passes the first example and fails the next. Browser checks cover the interactions you replay. Optional [Lean proofs](https://github.com/WebMCP-org/ui-verifier/blob/v0.20.0/docs/proofs.md) cover the encoded model.
 
+## Check a whole screen
+
+Two versions of order review end with identical pixels and accessibility trees. One hides shipping options while the invoice loads. The [screen example and agent skills](https://github.com/WebMCP-org/ui-verifier/blob/main/docs/screens.md) show how to catch the delay, detect a replaced editor and check that a double click triggers one approval.
+
+These additions are in the source preview. For the released 0.20.0 package, use the invoice guide above.
+
 ## Design system health
 
 [Add a Storybook Docs page](https://github.com/WebMCP-org/ui-verifier/blob/v0.20.0/docs/health.md) to find components with failing tests, layout issues or missing evidence. Select a ring to inspect the checks behind it, then open a component to see its stories.

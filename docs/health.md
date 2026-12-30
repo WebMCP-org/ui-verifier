@@ -68,6 +68,14 @@ Match the files selected by your Storybook config. A CSS module such as `Order.s
 
 The page links findings back to stories and source paths. If a refresh fails, the JSON download still contains the last report shown on the page. Duplicate story bodies, repeated rules, local custom properties and tokens with no reachable use in the supplied files are review leads. Consumers outside those files can still use the tokens. A source inventory alone supplies no browser passes. To include runs, pass a browser plan and evidence paths to `collectHealth`. Include build configuration and dependencies in `sourceRevision(files, extra)` when they affect the output.
 
+### Track screen steps
+
+Pass the same [screen targets](screens.md#declare-the-steps) to the addon and to `collectHealth` with `screenTargets: { shop: targets }`. Replace `shop` with the key for that book. When you supply your own build revision, include the plan and fixture files. With the default revision, changing the plan invalidates earlier results.
+
+Open **All reports → Test results → Screen steps**. Each step counts once per book, story ID and name. Expand a row for its measurements, story and source. A passing step needs a pass in every current sample of that book. Any error or failure takes precedence. A missing result or a mix of exclusions and passes needs evidence. A step excluded in all samples stays excluded. Older scans cannot satisfy a step.
+
+The optional target list makes gaps visible even before a scan or if a story disappears. Without it the dashboard can show only steps present in current results. A missing viewport will only be visible if its scan is present. Check the planned scenarios separately. See the [Orders scorecard](https://github.com/WebMCP-org/ui-verifier/blob/main/tests/consumer/orders/measure-screens.ts) for two viewport sizes and a static refresh.
+
 ### Count generated controls
 
 The Stories view searches explicit CSF controls by default. To include generated controls, pass a `controlSource` function to `collectHealth` or as the third argument of `storyInventory`. The function runs once per story file. Supply the editable keys your renderer exposes, including any suffixes it adds for slots or attributes.

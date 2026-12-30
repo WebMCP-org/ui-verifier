@@ -4,6 +4,7 @@
     "noEmit": true,
     "declaration": false,
     "rootDir": ".",
+    "types": ["node", "vite/client"],
     "jsx": "react-jsx"
   },
   "include": [
@@ -11,6 +12,7 @@
     "consumer/*.ts",
     "consumer/orders",
     "consumer/orders/.storybook/*.ts",
-    "consumer/orders/.storybook-native/*.ts"
+    "consumer/orders/.storybook-native/*.ts",
+    "consumer/orders/.storybook-screens/*.ts"
   ]
 }
