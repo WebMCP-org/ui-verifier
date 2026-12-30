@@ -1,4 +1,5 @@
 import { isCount, isMember, isRecord, isStringList, records } from "../json.ts";
+import { validSteps, validPlan } from "../health/screens.ts";
 import { validCalibration, validComparison } from "./experiments.ts";
 import { validStoryRuns } from "../health/story-tests.ts";
 import type { HealthReport } from "../health/report.ts";
@@ -169,6 +170,7 @@ function verification(value: unknown) {
     records(value.samples) &&
     value.samples.every(
       (s) =>
+        (s.screenSteps === undefined || validSteps(s.screenSteps)) &&
         records(s.issues) &&
         s.issues.every(
           (i) =>
@@ -209,6 +211,7 @@ export function hasCollections(value: unknown): value is HealthReport {
     typeof value.collectedAt === "string" &&
     Number.isFinite(Date.parse(value.collectedAt)) &&
     inventory(value.inventory) &&
+    (value.screenPlan === undefined || validPlan(value.screenPlan)) &&
     (value.calibration === undefined || validCalibration(value.calibration)) &&
     (value.comparison === undefined || validComparison(value.comparison)) &&
     (value.storyRuns === undefined || validStoryRuns(value.storyRuns, value.revision)) &&

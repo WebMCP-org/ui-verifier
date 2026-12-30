@@ -233,6 +233,58 @@
 .health-grid section {
   min-inline-size: 0;
 }
+.system-health [data-screen-result="unknown"] {
+  color: var(--health-color-warning-text, light-dark(#834200, #ffc56a));
+}
+.health-step-chart {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--health-spacing-5, 1.25rem);
+  align-items: center;
+  margin-block: var(--health-spacing-4, 1rem);
+}
+.health-step-ring {
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+.health-step-ring span {
+  position: absolute;
+  text-align: center;
+  font-size: var(--health-text-compact, 0.8125rem);
+}
+.health-step-ring strong {
+  display: block;
+  font-size: var(--health-text-base, 1rem);
+}
+.health-step-chart dl {
+  flex: 1 1 9rem;
+  max-inline-size: 14rem;
+  margin: 0;
+}
+.health-step-chart dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--health-spacing-2, 0.5rem);
+  padding-block: var(--health-spacing-1, 0.25rem);
+}
+.system-health .health-step-chart :is(dt, dd) {
+  margin: 0;
+  padding: 0;
+  font-style: normal;
+}
+.health-step-chart dt span {
+  display: inline-block;
+  inline-size: 0.75em;
+  block-size: 0.75em;
+  margin-inline-end: var(--health-spacing-2, 0.5rem);
+  border-radius: 50%;
+  background: currentColor;
+}
+.system-health .health-step-chart dd {
+  color: inherit;
+  font-weight: var(--health-font-weight-semibold, 600);
+}
 .health-packages {
   padding-block-end: var(--health-spacing-5, 1.25rem);
   border-block-end: var(--health-rule);
@@ -267,10 +319,12 @@
 .system-health td .health-glyph {
   margin-inline-end: var(--health-spacing-1, 0.25rem);
 }
-.health-success {
+.health-success,
+.system-health [data-screen-result="pass"] {
   color: var(--health-color-success-text, light-dark(#086347, #75eac3));
 }
-.system-health :is(.health-failure, [role="alert"]) {
+.system-health
+  :is(.health-failure, [role="alert"], [data-screen-result="fail"], [data-screen-result="error"]) {
   color: var(--health-color-danger-text, light-dark(#aa1c35, #ff9caa));
 }
 .health-caution {
@@ -421,6 +475,9 @@
   }
   .system-health thead th:first-child {
     display: none;
+  }
+  .system-health .health-matrix table :is(td, th) {
+    padding-inline: var(--health-spacing-1, 0.25rem);
   }
   .system-health :is(td, th) {
     font-size: var(--health-text-xs, 0.75rem);

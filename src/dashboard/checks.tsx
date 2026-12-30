@@ -12,7 +12,7 @@ import {
 
 const stories = (n: number) => number(n) + (n === 1 ? " story" : " stories");
 
-type Observation = { key: string; width: number; issue: Issue };
+type Observation = { key: string; width: number; issue: Issue; step?: string };
 type Target = [string, Observation[]];
 
 const labelHelp = {
@@ -87,14 +87,23 @@ export function storyChecks(
           (issue) =>
             (issue.status === "fail" || issue.status === "error") && !counterexample(issue),
         )
-        .map((issue) => ({ key: s.kind + "/" + issue.id, width: s.width, issue })),
+        .map((issue) => ({
+          key: s.kind + "/" + issue.id,
+          width: s.width,
+          issue,
+          step: s.screenSteps?.find(
+            (row) => row.id === issue.id && row.name === issue.check && row.rule === issue.rule,
+          )?.name,
+        })),
     );
   return [
-    ...groupBy(issues, ({ issue }) => JSON.stringify([issue.rule, issue.check, issue.status])),
+    ...groupBy(issues, ({ issue, step }) =>
+      JSON.stringify([issue.rule, issue.check, issue.status, step && issue.summary]),
+    ),
   ]
     .sort(([, a], [, b]) => b.length - a.length)
     .map(([, group]) => {
-      const { issue } = group[0];
+      const { issue, step } = group[0];
       const targets = [...groupBy(group, (item) => item.key)].sort(([a], [b]) =>
         a.localeCompare(b),
       );
@@ -104,14 +113,18 @@ export function storyChecks(
         !error && group.every(({ issue: i }) => i.experimental || i.severity === "warn");
       return {
         state: uncertain ? "review" : "failed",
-        title: labels
-          ? "Check labels in " + stories(targets.length)
-          : error
-            ? "Checks stopped in " + stories(targets.length)
-            : "Review " + stories(targets.length),
-        explanation: labels
-          ? "Some controls may have a different name for screen readers. Check that each name includes the words shown on screen."
-          : issue.summary,
+        title: step
+          ? issue.summary
+          : labels
+            ? "Check labels in " + stories(targets.length)
+            : error
+              ? "Checks stopped in " + stories(targets.length)
+              : "Review " + stories(targets.length),
+        explanation: step
+          ? [step, issue.reason].filter(Boolean).join(" · ")
+          : labels
+            ? "Some controls may have a different name for screen readers. Check that each name includes the words shown on screen."
+            : issue.summary,
         action: labels ? "Review labels" : "Show affected stories",
         details: labels ? (
           <>
