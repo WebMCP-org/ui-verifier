@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import manifest from "../package.json" with { type: "json" };
 import { help, isCommand } from "./commands/help.ts";
 
 function helpFlag(value: string | undefined) {
@@ -6,6 +7,10 @@ function helpFlag(value: string | undefined) {
 }
 
 async function run([command, file, ...flags]: string[]) {
+  if (command === "--version" || command === "-v") {
+    console.log(manifest.version);
+    return 0;
+  }
   if (helpFlag(command) || (command === "help" && (!file || helpFlag(file)))) {
     console.log(help());
     return 0;

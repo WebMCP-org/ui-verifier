@@ -80,6 +80,7 @@ export function help(command?: Command) {
     "",
     ...Object.entries(guidance).map(([name, guide]) => name.padEnd(14) + guide.summary),
     "",
+    "Run verify-ui --version (or -v) to print the installed package version.",
     "Run verify-ui <command> --help for options and required inputs.",
     footer,
   ].join("\n");

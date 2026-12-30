@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import manifest from "../package.json" with { type: "json" };
 import { cart } from "./consumer/orders/composition.ts";
 import { checkArchive } from "./distribution.ts";
 import { installGuide, verifyGuide } from "./guide.mjs";
@@ -128,8 +129,11 @@ function verifyHtml() {
     }),
   );
   install(html);
-  // Help and usage errors must work even when the consumer has no browser peers.
+  // Version, help and usage errors must work even without browser peers.
   const bin = "node_modules/.bin/verify-ui";
+  for (const flag of ["--version", "-v"]) {
+    assert.equal(run(html, bin, [flag]), manifest.version + "\n");
+  }
   const focus = run(html, bin, ["focus", "--help"]);
   assert.match(focus, /^verify-ui focus <storybook-static>/);
   assert.match(focus, /--selector/);
