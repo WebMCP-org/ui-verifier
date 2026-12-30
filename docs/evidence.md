@@ -47,6 +47,31 @@ Locks survive extension order. A smaller maximum or a larger minimum is stricter
 | 2    | Required evidence remains unknown.                             |
 | 0    | No blocking result. Advisory failures and unknowns may remain. |
 
+Use a scoped exception to accept one axe check for a single story. Copy the check ID from the panel or the finding's `witness.rule`. For example, this comparison still fails on a new `color-contrast` violation if axe is required.
+
+```ts
+import { recommended } from "@mcp-b/ui-verifier";
+import type { Preset } from "@mcp-b/ui-verifier/policy";
+
+const preset = {
+  name: "comparisons",
+  version: "1.0.0",
+  extends: [recommended],
+  rules: { axe: "error" },
+  exceptions: [
+    {
+      ruleId: "axe/landmark-unique",
+      scope: "example--compare",
+      owner: "design-system",
+      reason: "Two versions of the same navigation appear side by side.",
+      expires: "2027-04-01",
+    },
+  ],
+} satisfies Preset;
+```
+
+Choose a future expiry for the review. Use the `axe/` prefix in exceptions. Keep severity on `rules.axe`. A single exception covers every affected node for that check in this story. The recorded finding still has `ruleId: "axe"` and its original outcome. The CLI labels covered failures and unknowns with the exception ID and expiry. Errors always stop CI. An exception for plain `axe` covers **all** current and future axe checks in the story. Replace it before adding narrower ones. Overlapping exceptions are rejected.
+
 Errors take precedence, then failures, then unknowns. The detailed report retains every outcome. `not_applicable` and exceptions add no passing evidence. CV01 compares promised story IDs against the full built index, independently of an individual filtered replay. The panel matches story ID, input revision and run ID. It discards stale replies on edits, control changes and cancellation. The public `summarizeStories` function takes a single scenario and rejects duplicate IDs.
 
 ### Check a proposed repair

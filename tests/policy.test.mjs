@@ -2,7 +2,7 @@ import manifest from "../package.json" with { type: "json" };
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { resolvePolicy } from "../src/policy/resolve.ts";
-import { isReport, report, sameRun, exitCode } from "../src/policy/report.ts";
+import { diagnostic, isReport, report, sameRun, exitCode } from "../src/policy/report.ts";
 import { recommended } from "../src/policy/recommended.ts";
 
 const baseline = {
@@ -102,6 +102,96 @@ void test("exceptions expire at midnight UTC, stay visible and never turn failur
   );
   assert.throws(() => resolvePolicy(config, "2027-01-02"), /Expired/);
   assert.throws(() => resolvePolicy(preset({ exceptions: [{ ...exception, owner: "" }] })));
+});
+
+void test("one axe exception cannot waive another check, story or unnamed observation", () => {
+  const exception = {
+    ruleId: "axe/landmark-unique",
+    scope: identity.storyId,
+    owner: "shop",
+    reason: "The example compares two copies.",
+    expires: "2099-01-01",
+  };
+  const config = (ids) =>
+    preset({
+      rules: { axe: "error" },
+      exceptions: ids.map((ruleId) => ({ ...exception, ruleId })),
+    });
+  const issue = (rule, outcome = "fail") => ({
+    ruleId: "axe",
+    outcome,
+    method: "browser",
+    subject: "nav",
+    scope: "fixture",
+    summary: "Inspect",
+    ...(rule && { witness: { rule } }),
+  });
+  const policy = resolvePolicy(config([exception.ruleId]));
+  const landmark = issue("landmark-unique");
+  const contrast = issue("color-contrast");
+  const run = (findings, story = identity) => report(story, policy, "policy", findings, {});
+  assert.equal(run([landmark]).exitCode, 0);
+  assert.equal(run([landmark], { ...identity, storyId: "row--other" }).exitCode, 1);
+  assert.equal(run([issue(undefined, "unknown")]).exitCode, 2);
+  const error = run([issue("landmark-unique", "error")]);
+  assert.equal(error.exitCode, 3);
+  assert.doesNotMatch(diagnostic(error.findings[0]), /Covered by/);
+  const pair = JSON.parse(JSON.stringify(run([landmark, contrast])));
+  assert.ok(isReport(pair));
+  assert.equal(pair.exitCode, 1);
+  assert.deepEqual(pair.findings[0].exception, exception);
+  assert.equal(pair.findings[0].outcome, "fail");
+  assert.match(
+    diagnostic(pair.findings[0]),
+    /\[axe\/landmark-unique\] fail.*Covered by axe\/landmark-unique exception until 2099-01-01/,
+  );
+  assert.doesNotMatch(diagnostic(pair.findings[1]), /Covered by/);
+  assert.equal(pair.findings[1].exception, undefined);
+  const broad = report(
+    identity,
+    resolvePolicy(config(["axe"])),
+    "policy",
+    [landmark, contrast],
+    {},
+  );
+  assert.equal(broad.exitCode, 0);
+  const ambiguous = { ...exception, ruleId: "axe", axeRule: "landmark-unique" };
+  assert.throws(() => resolvePolicy(preset({ exceptions: [ambiguous] })), /axeRule/);
+  const misleading = structuredClone(broad);
+  misleading.policy.exceptions = [ambiguous];
+  assert.equal(isReport(misleading), false);
+  assert.equal(run(broad.findings).exitCode, 1);
+  const both = resolvePolicy(config([exception.ruleId, "axe/color-contrast"]));
+  assert.equal(report(identity, both, "policy", [landmark, contrast], {}).exitCode, 0);
+  for (const tamper of [
+    (r) => {
+      r.findings[0].witness.rule = "color-contrast";
+    },
+    (r) => {
+      delete r.findings[0].witness;
+    },
+    (r) => {
+      r.findings[1].exception = exception;
+    },
+    (r) => {
+      r.policy.exceptions.push({ ...exception, ruleId: "axe" });
+    },
+  ]) {
+    const copy = structuredClone(pair);
+    tamper(copy);
+    copy.exitCode = exitCode(copy.findings);
+    assert.equal(isReport(copy), false);
+  }
+  for (const ids of [
+    ["axe/"],
+    ["axe/*"],
+    ["axe/bad/name"],
+    ["axe/bad name"],
+    ["axe", exception.ruleId],
+    [exception.ruleId, "axe"],
+    [exception.ruleId, exception.ruleId],
+  ])
+    assert.throws(() => resolvePolicy(config(ids)), /exception/i);
 });
 
 void test("serialized policies reject evidence for inherited property names", () => {

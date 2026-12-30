@@ -1,3 +1,4 @@
+import { checkId, exceptionFor } from "./exceptions.ts";
 import { isRecord } from "../json.ts";
 import type { EffectiveRule, Exception, Policy, Severity } from "./resolve.ts";
 import { isEvidence, isPolicy, type outcomes, type methods } from "./shape.ts";
@@ -136,9 +137,6 @@ export function report(
     }
     for (const finding of selected) {
       const { severity, definition } = setting;
-      const exception = policy.exceptions.find(
-        (e) => e.ruleId === id && e.scope === identity.storyId,
-      );
       const result: Finding =
         severity === "off"
           ? {
@@ -154,7 +152,7 @@ export function report(
         ...result,
         severity,
         ruleVersion: definition.version,
-        ...(exception && { exception }),
+        exception: exceptionFor(policy, identity.storyId, id, result.witness),
       });
     }
   }
@@ -170,10 +168,14 @@ export function report(
   };
 }
 
-export function diagnostic(finding: Finding) {
+export function diagnostic(finding: Finding | Verdict) {
   const { subject, source, ruleId, outcome, summary, reason, expected, observed } = finding;
+  const exception = "exception" in finding && finding.exception;
   return [
-    `${subject}${source ? ":" + source.line + ":" + source.column : ""} [${ruleId}] ${outcome} — ${summary}`,
+    `${subject}${source ? ":" + source.line + ":" + source.column : ""} [${checkId(ruleId, finding.witness)}] ${outcome} — ${summary}`,
+    exception &&
+      (outcome === "fail" || outcome === "unknown") &&
+      `Covered by ${exception.ruleId} exception until ${exception.expires}`,
     reason,
     expected && "Expected " + expected,
     observed && "Observed " + observed,
