@@ -1,5 +1,5 @@
 import { setTimeout, clearTimeout } from "node:timers";
-import type { Page } from "playwright";
+import type { ConsoleMessage, Page } from "playwright";
 import { preview } from "vite";
 import { resolve } from "node:path";
 import { isReport, report, sameRun, type Report } from "../policy/report.ts";
@@ -95,7 +95,37 @@ export async function verifyStory(
     id: storyId,
     globals: "theme:" + theme,
   }).toString();
-  return verifyMountedStory(page, storyId, timeout, url);
+  // Playwright emits this warning from its injected script only when a
+  // registration is attempted. Keep no application logs, worker URLs or stacks.
+  let blocked = 0;
+  const observe = (message: ConsoleMessage) => {
+    if (
+      message.type() === "warning" &&
+      !message.location().url &&
+      message.text() === "Service Worker registration blocked by Playwright"
+    )
+      blocked++;
+  };
+  page.on("console", observe);
+  try {
+    const result = await verifyMountedStory(page, storyId, timeout, url);
+    if (blocked) {
+      result.environment.blockedServiceWorkerRegistrations = blocked;
+      for (const item of result.findings) {
+        if (item.ruleId !== "story" || item.outcome === "pass" || item.outcome === "not_applicable")
+          continue;
+        item.reason = [
+          item.reason,
+          "The runner blocked service worker registration. If this story relies on a worker, use a compatible browser runner or a local fixture.",
+        ]
+          .filter(Boolean)
+          .join(" ");
+      }
+    }
+    return result;
+  } finally {
+    page.off("console", observe);
+  }
 }
 
 /** Optionally navigate first. Sample an existing story in place for keyboard probes. */

@@ -58,8 +58,7 @@ async function checkNextStep(page, health, action, button) {
 
 const directory = process.argv[2];
 const native = process.argv[3] === "native";
-// The plain-page checks have no renderer-specific inputs.
-if (native) await checkStartup();
+
 const inventory = auditStorybook(directory, { stories: "all" });
 assert.deepEqual(inventory.failures, []);
 assert.equal(inventory.stories.length, 2);
@@ -81,7 +80,10 @@ try {
     page.setDefaultTimeout(10000);
     const errors = [];
     page.on("pageerror", (err) => errors.push(err.message));
-    if (native) await checkRuntime(page);
+    if (native) {
+      await checkStartup(browser);
+      await checkRuntime(page);
+    }
     const json = async (path) => (await page.request.get(server.base + path)).json();
     const health = await json("/health.json");
     if (native) await checkSavedPage(browser, health);
