@@ -77,13 +77,13 @@ If your preview includes `orders/screen.stories.ts`, run these commands inside `
 pnpm run review:screens
 ```
 
-The command should exit with **1**. Both **Original** and **Late Display** end with a total and shipping options. In Original, shipping starts after the invoice reply. In Late Display, the request starts on time but the result stays hidden. Original also replaces the editor and submits twice. Open `results/screens/current-scorecard.html` or run `pnpm run dev:screens` and [open Health](http://localhost:6008/?path=/docs/health--docs). Look for **5 passed** and **4 failed** under **All reports → Test results**.
+The command should exit with **1**. Both **Original** and **Late Display** end with a total and shipping options. In Original, shipping starts after the invoice reply. In Late Display, the request starts on time but the result stays hidden. Original also replaces the editor and submits twice. Open `results/screens/current-scorecard.html` or run `pnpm run dev:screens` and [open Health](http://localhost:6008/?path=/docs/health--docs). Look for **6 passed** and **4 failed** under **All reports → Test results**.
 
 ```sh
 pnpm exec verify-ui stories build-screens --story order--repaired
 ```
 
-The repaired screen should exit with **0**. [Adapt the checks to your own story](https://github.com/WebMCP-org/ui-verifier/blob/main/docs/screens.md).
+The repaired screen should exit with **0**. In **Return Visit**, the $48 invoice stays visible after an older $42 reply for the same order. With Lean installed, `pnpm run prove` also checks that [reply decision](https://github.com/WebMCP-org/ui-verifier/blob/main/docs/proofs.md#which-reply-can-update-the-screen) and writes a counterexample for matching only the order number. [Adapt the checks to your own story](https://github.com/WebMCP-org/ui-verifier/blob/main/docs/screens.md).
 
 ## Bring it to another Storybook
 

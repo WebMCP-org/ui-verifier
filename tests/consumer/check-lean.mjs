@@ -6,6 +6,7 @@ import { proveCompositionStates, proveJsxComposition } from "@mcp-b/ui-verifier/
 import { proveAssignments } from "@mcp-b/ui-verifier/lean/assignments";
 import { proveComparison } from "@mcp-b/ui-verifier/lean/comparison";
 import { proveDiagnosis } from "@mcp-b/ui-verifier/lean/diagnosis";
+import { proveDetailGate } from "@mcp-b/ui-verifier/lean/details";
 import { proveMemo } from "@mcp-b/ui-verifier/lean/memo";
 
 const sha = (text) => createHash("sha256").update(text).digest("hex");
@@ -37,6 +38,25 @@ function rejectFalsePass(good, bad) {
 }
 
 const secret = "untrusted-name\\n#eval 5";
+const visits = [
+  { request: secret, record: "one", payload: "ignored" },
+  { request: "second", record: "one" },
+];
+let calls = 0;
+const current = proveDetailGate(secret, visits, (a, b) => {
+  ++calls;
+  assert.notEqual(a, b);
+  assert.ok(Object.isFrozen(a) && Object.isFrozen(b));
+  assert.deepEqual(Object.keys(a).sort(), ["record", "request"]);
+  return a.request === b.request;
+});
+assert.equal(calls, 4);
+assert.ok(!current.proof.includes("untrusted-name"));
+assert.ok(!JSON.stringify(current.evidence).includes("ignored"));
+const rejectedCurrent = proveDetailGate(secret, visits, () => false);
+assert.match(rejectedCurrent.evidence.input.finding.summary, /current reply was rejected/);
+rejectFalsePass(current, rejectedCurrent);
+
 const compare = proveComparison(secret, {
   signals: [secret, "text"],
   observations: ["a", "b"].map((id) => ({

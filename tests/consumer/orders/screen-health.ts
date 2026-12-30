@@ -10,6 +10,8 @@ export function screenHealth() {
     "screen-plan.ts",
     "screen-health.ts",
     "review-order.ts",
+    "invoice.ts",
+    "revisit.ts",
     "review-order.css",
     ".storybook-screens/main.ts",
     "package.json",

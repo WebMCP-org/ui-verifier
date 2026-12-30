@@ -1,4 +1,5 @@
 import "./review-order.css";
+import { isCurrent } from "./invoice.ts";
 
 export interface OrderService {
   invoice(id: string): Promise<string>;
@@ -11,6 +12,7 @@ export interface OrderService {
 export function reviewOrder(
   service: OrderService,
   variant: "original" | "late-display" | "repaired",
+  accept = isCurrent,
 ) {
   const view = document.createElement("main");
   view.className = "dispatch";
@@ -31,25 +33,31 @@ export function reviewOrder(
   const submit = view.querySelector<HTMLButtonElement>("main > button")!;
   const invoice = view.querySelector<HTMLOutputElement>('[aria-label="Invoice total"]')!;
   const shipping = view.querySelector<HTMLOutputElement>('[aria-label="Shipping"]')!;
-  let selected = "1042";
+  let sequence = 0;
+  let active = { record: "1042", request: "initial" };
   open.onclick = async () => {
-    open.textContent = "Open order " + selected;
-    selected = selected === "1042" ? "1043" : "1042";
-    heading.textContent = selected;
+    open.textContent = "Open order " + active.record;
+    const visit = {
+      record: active.record === "1042" ? "1043" : "1042",
+      request: "visit " + ++sequence,
+    };
+    active = visit;
+    heading.textContent = visit.record;
     view.querySelector("input")!.value = "";
     submit.disabled = false;
     submit.textContent = "Approve order";
     invoice.value = "Loading";
     shipping.value = "Loading";
-    const amount = service.invoice(selected);
+    const amount = service.invoice(visit.record);
     if (variant === "original") await amount;
-    const choices = service.shipping(selected);
+    const choices = service.shipping(visit.record);
     if (variant === "late-display") await amount;
-    shipping.value = choices;
-    invoice.value = await amount;
+    if (accept(active, visit)) shipping.value = choices;
+    const total = await amount;
+    if (accept(active, visit)) invoice.value = total;
   };
   service.onTotal((id, total) => {
-    if (id !== selected) return;
+    if (id !== active.record) return;
     invoice.value = total;
     if (variant === "original") {
       const editor = view.querySelector("input")!;
@@ -57,7 +65,7 @@ export function reviewOrder(
     }
   });
   submit.onclick = () => {
-    service.approve(selected);
+    service.approve(active.record);
     submit.textContent = "Approval pending";
     if (variant !== "original") submit.disabled = true;
   };

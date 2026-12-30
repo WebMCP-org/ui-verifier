@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { proveJsxComposition } from "@mcp-b/ui-verifier/lean/composition";
 import { proveQuantityModel } from "@mcp-b/ui-verifier/lean/quantity";
+import { proveDetailGate } from "@mcp-b/ui-verifier/lean/details";
 import { cart } from "./composition.ts";
+import { isCurrent } from "./invoice.ts";
+import { visits } from "./revisit.ts";
 import { fixed, stale } from "./counter.ts";
 
 const source = readFileSync(cart.file, "utf8");
@@ -10,7 +13,21 @@ const proofs = {
   cart: proveJsxComposition(source, cart.file, cart.contract),
   repaired: proveQuantityModel(fixed, "counter.ts#fixed"),
   original: proveQuantityModel(stale, "counter.ts#stale"),
+  invoice: proveDetailGate("invoice.ts#isCurrent", visits, isCurrent),
+  recordOnly: proveDetailGate(
+    "Match only the order number",
+    visits,
+    (a, b) => a.record === b.record,
+  ),
 };
+assert.equal(proofs.invoice.evidence.input.finding.outcome, "pass");
+const staleInvoice = proofs.recordOnly.evidence.input.finding;
+assert.equal(staleInvoice.outcome, "fail");
+assert.deepEqual(staleInvoice.steps, [
+  "Open 1043 (visit 1)",
+  "Open 1043 (visit 3)",
+  "Deliver visit 1",
+]);
 assert.equal(proofs.cart.evidence.input.finding.outcome, "pass");
 assert.equal(proofs.repaired.evidence.input.finding.outcome, "pass");
 const broken = proofs.original.evidence.input.finding;
