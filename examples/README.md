@@ -67,7 +67,7 @@ To see the raw finding, run `pnpm exec verify-ui stories build-react --story ord
 
 ## Replay the model with Lean
 
-The release ZIP includes the checked models and theorems in `proofs/` beside `orders/`. With [Lean 4.37.1](https://github.com/leanprover/lean4/releases/tag/v4.37.1) on your path, run `pnpm run prove` in `orders/`. The command writes the cart composition, repaired counter and original counter to `proofs/`. Each pair has readable JSON and a standalone theorem. Run `lean -DwarningAsError=true proofs/original.lean` to check the counterexample again. A checked counterexample means the original model is broken. Browser checks still verify what the form submits.
+The release ZIP includes the checked models and theorems in `proofs/` beside `orders/`. With [Lean 4.37.1](https://github.com/leanprover/lean4/releases/tag/v4.37.1) on your path, run `pnpm run prove` in `orders/`. The command writes the cart composition, counter examples, invoice decisions and order summary states to `proofs/`. Each pair has readable JSON and a standalone theorem. Run `lean -DwarningAsError=true proofs/original.lean` to check the counterexample again. A checked counterexample means the original model is broken. Browser checks still verify what the form submits.
 
 ## Verify the order review screen
 
@@ -77,13 +77,14 @@ If your preview includes `orders/screen.stories.ts`, run these commands inside `
 pnpm run review:screens
 ```
 
-The command should exit with **1**. Both **Original** and **Late Display** end with a total and shipping options. In Original, shipping starts after the invoice reply. In Late Display, the request starts on time but the result stays hidden. Original also replaces the editor and submits twice. Open `results/screens/current-scorecard.html` or run `pnpm run dev:screens` and [open Health](http://localhost:6008/?path=/docs/health--docs). Look for **6 passed** and **4 failed** under **All reports → Test results**.
+The command should exit with **1**. Both **Original** and **Late Display** end with a total and shipping options. In Original, shipping starts after the invoice reply. In Late Display, the request starts on time but the result stays hidden. Original also replaces the editor and submits twice. Open `results/screens/current-scorecard.html` or run `pnpm run dev:screens` and [open Health](http://localhost:6008/?path=/docs/health--docs). Look for **8 passed** and **4 failed** under **All reports → Test results**.
 
 ```sh
 pnpm exec verify-ui stories build-screens --story order--repaired
+pnpm exec verify-ui stories build-screens --story order--return-visit
 ```
 
-The repaired screen should exit with **0**. In **Return Visit**, the $48 invoice stays visible after an older $42 reply for the same order. With Lean installed, `pnpm run prove` also checks that [reply decision](https://github.com/WebMCP-org/ui-verifier/blob/main/docs/proofs.md#which-reply-can-update-the-screen) and writes a counterexample for matching only the order number. [Adapt the checks to your own story](https://github.com/WebMCP-org/ui-verifier/blob/main/docs/screens.md).
+Each focused replay should exit with **0**. **Return Visit** checks that the loading invoice and then the total appear exactly once in the order summary. The $48 invoice stays visible after an older $42 reply for the same order. With Lean installed, `pnpm run prove` also checks that [reply decision](https://github.com/WebMCP-org/ui-verifier/blob/main/docs/proofs.md#which-reply-can-update-the-screen) and writes a counterexample for matching only the order number. [Adapt the checks to your own story](https://github.com/WebMCP-org/ui-verifier/blob/main/docs/screens.md).
 
 ## Measure an unrelated update
 

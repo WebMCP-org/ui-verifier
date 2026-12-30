@@ -7,6 +7,14 @@ import {
 } from "../behavior/details.ts";
 import { checkEditor, type EditorTrace } from "../behavior/editor.ts";
 import { checkProgress, type ProgressPlan, type ProgressTrace } from "../behavior/progress.ts";
+import {
+  captureCheckpoint,
+  checkCheckpoint,
+  contractRevision,
+  type Checkpoint,
+} from "../composition/checkpoint.ts";
+import type { RenderedComposition } from "../composition/dom.ts";
+import { checkComposition } from "../composition/placement.ts";
 import { isRecord } from "../json.ts";
 import {
   checkRegion,
@@ -23,11 +31,21 @@ export { trackCommits } from "../performance/region.ts";
 type ProgressStep = { name: string; kind: "progress" } & ProgressPlan;
 type DetailStep = { name: string; kind: "details" } & DetailPlan;
 type RegionStep = { name: string; kind: "render" } & RegionPlan;
+type CompositionStep = { name: string; kind: "composition"; contract: RenderedComposition };
 type EditorStep = { name: string; kind: "editor" };
 type ActionStep = { name: string; kind: "action" } & ActionPlan;
 
 /** Shared by the target in main.ts and the story. Names are reviewed replay instructions. */
-export type ScreenStep = ProgressStep | EditorStep | ActionStep | DetailStep | RegionStep;
+export type ScreenStep =
+  | ProgressStep
+  | EditorStep
+  | ActionStep
+  | DetailStep
+  | RegionStep
+  | CompositionStep;
+
+/** The preview binds the declaration to the observations collected by play. */
+export type ConfiguredStep = ScreenStep & { contractRevision?: string };
 
 const reporter = "ui-verifier/screen";
 const version = 1;
@@ -48,6 +66,8 @@ const flag = (value: unknown) => (typeof value === "boolean" ? value : undefined
 function evaluate(step: ScreenStep, raw: unknown, commitLimit?: number) {
   const value = isRecord(raw) ? raw : {};
   switch (step.kind) {
+    case "composition":
+      return checkCheckpoint(step.name, step.contract, raw);
     case "progress": {
       const before = isRecord(value.whileHeld) ? value.whileHeld : {};
       const after = isRecord(value.afterRelease) ? value.afterRelease : {};
@@ -117,6 +137,11 @@ export function recordStep(
 ): Promise<Finding>;
 export function recordStep(
   reporting: Reporting,
+  step: CompositionStep,
+  observation: Checkpoint,
+): Promise<Finding>;
+export function recordStep(
+  reporting: Reporting,
   step: RegionStep,
   observation: RegionObservation,
 ): Promise<Finding>;
@@ -133,12 +158,16 @@ export function recordStep(
 /** Record the measurements on this play invocation. The effective verifier
  * policy decides severity. A host runner can also assert the returned outcome. */
 export async function recordStep(reporting: Reporting, step: ScreenStep, observation: unknown) {
-  const { data, finding } = evaluate(step, observation);
+  const sample =
+    step.kind === "composition" ? captureCheckpoint(step.contract, observation) : observation;
+  const { data, finding } = evaluate(step, sample);
+  const binding =
+    step.kind === "composition" ? { revision: await contractRevision(step.contract) } : {};
   await reporting.addReport({
     type: reporter,
     version,
     status: finding.outcome === "pass" ? "passed" : "warning",
-    result: { name: step.name, kind: step.kind, data },
+    result: { name: step.name, kind: step.kind, data, ...binding },
   });
   return finding;
 }
@@ -153,7 +182,7 @@ export function validateScreen(steps: readonly ScreenStep[]) {
       !step.name.trim() ||
       step.name.trim() !== step.name ||
       names.has(step.name) ||
-      !["progress", "editor", "action", "details", "render"].includes(step.kind)
+      !["progress", "editor", "action", "details", "render", "composition"].includes(step.kind)
     )
       throw new Error("Declare distinct screen step names and a supported kind.");
     names.add(step.name);
@@ -162,8 +191,18 @@ export function validateScreen(steps: readonly ScreenStep[]) {
       (typeof step.held !== "string" || typeof step.independent !== "string")
     )
       throw new Error("Declare the held and independent operations.");
-    const { finding } = evaluate(step, undefined);
-    if (finding.outcome === "error") throw new Error(finding.summary);
+    if (
+      step.kind === "composition" &&
+      step.contract?.scope !== undefined &&
+      !["canvas", "document"].includes(step.contract.scope)
+    )
+      throw new Error("Choose canvas or document scope for the composition.");
+    const finding =
+      step.kind === "composition"
+        ? checkComposition(step.name, step.contract, [], step.contract?.facts)
+        : evaluate(step, undefined).finding;
+    if (finding.outcome === "error")
+      throw new Error(finding.summary + (finding.reason ? " " + finding.reason : ""));
     plan.push({ name: step.name, rule: finding.ruleId });
   }
   return plan;
@@ -171,7 +210,7 @@ export function validateScreen(steps: readonly ScreenStep[]) {
 
 /** Every named step owes its own evidence, even when a sibling passed the same rule. */
 export function screenEvidence(
-  steps: readonly ScreenStep[],
+  steps: readonly ConfiguredStep[],
   reports: Completion["reporters"],
   played: boolean,
   commitLimit?: number,
@@ -188,7 +227,9 @@ export function screenEvidence(
       matches.length === 1 &&
       entry?.version === version &&
       isRecord(result) &&
-      result.kind === step.kind;
+      result.kind === step.kind &&
+      (step.kind !== "composition" ||
+        (!!step.contractRevision && result.revision === step.contractRevision));
     const { finding } = evaluate(step, valid ? result.data : undefined, commitLimit);
     const evidence = { ...finding, screenStep: true } as const;
     if (matches.length > 1)
@@ -203,7 +244,10 @@ export function screenEvidence(
         ...evidence,
         outcome: "unknown",
         summary: "Required screen step was not observed.",
-        reason: "Run play and record the named step with the configured kind and current reporter.",
+        reason:
+          step.kind === "composition"
+            ? "Run play and share the same composition contract between the story and the target."
+            : "Run play and record the named step with the configured kind and current reporter.",
       };
     return evidence;
   });

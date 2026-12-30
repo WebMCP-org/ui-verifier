@@ -60,6 +60,8 @@ Lean installation. The proof covers the listed fact assignments. Continue
 checking the actual rendered states and actions separately. A different
 destination behind the same link requires an interaction check.
 
+In the [Orders example](https://github.com/WebMCP-org/ui-verifier/blob/main/tests/consumer/orders/prove.mjs), `pnpm run prove` writes `proofs/summary.lean` and its JSON evidence. The rules require a loading invoice while pending and a total once ready. Lean checks that those two sets of named placements cannot both describe one tree. [Return Visit](screens.md#check-composition-during-an-interaction) checks the browser at each boundary. Its separate reply check determines whether the amount came from the right request.
+
 ## What Lean checks
 
 | Import under `@mcp-b/ui-verifier`                                         | Claim                                                                                                                                                                                                                                                                                                                                                   |

@@ -177,6 +177,7 @@ function saved(name) {
   };
 }
 check(saved("cart"), "pass");
+check(saved("summary"), "pass");
 rejectFalsePass(saved("repaired"), saved("original"));
 console.log(
   "Lean rejected false passes for indistinguishable states, a moved slot, an ignored prop and a stale reset.",

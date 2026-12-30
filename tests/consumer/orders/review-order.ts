@@ -46,6 +46,7 @@ export function reviewOrder(
     view.querySelector("input")!.value = "";
     submit.disabled = false;
     submit.textContent = "Approve order";
+    invoice.setAttribute("aria-busy", "true");
     invoice.value = "Loading";
     shipping.value = "Loading";
     const amount = service.invoice(visit.record);
@@ -54,7 +55,10 @@ export function reviewOrder(
     if (variant === "late-display") await amount;
     if (accept(active, visit)) shipping.value = choices;
     const total = await amount;
-    if (accept(active, visit)) invoice.value = total;
+    if (accept(active, visit)) {
+      invoice.value = total;
+      invoice.removeAttribute("aria-busy");
+    }
   };
   service.onTotal((id, total) => {
     if (id !== active.record) return;
