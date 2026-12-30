@@ -45,6 +45,10 @@ In **Health → All reports → Test results → Calibration**, open **Paired ch
 
 The host owns the `scenarios.ts` and `study.ts` files. UI Verifier supplies the browser, grading, health views and optional proofs.
 
+## Try an automated repair
+
+In previews containing `orders/repair.ts`, run `pnpm run repair` in `orders/` after the React build. It introduces two stale writes through Storybook controls and checks each proposed edit in Chromium. Add `--prove` to check each model with Lean, or try `--fault reset` for a single defect. Follow the [three counterexamples](https://github.com/WebMCP-org/ui-verifier/blob/main/docs/evidence.md#watch-a-repair-get-rejected) and inspect the numbered evidence files in the directory printed by the command.
+
 ## Measure something specific to your product
 
 Run `node submission.mjs` after the React build. It visits each story twice, increments the quantity, resets the form and reads both the visible value and the actual form entry. Only the form entry consistently distinguishes the two stories. Add `--prove` to check all four combinations of those two signals with Lean. Use `--json` to see the captured inputs.

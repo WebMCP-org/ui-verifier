@@ -9,6 +9,7 @@
   "scripts": {
     "study": "node study.ts",
     "prove": "node prove.mjs",
+    "repair": "node repair.ts",
     "dev": "storybook dev -p 6006",
     "dev:native": "storybook dev -p 6007 -c .storybook-native",
     "build:react": "storybook build --quiet -o build-react",

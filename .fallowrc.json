@@ -13,6 +13,7 @@
     "tests/consumer/orders/*.css",
     "tests/consumer/orders/check.mjs",
     "tests/consumer/orders/prove.mjs",
+    "tests/consumer/orders/repair.ts",
     "tests/consumer/orders/study.ts",
     "tests/consumer/orders/submission.mjs"
   ],
