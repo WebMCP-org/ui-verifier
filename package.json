@@ -1,6 +1,6 @@
 {
   "name": "@mcp-b/ui-verifier",
-  "version": "0.20.0",
+  "version": "0.21.0",
   "description": "Check Storybook interactions, keyboard navigation, layout and component health locally and in CI.",
   "keywords": [
     "accessibility",
