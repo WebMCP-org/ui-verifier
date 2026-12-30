@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { isCount, isMember, isRecord, records } from "../json.ts";
+import { validSteps, type MeasuredStep } from "./screens.ts";
 import { readContexts } from "./accessibility.ts";
 
 type View = { id: string; stage?: string; digest?: string; tree?: string };
@@ -28,6 +29,7 @@ export type Sample<Book extends string = string> = {
   stages: Record<string, number>;
   summary: ReturnType<typeof counts>;
   issues: Issue[];
+  screenSteps?: MeasuredStep[];
   views?: View[];
 };
 
@@ -100,13 +102,14 @@ export function readSamples<Book extends string>(
   )
     throw new Error("Missing samples.");
   return value.samples.map((sample) => {
-    const { kind, width, height, capturedAt, views, issues, stages } = sample;
+    const { kind, width, height, capturedAt, views, issues, stages, screenSteps } = sample;
     if (
       !isMember(books, kind) ||
       typeof capturedAt !== "string" ||
       !Number.isFinite(Date.parse(capturedAt)) ||
       !isRecord(stages) ||
       !records(issues) ||
+      (screenSteps !== undefined && !validSteps(screenSteps)) ||
       (views !== undefined && !records(views))
     )
       throw new Error("Invalid scorecard sample.");
@@ -121,6 +124,14 @@ export function readSamples<Book extends string>(
       stages: Object.fromEntries(Object.entries(stages).map(([name, n]) => [name, count(n)])),
       summary: counts(sample.summary),
       issues: issues.map(issue),
+      ...(screenSteps && {
+        screenSteps: screenSteps.map(({ id, rule, name, outcome }) => ({
+          id,
+          name,
+          rule,
+          outcome,
+        })),
+      }),
       views: views?.map((view) => ({
         id: text(view.id),
         stage: optional(view.stage),

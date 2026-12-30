@@ -1,3 +1,4 @@
+import { validateScreen, type ScreenStep } from "./screen.ts";
 import type { RenderedComposition } from "../composition/dom.ts";
 import { type CommitTarget, validateCommits } from "../behavior/commits.ts";
 import type { SearchTarget } from "../behavior/search-dom.ts";
@@ -26,6 +27,7 @@ export interface Target {
   action?: ActionTarget;
   search?: SearchTarget;
   commits?: CommitTarget;
+  screen?: readonly ScreenStep[];
   shadow?: ShadowTarget;
   quantity?: QuantityTarget;
   /** The transition function used by the fixture. No model is inferred from DOM behavior. */
@@ -54,6 +56,7 @@ export interface Inputs {
       action?: ActionTarget;
       search?: SearchTarget;
       commits?: CommitTarget;
+      screen?: readonly ScreenStep[];
       shadow?: ShadowTarget;
       renderedComposition?: RenderedComposition[];
       quantity?: QuantityTarget;
@@ -143,11 +146,13 @@ export function collect(
       search,
       service,
       commits,
+      screen,
     },
   ] of Object.entries(targets)) {
     if (!storyId.trim() || Object.hasOwn(Object.prototype, storyId))
       throw new Error("Invalid story target.");
     if (commits) validateCommits(commits);
+    if (screen !== undefined) validateScreen(screen);
     const sources = (files ?? []).map((path) => {
       const file = resolve(root, path);
       watch(file);
@@ -219,6 +224,7 @@ export function collect(
     inputs.targets[storyId] = {
       action,
       commits,
+      screen,
       shadow,
       renderedComposition,
       search,
@@ -238,6 +244,7 @@ export function collect(
           shadow,
           search,
           commits,
+          screen,
         }),
       ),
     };
