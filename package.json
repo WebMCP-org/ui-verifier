@@ -28,6 +28,7 @@
     "proofs/Verifier.lean",
     "proofs/Comparison.lean",
     "proofs/Diagnosis.lean",
+    "proofs/Details.lean",
     "proofs/lean-toolchain",
     "proofs/setup-linux.sh"
   ],
@@ -36,6 +37,7 @@
     ".": "./dist/policy/recommended.js",
     "./behavior/actions": "./dist/behavior/actions.js",
     "./behavior/commits": "./dist/behavior/commits.js",
+    "./behavior/details": "./dist/behavior/details.js",
     "./behavior/editor": "./dist/behavior/editor.js",
     "./behavior/progress": "./dist/behavior/progress.js",
     "./behavior/quantity": "./dist/behavior/quantity.js",
@@ -80,6 +82,7 @@
     "./html": "./dist/markup/html.js",
     "./lean/assignments": "./dist/lean/assignments.js",
     "./lean/comparison": "./dist/lean/comparison.js",
+    "./lean/details": "./dist/lean/details.js",
     "./lean/diagnosis": "./dist/lean/diagnosis.js",
     "./lean/composition": "./dist/lean/composition.js",
     "./lean/memo": "./dist/lean/memo.js",

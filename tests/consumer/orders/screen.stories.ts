@@ -2,7 +2,8 @@ import type { StoryContext } from "storybook/internal/types";
 import { expect, userEvent, within } from "storybook/test";
 import { recordStep, trackEditor } from "@mcp-b/ui-verifier/storybook/screen";
 import { reviewOrder, type OrderService } from "./review-order.ts";
-import { openOrder, updateTotal, approve } from "./screen-plan.ts";
+import { revisit } from "./revisit.ts";
+import { openOrder, updateTotal, approve, reopen } from "./screen-plan.ts";
 
 function fixture() {
   const pending = Promise.withResolvers<string>();
@@ -91,4 +92,23 @@ export const LateDisplay = {
 };
 export const Repaired = {
   render: (_args: unknown, { loaded }: Context) => reviewOrder(loaded.order.service, "repaired"),
+};
+
+type Visits = Pick<StoryContext, "canvasElement" | "step" | "reporting"> & {
+  loaded: { sequence: ReturnType<typeof revisit> };
+};
+
+export const ReturnVisit = {
+  loaders: [() => ({ sequence: revisit() })],
+  render: (_args: unknown, { loaded }: Visits) => reviewOrder(loaded.sequence.service, "repaired"),
+  async play({ canvasElement, loaded: { sequence }, step, reporting }: Visits) {
+    const page = within(canvasElement);
+    await step(reopen.name, async () => {
+      const rows = await sequence.run(canvasElement, reopen.events, async (id) => {
+        await userEvent.click(page.getByRole("button", { name: "Open order " + id }));
+      });
+      await recordStep(reporting, reopen, rows);
+      await expect(page.getByText("Standard or express")).toBeVisible();
+    });
+  },
 };
