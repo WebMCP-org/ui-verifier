@@ -121,7 +121,17 @@ function isStory(node: ts.Expression, factoryName: string | undefined) {
   if (!factoryName) return true;
   const call = factory(node, "story");
   if (!call || !ts.isPropertyAccessExpression(call.expression)) return false;
-  const receiver = call.expression.expression;
+  // Storybook's meta.type<Args>() returns the same meta at runtime. Peel only
+  // this type refinement so an unrelated builder cannot contribute stories.
+  let receiver = call.expression.expression;
+  while (
+    ts.isCallExpression(receiver) &&
+    receiver.arguments.length === 0 &&
+    ts.isPropertyAccessExpression(receiver.expression) &&
+    receiver.expression.name.text === "type"
+  ) {
+    receiver = receiver.expression.expression;
+  }
   return ts.isIdentifier(receiver) && receiver.text === factoryName;
 }
 
