@@ -53,7 +53,7 @@ try {
         "verify-ui check <file.tsx> [--inputs]",
         "verify-ui stories <storybook-static> [--story <id> ...] [--filter <pattern>] [--width <px>] [--height <px>] [--theme dark|light] [--initial] [--motion reduce|no-preference] [--forced-colors] [--fingerprint] [--sandbox-assets <directory> ...] [--workers <count>] [--timeout <ms>]",
         "verify-ui compare <storybook-static> [--book <name>] [--out <file.json>] [--story <id> ... | --filter <text>] [--viewport 390x844 ...] [--theme dark|light] [--repeats <count>] [--timeout <ms>] [--retry-timeout <ms>] [--workers <count>] [--sandbox-assets <directory> ...] [--prove]",
-        "verify-ui focus <storybook-static> [--story <id> ... | --filter <text>] [--sample | --control <position>] [--selector <css>] [--played] [--key Enter|Space] [--no-escape] [--settle-ms <ms>] [--fixed-time <ISO timestamp>] [--width <px>] [--height <px>] [--theme dark|light] [--workers <count>] [--timeout <ms>] [--sandbox-assets <directory> ...]",
+        "verify-ui focus <storybook-static> [--book <id>] [--story <id> ... | --filter <text>] [--sample | --control <position>] [--selector <css>] [--played] [--key Enter|Space] [--no-escape] [--settle-ms <ms>] [--fixed-time <ISO timestamp>] [--width <px>] [--height <px>] [--theme dark|light] [--workers <count>] [--timeout <ms>] [--sandbox-assets <directory> ...]",
         "verify-ui html <file.html> [--manifest <file.json> ...] [--tokens <file.css> ...] [--oxlint <report.json>] [--preset <name-or-file>]",
         "verify-ui composition <component.tsx> --contract <slots.json> [--preset <name-or-file>]",
         "verify-ui composition <component.tsx> --propose <component-name> [--json]",

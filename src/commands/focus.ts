@@ -6,6 +6,7 @@ export async function focusCommand(dir: string, args: string[]) {
   const { values } = parseArgs({
     args,
     options: {
+      book: { type: "string" },
       story: { type: "string", multiple: true },
       filter: { type: "string" },
       sample: { type: "boolean" },
@@ -32,6 +33,7 @@ export async function focusCommand(dir: string, args: string[]) {
     throw new Error("Use a timestamp with an explicit time zone, such as 2026-06-01T12:00:00Z.");
   const scan = await scanFocus(dir, {
     fixedTime: instant === undefined ? undefined : new Date(instant),
+    book: values.book,
     story: values.story,
     filter: values.filter,
     sample: values.sample,

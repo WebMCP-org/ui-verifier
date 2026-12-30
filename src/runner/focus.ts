@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
+import { readHealthRevision } from "../health/builds.ts";
 import { bootstrapStacks } from "./worker-block.ts";
 import { withBrowser } from "./browser.ts";
 import { serveStorybook } from "./preview-server.ts";
@@ -31,6 +32,8 @@ const activation = policyInput({
 
 export interface FocusOptions
   extends StorySelection, Pick<PressOptions, "settleMs" | "key" | "escape"> {
+  /** Bind saved evidence to a matching book in this build's health.json. */
+  book?: string;
   /** Exercise one matching control per component title and signature. */
   sample?: boolean;
   /** Use one wall-clock instant in every browser mount. Timers still advance. */
@@ -112,6 +115,8 @@ export async function scanFocus(directory: string, options: FocusOptions = {}) {
   for (const { id } of stories)
     if (index[id]?.type !== "story") throw new Error("Unknown story " + id);
   const groups = Map.groupBy(stories, ({ id }) => (sample ? (index[id]?.title ?? id) : id));
+  const { book } = options;
+  const revision = book === undefined ? undefined : readHealthRevision(root, book);
   const server = await serveStorybook(root, { sandboxAssets: options.sandboxAssets });
   try {
     return await withBrowser("chromium", {}, async (browser) => {
@@ -175,7 +180,9 @@ export async function scanFocus(directory: string, options: FocusOptions = {}) {
         for (const story of group) await visit(story, seen);
       });
       await parallel(pending, workers, (target) => visit(target.story, undefined, target));
-      return focusResults(stories, {
+      if (revision !== undefined && readHealthRevision(root, book) !== revision)
+        throw new Error("Preview changed during keyboard activation.");
+      const result = focusResults(stories, {
         ...viewport,
         theme,
         key,
@@ -184,7 +191,10 @@ export async function scanFocus(directory: string, options: FocusOptions = {}) {
         browser: "Chromium " + browser.version(),
         ...(fixedTime !== undefined && { fixedTime: new Date(fixedTime).toISOString() }),
         selection: sample ? "sample" : control ? "control" : "all",
+        ...(selector !== undefined && { selector: "custom" }),
+        ...(played && { play: "requested" }),
       });
+      return { ...result, ...(revision !== undefined && { book, revision }) };
     });
   } finally {
     await server.close();

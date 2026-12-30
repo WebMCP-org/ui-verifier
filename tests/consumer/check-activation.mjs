@@ -122,12 +122,19 @@ export async function checkActivation(browser, directory) {
   }
   await checkDiscovery();
   const played = await scanFocus(directory, {
+    book: "shop",
     played: true,
     story: ["order--repaired"],
     selector: "button#increase",
     control: 1,
   });
   assert.equal(played.exitCode, 0, JSON.stringify(played.counts));
+  assert.equal(played.book, "shop");
+  assert.ok(played.revision);
+  assert.equal(played.reports[0].environment.selector, "custom");
+  assert.equal(played.reports[0].environment.play, "requested");
+  assert.doesNotMatch(JSON.stringify(played), /button#increase/);
+  await assert.rejects(scanFocus(directory, { book: "different" }), /inventory/);
   assert.equal(played.reports[0].environment.stage, "rendered");
 }
 
@@ -178,6 +185,7 @@ async function checkDiscovery() {
     });
     assert.deepEqual([result.controls, result.checked, result.skipped], [4, 2, 2]);
     assert.equal(result.exitCode, 1);
+    assert.equal(result.revision, undefined);
     assert.deepEqual(
       result.reports[0].findings.map((f) => f.outcome),
       ["pass", "fail"],
