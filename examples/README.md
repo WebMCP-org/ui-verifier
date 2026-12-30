@@ -86,6 +86,16 @@ pnpm exec verify-ui stories build-screens --story order--return-visit
 
 Each focused replay should exit with **0**. **Return Visit** checks that the loading invoice and then the total appear exactly once in the order summary. The $48 invoice stays visible after an older $42 reply for the same order. With Lean installed, `pnpm run prove` also checks that [reply decision](https://github.com/WebMCP-org/ui-verifier/blob/main/docs/proofs.md#which-reply-can-update-the-screen) and writes a counterexample for matching only the order number. [Adapt the checks to your own story](https://github.com/WebMCP-org/ui-verifier/blob/main/docs/screens.md).
 
+## Check focus and the effect of pressing a button
+
+If your preview includes `verify-ui focus`, run this inside `orders/` after `pnpm run review:screens`. The command activates buttons in fresh copies of the disposable example.
+
+```sh
+pnpm exec verify-ui focus build-screens --book shop --theme light --width 390 --height 844 --json > results/screens/keyboard.json
+```
+
+In `pnpm run dev:screens`, refresh [Health](http://localhost:6008/?path=/docs/health--docs). Under **All reports → Test results → Keyboard**, all eight presses should keep or move focus. Now open **Screen steps**. In **Original**, pressing Enter on **Approve order** and clicking again sends two approvals. **Repaired** keeps focus on **Approval pending** and ignores the second activation. A focus check alone would miss the duplicate. [Use keyboard evidence in your dashboard](https://github.com/WebMCP-org/ui-verifier/blob/main/docs/health.md#find-lost-keyboard-focus).
+
 ## Measure an unrelated update
 
 If your preview includes `orders/profile.stories.tsx`, run `pnpm run review:profile` and then `pnpm run dev:profile` inside `orders/`. Open [Health](http://localhost:6009/?path=/docs/health--docs) and select **All reports → Test results → Screen steps**. Both edits pass. One delivery note records an extra update. The check is advisory, so the expected exit code is **0**. [Measure your own screen](https://github.com/WebMCP-org/ui-verifier/blob/main/docs/rendering.md).
