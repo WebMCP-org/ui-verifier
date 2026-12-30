@@ -10,6 +10,7 @@ interface Preview {
   base: string;
   theme: "dark" | "light";
   viewport: { width: number; height: number };
+  fixedTime?: number;
   timeout: number;
   addon: boolean;
   played: boolean;
@@ -51,6 +52,7 @@ export async function visitControl(
     });
     const page = await context.newPage();
     page.setDefaultTimeout(timeout);
+    if (preview.fixedTime !== undefined) await page.clock.setFixedTime(preview.fixedTime);
     page.on("pageerror", (error) => {
       if (!isBootstrapError(error, preview.bootstrap)) errors++;
     });

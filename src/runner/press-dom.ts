@@ -48,18 +48,20 @@ export function watchPress(control: Element, key: "Enter" | "Space") {
   }
   function surfaces() {
     const shown = new Map<Element, Exclude<Popup, "multiple">>();
+    const tips = new Set<Element>();
     for (const node of elements(doc)) {
       const type = kind(node);
       if (type && visible(node)) shown.set(node, type);
+      if (node.matches('[role="tooltip"]') && visible(node)) tips.add(node);
     }
-    return shown;
+    return { shown, tips };
   }
   const before = surfaces();
   // Compare the same visible surfaces before and after the key. Moving
   // into a pre-existing listbox does not make it a newly opened popup.
-  function addedSurfaces(shown: ReturnType<typeof surfaces>) {
+  function addedSurfaces(shown: ReturnType<typeof surfaces>["shown"]) {
     const added = [...shown].filter(([node, type]) => {
-      if (before.has(node)) return false;
+      if (before.shown.has(node)) return false;
       if (node.matches(":popover-open") || contains(node, active())) return true;
       if (node.id && control.getAttribute("aria-controls")?.split(/\s+/).includes(node.id))
         return true;
@@ -81,6 +83,28 @@ export function watchPress(control: Element, key: "Enter" | "Space") {
       ([node]) => !added.some(([other]) => other !== node && contains(other, node)),
     );
   }
+  // A tooltip can be portalled or inside the shadow root of the element
+  // referenced by aria-describedby. Only match the current focus owner's hint.
+  function tooltipForFocus(tips: Set<Element>) {
+    const owner = active();
+    if (!owner) return;
+    const label = owner.getAttribute("aria-label")?.trim();
+    const refs = ["aria-describedby", "aria-labelledby"].flatMap(
+      (name) => owner.getAttribute(name)?.split(/\s+/) ?? [],
+    );
+    const matches = [...tips].filter((node) => {
+      if (before.tips.has(node)) return false;
+      if (label && label === node.textContent?.trim()) return true;
+      const root = owner.getRootNode();
+      for (const el of ancestors(node)) {
+        if (el.getRootNode() === root && el.id && refs.includes(el.id)) return true;
+      }
+      return false;
+    });
+    const [node] = matches;
+    if (node && matches.length === 1) return { owner, node };
+  }
+  let tip: ReturnType<typeof tooltipForFocus>;
   let opened: Element | undefined;
   let pressed = false;
   const onKey = (event: KeyboardEvent) => {
@@ -95,7 +119,9 @@ export function watchPress(control: Element, key: "Enter" | "Space") {
   return {
     ready: () => destination() === "trigger",
     afterPress() {
-      const added = addedSurfaces(surfaces());
+      const { shown, tips } = surfaces();
+      tip = tooltipForFocus(tips);
+      const added = addedSurfaces(shown);
       const afterPress = destination();
       const popup: Popup | undefined = added.length > 1 ? "multiple" : added[0]?.[1];
       opened = added.length === 1 ? added[0]?.[0] : undefined;
@@ -113,14 +139,31 @@ export function watchPress(control: Element, key: "Enter" | "Space") {
       return { pressed, afterPress, popup, emptyMenu };
     },
     afterEscape(expected?: Element | null) {
-      const target = expected === undefined ? control : expected;
+      // A new focus destination can show its own native popover tooltip.
+      const opener = tip && opened === tip.node ? tip.owner : control;
+      const target = expected === undefined ? opener : expected;
       const returned =
         target && visible(target) && !target.matches(":disabled")
           ? contains(target, active())
           : undefined;
-      const shown = surfaces();
+      const { shown, tips } = surfaces();
+      const added = addedSurfaces(shown);
+      // Only a distinct, observed dismissal inside the still-open original
+      // surface permits another Escape. Ignored keys never get a retry.
+      const dismissedTooltip = !!(
+        tip &&
+        opened &&
+        opened !== tip.node &&
+        added.length === 1 &&
+        added[0]?.[0] === opened &&
+        contains(opened, tip.owner) &&
+        active() === tip.owner &&
+        visible(tip.owner) &&
+        !tips.has(tip.node)
+      );
       return {
-        closed: !!opened && !shown.has(opened) && !addedSurfaces(shown).length,
+        dismissedTooltip,
+        closed: !!opened && !shown.has(opened) && !added.length,
         destination: destination(),
         returned,
       };

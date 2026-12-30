@@ -8,6 +8,8 @@ export interface PressTrace {
   afterPress: Destination;
   popup?: Popup;
   emptyMenu?: boolean;
+  /** Escape dismissed an associated tooltip before a second Escape reached the popup. */
+  tooltipDismissed?: true;
   escape?: {
     closed: boolean;
     destination: Destination;
@@ -28,7 +30,12 @@ export function pressFinding(
     outcome,
     summary,
     ...(trace && {
-      steps: ["Focus the control", "Press " + trace.key, ...(trace.escape ? ["Press Escape"] : [])],
+      steps: [
+        "Focus the control",
+        "Press " + trace.key,
+        ...(trace.tooltipDismissed ? ["Press Escape to dismiss the tooltip"] : []),
+        ...(trace.escape ? ["Press Escape"] : []),
+      ],
       witness: { ...trace },
     }),
   };

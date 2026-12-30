@@ -50,6 +50,30 @@ export async function checkActivation(browser, directory) {
     const closed = await check(dialog, "pass");
     assert.equal(closed.popup, "dialog");
     assert.equal(closed.escape.returned, true);
+    const layered = (description = "hint", firstEscape = "hint.hidden = true") => `
+      <button id="trigger" onclick="panel.hidden = false; closeButton.focus()">Show</button>
+      <div id="panel" role="dialog" hidden
+        onkeydown="if (event.key === 'Escape') {
+          if (!hint.hidden) { ${firstEscape}; return; }
+          panel.hidden = true; trigger.focus();
+        }">
+        <button id="closeButton" aria-describedby="${description}">Close</button>
+        <span id="hint" role="tooltip">Close this view</span>
+        <button id="second">Another</button>
+      </div>`;
+    const layeredEscape = await check(layered(), "pass");
+    assert.equal(layeredEscape.tooltipDismissed, true);
+    assert.equal(layeredEscape.escape.returned, true);
+    await check(layered("unrelated"), "fail");
+    await check(layered("hint", "hint.hidden = true; second.focus()"), "fail");
+    await check(layered("hint", "void 0"), "fail");
+    // Closing a tooltip on a new focus destination must leave focus there.
+    await check(
+      `<button id="trigger" onclick="this.remove(); expand.focus(); hint.showPopover()">Collapse</button>
+      <button id="expand" aria-describedby="hint">Expand</button>
+      <div role="tooltip" id="hint" popover>Expand the tree</div>`,
+      "pass",
+    );
     const popover = await check(
       `<button id="trigger" popovertarget="details">Show</button>
       <aside id="details" popover>Details</aside>`,
@@ -91,7 +115,7 @@ async function checkDiscovery() {
   const root = mkdtempSync(join(tmpdir(), "activation-"));
   try {
     const entries = Object.fromEntries(
-      ["list--a", "list--b", "empty", "broken"].map((id) => [
+      ["list--a", "list--b", "empty", "broken", "clock"].map((id) => [
         id,
         { type: "story", id, title: id.split("--")[0] },
       ]),
@@ -103,6 +127,11 @@ async function checkDiscovery() {
       <script>
         const id = new URLSearchParams(location.search).get("id");
         if (id === "broken") throw Error("private failure");
+        if (id === "clock") {
+          document.querySelector("section").innerHTML =
+            '<button>First</button><button>' + Date.now() + '</button>';
+          if (Date.now() !== 0) throw Error("unexpected clock");
+        }
         if (id.startsWith("list--")) {
           const outer = document.querySelector("section").attachShadow({mode:"open"});
           const inner = outer.appendChild(document.createElement("aside")).attachShadow({mode:"open"});
@@ -131,6 +160,10 @@ async function checkDiscovery() {
     );
     assert.equal(result.reports[0].findings[1].coverage.position, 2);
     assert.doesNotMatch(JSON.stringify(result), /private/);
+    const clock = await scanFocus(root, { story: ["clock"], fixedTime: new Date(0) });
+    assert.equal(clock.counts.pass, 2);
+    assert.equal(clock.reports[0].environment.fixedTime, "1970-01-01T00:00:00.000Z");
+    await assert.rejects(scanFocus(root, { fixedTime: new Date(NaN) }), /valid fixed time/);
     const missing = await scanFocus(root, { story: ["empty"], control: 1 });
     assert.equal(missing.exitCode, 2);
     const broken = await scanFocus(root, { story: ["broken"] });

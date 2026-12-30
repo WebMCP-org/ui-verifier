@@ -15,6 +15,7 @@ export async function focusCommand(dir: string, args: string[]) {
       key: { type: "string", default: "Enter" },
       played: { type: "boolean" },
       "settle-ms": { type: "string" },
+      "fixed-time": { type: "string" },
       width: { type: "string" },
       height: { type: "string" },
       theme: { type: "string" },
@@ -26,7 +27,11 @@ export async function focusCommand(dir: string, args: string[]) {
   });
   if (values.key !== "Enter" && values.key !== "Space") throw new Error("Choose Enter or Space.");
   const number = (value?: string) => (value === undefined ? undefined : Number(value));
+  const instant = values["fixed-time"];
+  if (instant !== undefined && !/T.*(?:Z|[+-]\d{2}:\d{2})$/i.test(instant))
+    throw new Error("Use a timestamp with an explicit time zone, such as 2026-06-01T12:00:00Z.");
   const scan = await scanFocus(dir, {
+    fixedTime: instant === undefined ? undefined : new Date(instant),
     story: values.story,
     filter: values.filter,
     sample: values.sample,

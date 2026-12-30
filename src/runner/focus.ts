@@ -33,6 +33,8 @@ export interface FocusOptions
   extends StorySelection, Pick<PressOptions, "settleMs" | "key" | "escape"> {
   /** Exercise one matching control per component title and signature. */
   sample?: boolean;
+  /** Use one wall-clock instant in every browser mount. Timers still advance. */
+  fixedTime?: Date;
   /** One-based position among eligible controls in one specific story. */
   control?: number;
   /** Run the story play function before discovering controls. Requires the addon. */
@@ -88,6 +90,9 @@ export async function scanFocus(directory: string, options: FocusOptions = {}) {
   );
   const { sample = false, control, played = false, selector, key = "Enter" } = options;
   const { settleMs } = pressTiming({ ...options, timeout });
+  const fixedTime = options.fixedTime?.getTime();
+  if (fixedTime !== undefined && !Number.isFinite(fixedTime))
+    throw new Error("Use a valid fixed time.");
   if (key !== "Enter" && key !== "Space") throw new Error("Choose Enter or Space.");
   if (
     control !== undefined &&
@@ -117,6 +122,7 @@ export async function scanFocus(directory: string, options: FocusOptions = {}) {
       );
       const preview = {
         browser,
+        fixedTime,
         base: server.base,
         theme,
         viewport,
@@ -176,6 +182,7 @@ export async function scanFocus(directory: string, options: FocusOptions = {}) {
         settleMs,
         escape: options.escape === false ? "off" : "auto",
         browser: "Chromium " + browser.version(),
+        ...(fixedTime !== undefined && { fixedTime: new Date(fixedTime).toISOString() }),
         selection: sample ? "sample" : control ? "control" : "all",
       });
     });

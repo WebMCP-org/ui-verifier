@@ -74,7 +74,12 @@ const suites: BrowserSuite[] = [];
 export const consumer = {
   checkPressFocus,
   scanFocus,
-  focus: { story: ["order--repaired"], control: 1, key: "Enter" } satisfies FocusOptions,
+  focus: {
+    story: ["order--repaired"],
+    control: 1,
+    key: "Enter",
+    fixedTime: new Date(0),
+  } satisfies FocusOptions,
   attributeScenario,
   runBrowserCalibration,
   compareStorybook,

@@ -87,19 +87,28 @@ export async function checkPressFocus(
         ? unknown("No new popup was observed for the requested Escape return.")
         : activation;
 
-    await page.keyboard.press("Escape");
-    await settle("Escape");
-    await using target =
-      options.returnTo &&
-      ((await options.returnTo.count()) === 1
-        ? await options.returnTo.elementHandle({ timeout })
-        : null);
-    trace.escape = await sample(
-      () => probe.evaluate((p, el) => p.afterEscape(el), target),
-      (row) => !row.closed || !row.returned,
-    );
+    const escape = async () => {
+      await page.keyboard.press("Escape");
+      await settle("Escape");
+      await using target =
+        options.returnTo &&
+        ((await options.returnTo.count()) === 1
+          ? await options.returnTo.elementHandle({ timeout })
+          : null);
+      const { dismissedTooltip, ...outcome } = await sample(
+        () => probe.evaluate((p, el) => p.afterEscape(el), target),
+        (row) => !row.closed || !row.returned,
+      );
+      return { dismissedTooltip, outcome, missing: target === null };
+    };
+    let dismissal = await escape();
+    if (dismissal.dismissedTooltip && dismissal.outcome.destination === "other") {
+      trace.tooltipDismissed = true;
+      dismissal = await escape();
+    }
+    trace.escape = dismissal.outcome;
     const result = assessPress(trace);
-    return target === null && result.outcome !== "fail"
+    return dismissal.missing && result.outcome !== "fail"
       ? unknown("Select one return control after Escape.")
       : result;
   } finally {
