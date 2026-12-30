@@ -1,10 +1,11 @@
 import { isCount, isMember, isRecord, isStringList, records } from "../json.ts";
 import { validSteps, validPlan } from "../health/screens.ts";
 import { validCalibration, validComparison } from "./experiments.ts";
+import { validKeyboardEvidence } from "../health/keyboard.ts";
 import { validStoryRuns } from "../health/story-tests.ts";
 import type { HealthReport } from "../health/report.ts";
 
-function inventory(value: unknown) {
+function inventory(value: unknown): value is { stories: { book: string; id: string }[] } {
   if (!isRecord(value) || !records(value.stories) || !isStringList(value.unsupported)) return false;
   if (!Array.isArray(value.duplicates) || !value.duplicates.every(isStringList)) return false;
   const { inline } = value;
@@ -211,6 +212,12 @@ export function hasCollections(value: unknown): value is HealthReport {
     typeof value.collectedAt === "string" &&
     Number.isFinite(Date.parse(value.collectedAt)) &&
     inventory(value.inventory) &&
+    (value.keyboard === undefined ||
+      validKeyboardEvidence(
+        value.keyboard,
+        value.revision,
+        new Set(value.inventory.stories.map(({ book, id }) => book + "/" + id)),
+      )) &&
     (value.screenPlan === undefined || validPlan(value.screenPlan)) &&
     (value.calibration === undefined || validCalibration(value.calibration)) &&
     (value.comparison === undefined || validComparison(value.comparison)) &&

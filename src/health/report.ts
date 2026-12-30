@@ -1,5 +1,7 @@
 import type { Options } from "../storybook/inputs.ts";
 import { validateScreen } from "../storybook/screen.ts";
+import type { KeyboardEvidence } from "./keyboard.ts";
+import { readKeyboard } from "./keyboard-reader.ts";
 import type { PlannedStep } from "./screens.ts";
 import { readCalibration, type CalibrationHealth, type CalibrationSource } from "./calibration.ts";
 import { readComparison, type ComparisonHealth, type ComparisonSource } from "./comparison.ts";
@@ -42,6 +44,8 @@ export interface HealthOptions<Book extends string> {
     comparison?: ComparisonSource<Book>;
     /** Vitest Storybook reporter files relative to the evidence folder. */
     storyTests?: readonly string[];
+    /** Saved keyboard scans with a book ID and a matching source revision. */
+    keyboard?: readonly string[];
   };
 }
 
@@ -59,6 +63,7 @@ export interface HealthReport<Book extends string = string> {
   calibration?: CalibrationHealth;
   comparison?: ComparisonHealth;
   storyRuns?: StoryRun<Book>[];
+  keyboard?: KeyboardEvidence[];
   behavior: ReturnType<typeof browserCoverage>;
 }
 
@@ -135,8 +140,15 @@ export function collectHealth<Book extends string>(
       verification.problems.push(error.message);
     }
   }
+  let keyboard: KeyboardEvidence[] | undefined;
+  if (evidence?.keyboard?.length) {
+    const ids = new Set(inventory.stories.map(({ book, id }) => book + "/" + id));
+    const files = new Set(evidence.keyboard.map((file) => join(evidence.folder, file)));
+    keyboard = [...files].map((file) => readKeyboard(file, revision, ids));
+  }
   return {
     schemaVersion: 2,
+    ...(keyboard && { keyboard }),
     ...(storyRuns && { storyRuns }),
     ...(screenPlan.length && { screenPlan }),
     ...(evidence?.calibration && {
