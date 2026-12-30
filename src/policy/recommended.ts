@@ -1,4 +1,5 @@
 import { editorContract } from "../behavior/editor.ts";
+import { detailContract } from "../behavior/details.ts";
 import { progressContract } from "../behavior/progress.ts";
 import { intentContract } from "../behavior/actions.ts";
 import { searchContract } from "../behavior/search.ts";
@@ -82,6 +83,17 @@ export const recommended: Preset = {
         "Check request dependencies separately from loading boundaries and visibility.",
       ),
       version: progressContract.version,
+    },
+    {
+      ...rule(
+        "AS03",
+        "Behavior",
+        "screen",
+        "consumer",
+        "Only the current request supplies the displayed detail after a fresh selection.",
+        "Tie updates to the current visit, including when the same record is reopened.",
+      ),
+      version: detailContract.version,
     },
     {
       ...rule(

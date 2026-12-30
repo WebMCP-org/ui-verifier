@@ -1,4 +1,10 @@
 import { checkActionTrace, type ActionObservation, type ActionPlan } from "../behavior/actions.ts";
+import {
+  checkDetails,
+  detailObservations,
+  type DetailObservation,
+  type DetailPlan,
+} from "../behavior/details.ts";
 import { checkEditor, type EditorTrace } from "../behavior/editor.ts";
 import { checkProgress, type ProgressPlan, type ProgressTrace } from "../behavior/progress.ts";
 import { isRecord } from "../json.ts";
@@ -8,11 +14,12 @@ import type { Completion } from "./completion.ts";
 export { trackEditor } from "../behavior/editor.ts";
 
 type ProgressStep = { name: string; kind: "progress" } & ProgressPlan;
+type DetailStep = { name: string; kind: "details" } & DetailPlan;
 type EditorStep = { name: string; kind: "editor" };
 type ActionStep = { name: string; kind: "action" } & ActionPlan;
 
 /** Shared by the target in main.ts and the story. Names are reviewed replay instructions. */
-export type ScreenStep = ProgressStep | EditorStep | ActionStep;
+export type ScreenStep = ProgressStep | EditorStep | ActionStep | DetailStep;
 
 const reporter = "ui-verifier/screen";
 const version = 1;
@@ -50,6 +57,10 @@ function evaluate(step: ScreenStep, raw: unknown) {
       };
       return { data, finding: checkProgress(step.name, step, data, "browser") };
     }
+    case "details": {
+      const data = detailObservations(step, raw);
+      return { data, finding: checkDetails(step.name, step, data, "browser") };
+    }
     case "editor": {
       const data: EditorTrace = {
         ready: flag(value.ready),
@@ -85,6 +96,11 @@ export function recordStep(
 ): Promise<Finding>;
 export function recordStep(
   reporting: Reporting,
+  step: DetailStep,
+  observation: readonly DetailObservation[],
+): Promise<Finding>;
+export function recordStep(
+  reporting: Reporting,
   step: EditorStep,
   observation: EditorTrace,
 ): Promise<Finding>;
@@ -116,7 +132,7 @@ export function validateScreen(steps: readonly ScreenStep[]) {
       !step.name.trim() ||
       step.name.trim() !== step.name ||
       names.has(step.name) ||
-      !["progress", "editor", "action"].includes(step.kind)
+      !["progress", "editor", "action", "details"].includes(step.kind)
     )
       throw new Error("Declare distinct screen step names and a supported kind.");
     names.add(step.name);

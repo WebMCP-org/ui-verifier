@@ -11,6 +11,8 @@ import QualityReporter from "@mcp-b/ui-verifier/vitest/reporter";
 import { storybookReporter } from "@mcp-b/ui-verifier/vitest/storybook";
 import { contrastRatios } from "@mcp-b/ui-verifier/browser/contrast";
 import { proveJsxComposition } from "@mcp-b/ui-verifier/lean/composition";
+import { checkDetails, detailSchedules } from "@mcp-b/ui-verifier/behavior/details";
+import { proveDetailGate } from "@mcp-b/ui-verifier/lean/details";
 import { proveMemo } from "@mcp-b/ui-verifier/lean/memo";
 import { proveQuantityModel } from "@mcp-b/ui-verifier/lean/quantity";
 import type { Options } from "@mcp-b/ui-verifier/storybook/inputs";
@@ -69,6 +71,9 @@ export const consumer = {
   reporters,
   proveJsxComposition,
   proveMemo,
+  proveDetailGate,
+  checkDetails,
+  detailSchedules,
   proveQuantityModel,
   auditElements,
   auditStorybook,

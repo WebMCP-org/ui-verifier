@@ -58,7 +58,7 @@ function check(proof: string) {
 export function certify<T extends object>(
   model: T,
   lines: string[],
-  extra?: "Comparison.lean" | "Diagnosis.lean",
+  extra?: "Comparison.lean" | "Diagnosis.lean" | "Details.lean",
 ) {
   const input = { schemaVersion: 1, engineVersion, ...model };
   const revision = sha256(JSON.stringify(input));
