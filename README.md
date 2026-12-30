@@ -54,6 +54,8 @@ Two versions of order review end with identical pixels and accessibility trees. 
 
 [Check an unrelated update](https://github.com/WebMCP-org/ui-verifier/blob/main/docs/rendering.md) while editing a delivery note. Both versions keep the user's draft. The profiling example shows which one also updates the editor when the price changes.
 
+Use `npx verify-ui focus --help` for keyboard checks. [Check client-side links](https://github.com/WebMCP-org/ui-verifier/blob/main/docs/browser.md#check-client-side-links) separately from buttons.
+
 These additions are in the source preview. For the released 0.20.0 package, use the invoice guide above.
 
 ## Design system health

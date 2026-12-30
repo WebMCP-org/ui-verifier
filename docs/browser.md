@@ -69,6 +69,20 @@ pnpm exec verify-ui focus storybook-static --story order--repaired --control 2
 - To save results for Health, use `--book shop --json > focus.json` with your book ID. The runner checks the static build's story IDs against `health.json` and records the book and revision. Leave off `--book` on Storybooks without Health.
 - The report counts checked and skipped controls separately. A required failure exits 1, inconclusive evidence exits 2 and a runner or story error exits 3. An entirely empty selection of controls is inconclusive. Findings include the story ID and position. Labels, selectors, URLs and page content stay out of the evidence.
 
+#### Check client-side links
+
+A profile can load the right data while the keyboard stays behind. If an app replaces the link that opened the profile, the next Tab may return to the site navigation. A default focus scan skips ordinary links.
+
+Use a trusted local fixture where the router stays in the preview and every action is safe to repeat. Replace `inbox--ready` with its story ID. For a story that uses the addon, `--played` lets its play function open the screen first.
+
+```sh
+pnpm exec verify-ui focus storybook-static --story inbox--ready --played --selector 'a[href]' --width 390 --height 844
+```
+
+The selector **replaces** the default control list. Keep the two scans separate. Restrict the selector if some links open external sites or perform writes. To reproduce a finding, keep the same selector, story and viewport and add `--control` with the reported position.
+
+A pass means the key left usable focus. In the story, also assert that the right record opened, the [intended heading or main area received focus](https://www.w3.org/WAI/ARIA/apg/patterns/menubar/examples/menubar-navigation/), and Tab reaches the expected action. A full document change needs a destination check in the app. Test Back there too.
+
 #### Choose how much to check
 
 Two stories can both have a **Next** button. On the last page it might disappear when activated. Choose how much of that variation to exercise.
