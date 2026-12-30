@@ -128,6 +128,17 @@ function verifyHtml() {
     }),
   );
   install(html);
+  // Help and usage errors must work even when the consumer has no browser peers.
+  const bin = "node_modules/.bin/verify-ui";
+  const focus = run(html, bin, ["focus", "--help"]);
+  assert.match(focus, /^verify-ui focus <storybook-static>/);
+  assert.match(focus, /--selector/);
+  assert.equal(run(html, bin, ["help", "focus"]), focus);
+  const missing = JSON.parse(run(html, bin, ["stories", "--json"], 3));
+  assert.equal(missing.outcome, "error");
+  assert.equal(missing.ruleId, undefined);
+  const memo = JSON.parse(run(html, bin, ["check", "missing.tsx", "--json"], 3));
+  assert.equal(memo.ruleId, "RC01");
   cpSync(join(orders, "policy.ts"), join(html, "orders/policy.ts"));
   copyCheck(html, "check-html.mjs");
   copyCheck(html, "html-api.ts");
