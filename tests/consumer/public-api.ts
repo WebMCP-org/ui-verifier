@@ -80,6 +80,7 @@ const suites: BrowserSuite[] = [];
 export const consumer = {
   checkPressFocus,
   scanFocus,
+  variants: { sample: "variants" } satisfies FocusOptions,
   focus: {
     story: ["order--repaired"],
     control: 1,

@@ -196,6 +196,21 @@ async function checkDiscovery() {
     );
     assert.equal(result.reports[0].findings[1].coverage.position, 2);
     assert.doesNotMatch(JSON.stringify(result), /private/);
+    const variants = await scanFocus(root, {
+      filter: "list--",
+      sample: "variants",
+      workers: 1,
+      settleMs: 30,
+    });
+    assert.deepEqual([variants.controls, variants.checked, variants.skipped], [4, 3, 1]);
+    assert.equal(variants.reports[1].environment.selection, "variants");
+    assert.equal(variants.reports[1].environment.checked, 1);
+    assert.doesNotMatch(JSON.stringify(variants), /private/);
+    await assert.rejects(scanFocus(root, { sample: "random" }), /variants/);
+    await assert.rejects(
+      scanFocus(root, { sample: "variants", control: 2, story: ["list--b"] }),
+      /sampling/,
+    );
     const clock = await scanFocus(root, { story: ["clock"], fixedTime: new Date(0) });
     assert.equal(clock.counts.pass, 2);
     assert.equal(clock.reports[0].environment.fixedTime, "1970-01-01T00:00:00.000Z");

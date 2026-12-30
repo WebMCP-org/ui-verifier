@@ -2,6 +2,44 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { assessEarlyClick, assessPress } from "../src/behavior/press.ts";
 import { pressTiming } from "../src/runner/press.ts";
+import { selectPresses } from "../src/runner/press-controls.ts";
+import { focusCommand } from "../src/commands/focus.ts";
+
+void test("the CLI rejects contradictory sampling modes before loading the build", async () => {
+  await assert.rejects(
+    focusCommand("unused", ["--sample", "--sample-variants"]),
+    /Choose --sample or --sample-variants/,
+  );
+});
+
+void test("the wider sample keeps every first occurrence and adds at most one repeat per story", () => {
+  // Cover all sequences of up to five controls with three possible identities,
+  // including an occurrence seen in an earlier story of the same component.
+  function check(nodes) {
+    const prior = ["next"];
+    const all = nodes.map(({ signature }, i) => ({ position: i + 1, signature }));
+    assert.deepEqual(selectPresses("same--story", nodes), all);
+    const first = all.filter(
+      ({ signature }, i) =>
+        !prior.includes(signature) && all.findIndex((t) => t.signature === signature) === i,
+    );
+    const options = () => ({ seen: new Set(prior), variants: true });
+    const wider = options();
+    const actual = selectPresses("same--story", nodes, wider);
+    assert.deepEqual(selectPresses("same--story", nodes, { seen: new Set(prior) }), first);
+    assert.deepEqual(actual.slice(0, first.length), first);
+    assert.deepEqual(actual, selectPresses("same--story", nodes, options()));
+    assert.equal(actual.length, Math.min(first.length + 1, nodes.length));
+    assert.equal(new Set(actual.map((t) => t.position)).size, actual.length);
+    assert.deepEqual(wider.seen, new Set([...prior, ...nodes.map((t) => t.signature)]));
+    for (const target of actual) {
+      assert.deepEqual(selectPresses("same--story", nodes, { control: target.position }), [target]);
+    }
+    if (nodes.length < 5)
+      for (const signature of ["next", "edit", "save"]) check([...nodes, { signature }]);
+  }
+  check([]);
+});
 
 const destinations = ["body", "hidden", "frame", "outside", "other", "trigger"];
 

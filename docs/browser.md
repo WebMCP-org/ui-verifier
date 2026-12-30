@@ -55,7 +55,7 @@ A **Next** button may disable itself at the last step. A clean screenshot and an
 
 ```sh
 pnpm exec verify-ui focus storybook-static --story order--repaired
-pnpm exec verify-ui focus storybook-static --sample --workers 6 --json > focus.json
+pnpm exec verify-ui focus storybook-static --sample-variants --workers 6 --json > focus.json
 pnpm exec verify-ui focus storybook-static --story order--repaired --control 2
 ```
 
@@ -64,11 +64,25 @@ pnpm exec verify-ui focus storybook-static --story order--repaired --control 2
 - Some controls fire a click just from [receiving focus](https://www.w3.org/WAI/WCAG22/Understanding/on-focus.html). If AX07 observes a click on the target during focus, it skips the key to avoid repeating the action. Lost focus still fails. Otherwise the result needs review. The witness records `clickBeforeKey` and the focus destination.
 - Discovery covers visible, enabled tab stops such as buttons, summaries, tabs, menu items, tree items, comboboxes and popup triggers. Use `--selector 'button.next'` to choose candidates. Ordinary links and text fields are outside the default list. A pass covers focus persistence only. Test Tab order, action effects and keyboard reachability separately.
 - The default is the initial frame, dark theme, 320 × 780. Discovery allows a paint for mount effects. For an asynchronous initial state, wait for it in a [play function](https://storybook.js.org/docs/writing-stories/play-function) and use `--played` with the addon. A failed Storybook reporter stops the replay before activation. Use `--key Space` for a Space action or `--no-escape` for a specific story that requires an explicit decision. The first sample is after 250 ms. A lost destination or a closing popup gets up to one second in total to settle. Set `--settle-ms` for a slower transition.
-- `--sample` keeps the first matching control per Storybook title in story ID order. It compares tag, type, role, popup state and label or text, falling back to position. Different actions can look identical. Omit sampling for exhaustive coverage of discovered controls. Reproduce a finding using the same viewport, theme, selector and **one-based** control position, without sampling.
 - If a date or clock in a control's label changes between mounts, use `--fixed-time 2026-06-01T12:00:00Z` or `fixedTime: new Date("2026-06-01T12:00:00Z")` in Node. The [Playwright clock](https://playwright.dev/docs/clock) fixes the page's wall time while timers run. The report records the instant. Leave it unset for interactions that rely on elapsed wall time.
 - A [tooltip](https://www.w3.org/WAI/ARIA/apg/patterns/tooltip/) on the focused control inside a popup can take the first Escape. AX07 sends a second Escape only when the associated tooltip disappeared, the original popup stayed open and the same control kept focus. Both key presses appear in the report. An ignored Escape still fails.
 - To save results for Health, use `--book shop --json > focus.json` with your book ID. The runner checks the static build's story IDs against `health.json` and records the book and revision. Leave off `--book` on Storybooks without Health.
 - The report counts checked and skipped controls separately. A required failure exits 1, inconclusive evidence exits 2 and a runner or story error exits 3. An entirely empty selection of controls is inconclusive. Findings include the story ID and position. Labels, selectors, URLs and page content stay out of the evidence.
+
+#### Choose how much to check
+
+Two stories can both have a **Next** button. On the last page it might disappear when activated. Choose how much of that variation to exercise.
+
+| CLI                 | `scanFocus` option   | What gets checked                                                                                                                  |
+| ------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| No sampling flag    | `sample: false`      | Every eligible control in the selected stories. This is the default.                                                               |
+| `--sample`          | `sample: true`       | The first occurrence of each control signature per Storybook title. A story with only repeated controls gets no presses.           |
+| `--sample-variants` | `sample: "variants"` | The same first occurrences, plus one repeated control in each story that has any. Every story with eligible controls gets a check. |
+| `--control 2`       | `control: 2`         | Only the second eligible control in a single story. Use this to replay a finding.                                                  |
+
+Sampling processes stories in ID order. A signature includes the tag, type, role, popup state and label or text, with a position fallback. The wider sample uses the story ID to pick one repeat. The choice is stable across worker counts given the same controls and story selection. Changing the filter can change which occurrences count as repeats.
+
+The runner loads each story to discover its controls and can use that first load for one check. Each additional check needs a fresh mount. Both sampling modes can miss differences. For a failure, replay the **one-based** position with the original viewport, theme and selector, then check the affected story without sampling.
 
 When your workflow replaces the opener, pass the [intended return control](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/#keyboard-interaction) in a Playwright suite. This also works with your own fixtures and browser context. A custom `settle(key)` callback can wait for an application signal after each key.
 

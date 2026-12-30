@@ -86,7 +86,7 @@ async function checkNextStep(page, health, action, button) {
     ...run,
     key: "Space",
     width: 1280,
-    selection: "sample",
+    selection: "variants",
     stories: [
       {
         id: "order--repaired",
@@ -100,6 +100,9 @@ async function checkNextStep(page, health, action, button) {
   await update({ ...health, keyboard: [blocked, failed] });
   assert.match(await action.innerText(), /1 keyboard check failed/);
   await button("Review keyboard results").press("Enter");
+  assert.match(await action.innerText(), /Variant sample/);
+  assert.match(await action.innerText(), /2 of 3 controls checked/);
+  assert.doesNotMatch(await action.innerText(), /outside the selected position/);
   const first = action.locator("summary").first();
   assert.match(await first.innerText(), /Focus was lost/);
   await first.press("Enter");
