@@ -6,6 +6,7 @@ import { parseArgs } from "node:util";
 import { chromium } from "playwright";
 import { isPreviewRequest, serveStorybook, verifyStory, unavailable } from "./preview-server.ts";
 import { report, exitCode, diagnostic, type Report } from "../policy/report.ts";
+import { expiryWarnings } from "../policy/exceptions.ts";
 import { engineVersion, type Policy } from "../policy/resolve.ts";
 
 interface BuildManifest {
@@ -217,11 +218,13 @@ export async function stories(dir: string, args: string[]) {
   if (values.json) console.log(JSON.stringify(scan));
   else {
     const { coverage, reports, counts } = scan;
-    for (const run of coverage ? [coverage, ...reports] : reports)
+    for (const run of coverage ? [coverage, ...reports] : reports) {
+      for (const message of expiryWarnings(run.policy, run.storyId)) console.warn(message);
       for (const f of run.findings) {
         if (f.outcome !== "pass" && f.outcome !== "not_applicable")
           console.error(run.storyId, diagnostic(f));
       }
+    }
     console.error(reports.length + " stories", counts);
   }
   return scan.exitCode;

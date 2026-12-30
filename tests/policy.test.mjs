@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { resolvePolicy } from "../src/policy/resolve.ts";
 import { diagnostic, isReport, report, sameRun, exitCode } from "../src/policy/report.ts";
 import { recommended } from "../src/policy/recommended.ts";
+import { viteFinal } from "../src/storybook/preset.ts";
 
 const baseline = {
   name: "baseline",
@@ -85,23 +86,80 @@ void test("exceptions expire at midnight UTC, stay visible and never turn failur
   };
   const config = preset({ exceptions: [exception] });
   const policy = resolvePolicy(config, "2027-01-01");
-  const observed = report(
-    identity,
-    policy,
-    "revision",
-    [{ ruleId: "ST08", outcome: "fail" }],
-    {},
-    { today: "2027-01-01" },
-  );
+  const failure = {
+    ruleId: "ST08",
+    outcome: "fail",
+    method: "browser",
+    subject: "button",
+    scope: "selection",
+    summary: "Wrong record.",
+  };
+  const observe = (policy, today, evidence = [failure]) =>
+    report(identity, policy, "revision", evidence, {}, { today });
+  const observed = observe(policy, "2027-01-01");
   assert.equal(observed.findings[0].outcome, "fail");
   assert.equal(observed.findings[0].exception.owner, "billing");
   assert.equal(observed.exitCode, 0);
-  assert.throws(
-    () => report(identity, policy, "revision", [], {}, { today: "2027-01-02" }),
-    /Expired/,
-  );
-  assert.throws(() => resolvePolicy(config, "2027-01-02"), /Expired/);
+  const expired = resolvePolicy(config, "2027-01-02");
+  assert.deepEqual(expired.exceptions, []);
+  assert.deepEqual(expired.expiredExceptions, [
+    { ruleId: "ST08", scope: identity.storyId, expires: exception.expires },
+  ]);
+  // Re-evaluate a static build and a previously excepted verdict.
+  const after = observe(policy, "2027-01-02", observed.findings);
+  assert.equal(after.exitCode, 1);
+  assert.equal(after.findings[0].exception, undefined);
+  assert.deepEqual(after.policy, expired);
+  assert.ok(isReport(JSON.parse(JSON.stringify(after))));
+  assert.equal(observe(expired, "2027-01-01").exitCode, 1);
+  assert.equal(observe(expired, "2027-01-03", [{ ...failure, outcome: "pass" }]).exitCode, 0);
+  assert.equal(observe(expired, "2027-01-03", [{ ...failure, outcome: "unknown" }]).exitCode, 2);
+  assert.equal(observed.exitCode, 0);
+  assert.ok(isReport(observed));
+  const forged = structuredClone(after);
+  forged.findings[0].exception = exception;
+  forged.exitCode = 0;
+  assert.equal(isReport(forged), false);
+  after.policy.expiredExceptions[0].expires = "2027-02-29";
+  assert.equal(isReport(after), false);
+  for (const expires of ["2027-02-29", "2000-00-00", "today", "2027-01-01T00:00:00Z"])
+    assert.throws(
+      () => resolvePolicy(preset({ exceptions: [{ ...exception, expires }] })),
+      /expiry/,
+    );
   assert.throws(() => resolvePolicy(preset({ exceptions: [{ ...exception, owner: "" }] })));
+  const renewal = { ...exception, expires: "2028-02-29" };
+  const renewed = resolvePolicy(preset({ extends: [config], exceptions: [renewal] }), "2027-01-02");
+  assert.deepEqual(renewed.exceptions, [renewal]);
+  assert.equal(observe(renewed, "2027-01-03").exitCode, 0);
+});
+
+void test("an expired story policy warns once per scope and still builds", () => {
+  const old = {
+    ruleId: "LY01",
+    scope: "row--wide",
+    owner: "shop",
+    reason: "Private review",
+    expires: "2020-01-01",
+  };
+  const options = {
+    preset: preset({ exceptions: [old] }),
+    targets: {
+      "row--demo": {
+        policy: { name: "demo", version: "1", exceptions: [{ ...old, scope: "row--demo" }] },
+      },
+    },
+  };
+  const plugin = viteFinal({}, options).plugins[0];
+  const warnings = [];
+  const code = plugin.load.call(
+    { warn: (message) => warnings.push(message) },
+    plugin.resolveId("virtual:ui-verifier/inputs"),
+  );
+  assert.equal(warnings.length, 2);
+  assert.match(warnings.join("\n"), /LY01.*row--wide.*2020-01-01/);
+  assert.match(warnings.join("\n"), /LY01.*row--demo.*2020-01-01/);
+  assert.doesNotMatch(code, /Private review/);
 });
 
 void test("one axe exception cannot waive another check, story or unnamed observation", () => {

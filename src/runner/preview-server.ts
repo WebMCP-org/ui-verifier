@@ -4,6 +4,7 @@ import { preview } from "vite";
 import { resolve } from "node:path";
 import { isReport, report, sameRun, type Report } from "../policy/report.ts";
 import { resolvePolicy } from "../policy/resolve.ts";
+import { atDate } from "../policy/exceptions.ts";
 import { recommended } from "../policy/recommended.ts";
 
 /** Start a loopback-only preview of an existing static build. An app with
@@ -173,7 +174,17 @@ export async function verifyMountedStory(
         "The preview returned an unrelated or invalid report.",
         true,
       );
-    return value;
+    // A fixture can pin the preview clock. The runner must also apply
+    // today's expiry before returning a fresh result to CI.
+    const policy = atDate(value.policy, new Date().toISOString().slice(0, 10));
+    if (policy === value.policy) return value;
+    return report(
+      { storyId, runId, inputRevision },
+      policy,
+      value.policyRevision,
+      value.findings,
+      value.environment,
+    );
   } catch (error) {
     return error instanceof Error && error.name === "TimeoutError"
       ? unavailable(

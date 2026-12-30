@@ -1,4 +1,5 @@
 import * as React from "react";
+import { expiryWarnings } from "../../policy/exceptions.ts";
 import { categories } from "../../policy/shape.ts";
 import { ruleDefinition, type Report, type Verdict } from "../../policy/report.ts";
 import { Detail } from "./detail.tsx";
@@ -33,6 +34,9 @@ export function Results({ run }: { run: Report }) {
           <code>{run.runId.slice(0, 8)}</code>
         </span>
       </div>
+      {expiryWarnings(run.policy, run.storyId).map((message) => (
+        <p key={message}>{message}</p>
+      ))}
       {categories
         .flatMap((group) => {
           const items = groups[group];
