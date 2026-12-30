@@ -8,7 +8,7 @@ Use the [npm package](https://www.npmjs.com/package/@mcp-b/ui-verifier) in the p
 npm install --save-dev @mcp-b/ui-verifier@0.20.0
 ```
 
-Commit the manifest and lockfile together. Check the installed version with `node -p "require('@mcp-b/ui-verifier/package.json').version"`. Rebuild Storybook, replay a passing story and confirm that a deliberately broken fixture still fails for the expected reason. To roll back, revert the manifest and lockfile together.
+Commit the manifest and lockfile together. Run `pnpm exec verify-ui --version` in that project to check the installed CLI. For releases before 0.21.0, use `node -p "require('@mcp-b/ui-verifier/package.json').version"`. Rebuild Storybook, replay a passing story and confirm that a deliberately broken fixture still fails for the expected reason. To roll back, revert the manifest and lockfile together.
 
 ## Install from a GitHub release
 
