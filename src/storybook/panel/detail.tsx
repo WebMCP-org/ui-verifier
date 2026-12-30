@@ -27,7 +27,7 @@ export function Detail({ item, run }: { item: Verdict; run: Report }) {
     <details data-outcome={outcome} data-rule={item.ruleId}>
       <summary>
         <strong>{outcome === "not_applicable" ? "N/A" : outcome.toUpperCase()}</strong>
-        <code>{item.ruleId}</code> ·{" "}
+        <code>{item.ruleId}</code> · {item.screenStep && <b>{item.subject} · </b>}
         {mismatch ? (
           <>
             Reuse can keep the previous <mark>{mismatch.changed.join(", ")}</mark> in{" "}

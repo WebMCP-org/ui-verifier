@@ -117,6 +117,7 @@ function isVerdict(item: Record<string, unknown>, policy: Policy, storyId: strin
     isMember(outcomes, outcome) &&
     isMember(methods, method) &&
     typeof item.subject === "string" &&
+    (item.screenStep === undefined || (item.screenStep === true && named(item.subject))) &&
     typeof item.scope === "string" &&
     typeof item.summary === "string" &&
     [item.reason, item.expected, item.observed].every(

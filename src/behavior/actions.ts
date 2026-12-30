@@ -1,3 +1,4 @@
+import { isStringList, records } from "../json.ts";
 import type { Finding } from "../policy/report.ts";
 
 export const intentContract = { id: "action/selected-record", version: "2.0.0" } as const;
@@ -42,8 +43,9 @@ export function checkActionTrace(
   if (
     !ids.size ||
     ids.size !== plan.records.length ||
-    plan.records.some((id) => typeof id !== "string" || !id.trim()) ||
-    !Array.isArray(plan.steps) ||
+    !isStringList(plan.records) ||
+    plan.records.some((id) => !id.trim()) ||
+    !records(plan.steps) ||
     !plan.steps.length ||
     plan.steps.some(
       (step) =>
@@ -82,7 +84,7 @@ export function checkActionTrace(
     if (!Array.isArray(effects))
       return unknown("Observe the independent effect log after this step.");
     observed = effects;
-    const recognized = effects.every((id) => ids.has(id));
+    const recognized = isStringList(effects) && effects.every((id) => ids.has(id));
     const mismatch = (
       summary: string,
       observed: string,
@@ -111,7 +113,7 @@ export function checkActionTrace(
     if (!recognized) return unknown("An effect could not be mapped to a declared fixture record.");
     const wrong = expected.findIndex((id, i) => effects[i] !== id);
     if (wrong !== -1)
-      return mismatch("An action used the wrong record.", effects[wrong], expected[wrong]);
+      return mismatch("An action used the wrong record.", effects[wrong]!, expected[wrong]);
     if (target !== null) {
       if (!visible) return unknown("Identify the displayed record before activation.");
       if (visible !== target)

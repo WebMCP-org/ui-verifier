@@ -1,3 +1,5 @@
+import { editorContract } from "../behavior/editor.ts";
+import { progressContract } from "../behavior/progress.ts";
 import { intentContract } from "../behavior/actions.ts";
 import { searchContract } from "../behavior/search.ts";
 import { engineVersion, type Preset, type Rule } from "./resolve.ts";
@@ -69,6 +71,28 @@ export const recommended: Preset = {
         "Keep the list and selection tied to the same accepted request. Ignore stale replies.",
       ),
       version: searchContract.version,
+    },
+    {
+      ...rule(
+        "AS02",
+        "Behavior",
+        "screen",
+        "consumer",
+        "An independent operation starts and becomes usable during a deliberately held reply.",
+        "Check request dependencies separately from loading boundaries and visibility.",
+      ),
+      version: progressContract.version,
+    },
+    {
+      ...rule(
+        "ST09",
+        "Behavior",
+        "screen",
+        "consumer",
+        "A background change preserves the active editor, focus, draft and selection.",
+        "Keep the editor mounted, retain its local state and avoid moving focus.",
+      ),
+      version: editorContract.version,
     },
     rule(
       "PF01",
@@ -342,6 +366,8 @@ export const recommended: Preset = {
     API02: "error",
     API03: "error",
     AS01: "error",
+    AS02: "error",
+    ST09: "error",
     PF01: "warn",
     PF02: "warn",
     commits: "warn",

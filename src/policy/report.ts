@@ -11,6 +11,8 @@ export interface Finding {
   outcome: Outcome;
   method: Method;
   subject: string;
+  /** When true, subject is the reviewed name of a step in this story. */
+  screenStep?: true;
   scope: string;
   summary: string;
   reason?: string;
@@ -146,6 +148,7 @@ export function report(
               method: finding.method,
               scope: finding.scope,
               subject: finding.subject,
+              ...(finding.screenStep && { screenStep: true }),
               outcome: "not_applicable",
               summary: "Excluded by policy.",
             }

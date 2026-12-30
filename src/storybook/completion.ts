@@ -1,3 +1,4 @@
+import { isRecord, records } from "../json.ts";
 import type { Finding } from "../policy/report.ts";
 
 export interface Completion {
@@ -6,7 +7,8 @@ export interface Completion {
   reporters?: {
     type: string;
     status: string;
-    result?: { violations?: { id: string }[] };
+    version?: number;
+    result?: unknown;
   }[];
 }
 
@@ -73,8 +75,8 @@ export function completionEvidence(
     const rules = [
       ...new Set(
         failed.flatMap((r) =>
-          r.type === "a11y" && Array.isArray(r.result?.violations)
-            ? r.result.violations.map((v) => v.id)
+          r.type === "a11y" && isRecord(r.result) && records(r.result.violations)
+            ? r.result.violations.flatMap((v) => (typeof v.id === "string" ? [v.id] : []))
             : [],
         ),
       ),

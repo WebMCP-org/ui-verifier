@@ -1,3 +1,4 @@
+import { screenEvidence } from "./screen.ts";
 import { observeCommits, commitEvidence } from "../behavior/commits.ts";
 import { replaySearch } from "../behavior/search.ts";
 import { searchDriver } from "../behavior/search-dom.ts";
@@ -185,6 +186,8 @@ channel.on(STORY_FINISHED, (event: Completion) => {
     initial: embedded,
     failure,
   });
+  const screen = inputs.targets[storyId]?.screen;
+  if (screen) completed.push(...screenEvidence(screen, event.reporters, played === storyId));
   const target = inputs.targets[storyId]?.commits;
   if (target) {
     completed.push(
