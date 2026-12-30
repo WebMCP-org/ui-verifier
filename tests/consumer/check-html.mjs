@@ -12,7 +12,8 @@ if (process.argv[2]) {
 }
 const manifest = new URL(import.meta.resolve("@mcp-b/ui-verifier/package.json"));
 const metadata = JSON.parse(readFileSync(manifest, "utf8"));
-assert.equal(metadata.private, true);
+assert.equal(metadata.name, "@mcp-b/ui-verifier");
+assert.equal(metadata.publishConfig.access, "public");
 assert.equal(metadata.license, "MIT");
 assert.ok(existsSync(new URL("./LICENSE", manifest)));
 assert.ok(!existsSync(new URL("./src", manifest)));

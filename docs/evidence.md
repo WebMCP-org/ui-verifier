@@ -57,13 +57,10 @@ The host supplies the protected revision, executes trusted checks and controls w
 
 ### Watch a repair get rejected
 
-Use the [Orders preview](https://github.com/WebMCP-org/ui-verifier/tree/main/tests/consumer/orders)
-from a successful **Verify** run containing `repair.ts`. Download the
-`ui-verifier-preview` artifact or use the `artifacts/` directory from the
+[Download the Orders demo](https://github.com/WebMCP-org/ui-verifier/releases/download/v0.20.0/ui-verifier-demo.zip)
+and extract it into a fresh directory. Keep `ui-verifier.tgz` beside `orders/`.
+From a checkout you can use the `artifacts/` directory from the
 [packed consumer check](https://github.com/WebMCP-org/ui-verifier#working-on-the-verifier).
-The v0.19.1 release ZIP predates the exercise. Its verifier already supports it.
-
-From the extracted preview directory, keep `ui-verifier.tgz` beside `orders/`.
 
 ```sh
 cd orders

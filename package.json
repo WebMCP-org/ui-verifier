@@ -1,8 +1,16 @@
 {
   "name": "@mcp-b/ui-verifier",
-  "version": "0.19.1",
-  "private": true,
-  "description": "Local UI verification for Storybook, source files, HTML and CI.",
+  "version": "0.20.0",
+  "description": "Check Storybook interactions, keyboard navigation, layout and component health locally and in CI.",
+  "keywords": [
+    "accessibility",
+    "design-system",
+    "playwright",
+    "storybook",
+    "ui-testing"
+  ],
+  "homepage": "https://github.com/WebMCP-org/ui-verifier#readme",
+  "bugs": "https://github.com/WebMCP-org/ui-verifier/issues",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -117,6 +125,10 @@
     "./vitest/shards": "./dist/vitest/shards.js",
     "./vitest/storybook": "./dist/vitest/storybook.js",
     "./web": "./dist/browser/checks.js"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
   },
   "scripts": {
     "build": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.json",

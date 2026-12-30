@@ -6,12 +6,12 @@ The two Order stories look alike after a reset. In **Original**, incrementing an
 
 Use Node 24.11+ and pnpm 11.9.0. If you already extracted the ZIP, go to [Run the checks](#run-the-checks).
 
-[Download the demo](https://github.com/WebMCP-org/ui-verifier/releases/download/v0.19.1/ui-verifier-demo.zip) and extract it into a new directory, or run the following in a fresh folder.
+[Download the demo](https://github.com/WebMCP-org/ui-verifier/releases/download/v0.20.0/ui-verifier-demo.zip) and extract it into a new directory, or run the following in a fresh folder.
 
 ```sh
 (
   set -e
-  release=https://github.com/WebMCP-org/ui-verifier/releases/download/v0.19.1
+  release=https://github.com/WebMCP-org/ui-verifier/releases/download/v0.20.0
   curl -fLsS "$release/ui-verifier-demo.zip" -o ui-verifier-demo.zip
   curl -fLsS "$release/ui-verifier-demo.zip.sha256" -o ui-verifier-demo.zip.sha256
   shasum -a 256 -c ui-verifier-demo.zip.sha256
@@ -47,7 +47,7 @@ The host owns the `scenarios.ts` and `study.ts` files. UI Verifier supplies the 
 
 ## Try an automated repair
 
-In previews containing `orders/repair.ts`, run `pnpm run repair` in `orders/` after the React build. It introduces two stale writes through Storybook controls and checks each proposed edit in Chromium. Add `--prove` to check each model with Lean, or try `--fault reset` for a single defect. Follow the [three counterexamples](https://github.com/WebMCP-org/ui-verifier/blob/main/docs/evidence.md#watch-a-repair-get-rejected) and inspect the numbered evidence files in the directory printed by the command.
+Run `pnpm run repair` in `orders/` after the React build. It introduces two stale writes through Storybook controls and checks each proposed edit in Chromium. Add `--prove` to check each model with Lean, or try `--fault reset` for a single defect. Follow the [three counterexamples](https://github.com/WebMCP-org/ui-verifier/blob/v0.20.0/docs/evidence.md#watch-a-repair-get-rejected) and inspect the numbered evidence files in the directory printed by the command.
 
 ## Measure something specific to your product
 
@@ -71,4 +71,4 @@ The release ZIP includes the checked models and theorems in `proofs/` beside `or
 
 ## Bring it to another Storybook
 
-Use the [integration guide](https://github.com/WebMCP-org/ui-verifier/blob/v0.19.1/docs/integration.md) to install this version in your own Storybook. The policy, selectors, manifests and source inventory in `orders/config.ts` belong to the example. Replace them with one real interaction from your project. Keep a deliberately broken case to verify the check can fail.
+Use the [integration guide](https://github.com/WebMCP-org/ui-verifier/blob/v0.20.0/docs/integration.md) to install this version in your own Storybook. The policy, selectors, manifests and source inventory in `orders/config.ts` belong to the example. Replace them with one real interaction from your project. Keep a deliberately broken case to verify the check can fail.

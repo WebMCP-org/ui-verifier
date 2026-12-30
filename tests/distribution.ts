@@ -71,15 +71,10 @@ export async function checkArchive(archive: string) {
   });
   assert.deepEqual(messages, []);
   checkDependencies(pkg);
-  for (const field of [
-    "name",
-    "version",
-    "license",
-    "private",
-    "bin",
-    "exports",
-    "engines",
-  ] as const) {
+  assert.ok(!pkg.private, "The release must be installable from the public registry");
+  assert.equal(pkg.publishConfig?.access, "public");
+  assert.equal(pkg.publishConfig?.registry, "https://registry.npmjs.org/");
+  for (const field of ["name", "version", "license", "bin", "exports", "engines"] as const) {
     assert.deepEqual(pkg[field], manifest[field], "Packed " + field + " changed");
   }
   console.log(manifest.name + "@" + manifest.version + " verified " + files.length + " files.");
