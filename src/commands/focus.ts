@@ -1,6 +1,7 @@
 import { parseArgs } from "node:util";
 import { diagnostic } from "../policy/report.ts";
 import { scanFocus } from "../runner/focus.ts";
+import { requestWarnings } from "../runner/requests.ts";
 
 export async function focusCommand(dir: string, args: string[]) {
   const { values } = parseArgs({
@@ -60,8 +61,11 @@ export async function focusCommand(dir: string, args: string[]) {
         if (finding.outcome === "pass" || finding.outcome === "not_applicable") continue;
         console.error(run.storyId, diagnostic(finding));
       }
+    for (const warning of requestWarnings(scan.reports)) console.warn(warning);
+    const stories = scan.reports.length === 1 ? "1 story" : `${scan.reports.length} stories`;
+    const controls = scan.controls === 1 ? "1 control" : `${scan.controls} controls`;
     console.error(
-      `${scan.reports.length} stories · ${scan.checked} of ${scan.controls} controls checked · ${scan.skipped} skipped`,
+      `${stories} · ${scan.checked} of ${controls} checked · ${scan.skipped} skipped`,
       scan.counts,
     );
   }

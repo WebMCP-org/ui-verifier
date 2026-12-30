@@ -83,6 +83,12 @@ The selector **replaces** the default control list. Keep the two scans separate.
 
 A pass means the key left usable focus. In the story, also assert that the right record opened, the [intended heading or main area received focus](https://www.w3.org/WAI/ARIA/apg/patterns/menubar/examples/menubar-navigation/), and Tab reaches the expected action. A full document change needs a destination check in the app. Test Back there too.
 
+#### Check the result of an action
+
+If the CLI reports a blocked script while checking control 2, replay that control on the same build. Check the resulting content, including error messages. For example, a button can open a dialog and return focus correctly while a provider script fails. In that case, supply the provider through a local fixture and assert the expected response in the story.
+
+In JSON, `finding.witness.blockedRequests` and `finding.witness.blockedResourceTypes` appear when requests were blocked during that control check. A background task can run at the same time. Use the [story totals](storybook.md#inspect-blocked-requests) for the whole run, including initial loads. Each control gets a fresh mount, so one missing asset can appear many times.
+
 #### Choose how much to check
 
 Two stories can both have a **Next** button. On the last page it might disappear when activated. Choose how much of that variation to exercise.

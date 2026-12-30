@@ -1,7 +1,7 @@
 import type { Browser, Page } from "playwright";
 import type { Finding } from "../policy/report.ts";
 import { pressFinding } from "../behavior/press.ts";
-import { isPreviewRequest } from "./preview-server.ts";
+import { BlockedRequests, restrictHTTP } from "./requests.ts";
 import { blockedWorker, isBootstrapError, workerHint } from "./worker-block.ts";
 import { confirmStory, StoryCompletionError, waitForPaint } from "./ready.ts";
 
@@ -15,6 +15,7 @@ interface Preview {
   addon: boolean;
   played: boolean;
   bootstrap: ReadonlySet<string>;
+  blocked: BlockedRequests;
 }
 
 /** Each activation starts from an independent mount, including storage,
@@ -22,7 +23,7 @@ interface Preview {
 export async function visitControl(
   preview: Preview,
   storyId: string,
-  run: (page: Page) => Promise<Finding | undefined>,
+  run: (page: Page, beginCheck: () => void) => Promise<Finding | undefined>,
 ) {
   const { browser, base, theme, viewport, timeout, addon, played } = preview;
   const context = await browser.newContext({
@@ -32,22 +33,27 @@ export async function visitControl(
     serviceWorkers: "block",
     acceptDownloads: false,
   });
-  const observation = { blocked: 0, blockedWorkers: 0, stage: "unconfirmed" };
+  const observation = {
+    duringCheck: new BlockedRequests(),
+    blockedWorkers: 0,
+    stage: "unconfirmed",
+  };
   let errors = 0;
-  let started = false;
+  let phase: "loading" | "discovery" | "control" = "loading";
   let navigated = false;
   const error = (summary: string) => ({
     ...pressFinding("error", summary),
     ...(observation.blockedWorkers && { reason: workerHint }),
   });
   try {
-    await context.route("**/*", (route) => {
-      if (isPreviewRequest(route.request().url(), base)) return route.continue();
-      observation.blocked++;
-      return route.abort();
-    });
+    const blocked = (type: string) => {
+      preview.blocked.add(type);
+      // A request made while the story loads is not evidence about a control.
+      if (phase === "control") observation.duringCheck.add(type);
+    };
+    await restrictHTTP(context, base, blocked);
     await context.routeWebSocket("**/*", (socket) => {
-      observation.blocked++;
+      blocked("websocket");
       return socket.close();
     });
     const page = await context.newPage();
@@ -63,7 +69,7 @@ export async function visitControl(
       navigated = true;
     });
     page.on("framenavigated", (frame) => {
-      if (!started || frame !== page.mainFrame()) return;
+      if (phase === "loading" || frame !== page.mainFrame()) return;
       const next = new URL(frame.url());
       if (
         next.origin !== base ||
@@ -107,8 +113,10 @@ export async function visitControl(
       page.evaluate(() => document.body?.classList.contains("sb-show-errordisplay"));
     if ((await broken()) || errors)
       return { ...observation, finding: error("The story failed before keyboard input.") };
-    started = true;
-    const finding = await run(page);
+    phase = "discovery";
+    const finding = await run(page, () => {
+      phase = "control";
+    });
     if (navigated)
       return {
         ...observation,
@@ -127,7 +135,7 @@ export async function visitControl(
     const finding = navigated
       ? pressFinding("unknown", "The action left this page. Verify the destination separately.")
       : error(
-          started
+          phase !== "loading"
             ? "The keyboard replay could not finish. Check the fixture and timeout."
             : "The story did not finish rendering. Check the preview and its assets.",
         );
