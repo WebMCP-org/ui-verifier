@@ -29,6 +29,7 @@ export function Detail({ item, run }: { item: Verdict; run: Report }) {
       <summary>
         <strong>{outcome === "not_applicable" ? "N/A" : outcome.toUpperCase()}</strong>
         <code>{checkId(item.ruleId, item.witness)}</code> ·{" "}
+        {item.screenStep && <b>{item.subject} · </b>}
         {mismatch ? (
           <>
             Reuse can keep the previous <mark>{mismatch.changed.join(", ")}</mark> in{" "}

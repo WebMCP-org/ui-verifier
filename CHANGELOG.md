@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- [Verify named steps in Storybook](docs/screens.md) with a held reply, a focused draft or an independent callback log. Missing observations stay visible in the panel, CLI and [health dashboard](docs/health.md#track-screen-steps).
+- Try the Orders screen at two widths. Three optional [agent skills](skills/) cover building the shared screen, checking its behavior and repairing a regression.
+- Keep reports, preview links and Replay with the selected Storybook when composed books use the same story ID.
+
 ## [0.20.0](https://github.com/WebMCP-org/ui-verifier/releases/tag/v0.20.0) · 2026-12-30
 
 ### Added

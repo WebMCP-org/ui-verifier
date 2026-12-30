@@ -1,3 +1,6 @@
+import type { Options } from "../storybook/inputs.ts";
+import { validateScreen } from "../storybook/screen.ts";
+import type { PlannedStep } from "./screens.ts";
 import { readCalibration, type CalibrationHealth, type CalibrationSource } from "./calibration.ts";
 import { readComparison, type ComparisonHealth, type ComparisonSource } from "./comparison.ts";
 export type { CalibrationSource, CalibrationHealth, ComparisonSource, ComparisonHealth };
@@ -28,6 +31,8 @@ export interface HealthOptions<Book extends string> {
   /** Include test harnesses, configuration and lockfiles in the build identity. */
   revision?: string;
   plan?: BrowserPlan;
+  /** Reuse the addon targets so a missing story or scan leaves a visible gap. */
+  screenTargets?: Partial<Record<Book, NonNullable<Options["targets"]>>>;
   evidence?: Pick<
     EvidenceOptions<Book>,
     "scorecard" | "focusedScorecard" | "runs" | "structure"
@@ -50,6 +55,7 @@ export interface HealthReport<Book extends string = string> {
   /** Omit for projects without markup checks. null means inputs are missing. */
   markup?: MarkupReport | null;
   verification: Evidence<Book>;
+  screenPlan?: PlannedStep[];
   calibration?: CalibrationHealth;
   comparison?: ComparisonHealth;
   storyRuns?: StoryRun<Book>[];
@@ -91,7 +97,19 @@ export function collectHealth<Book extends string>(
     },
     options.controlSource,
   );
-  const revision = options.revision ?? sourceRevision(files);
+  const screenPlan: PlannedStep[] = [];
+  const plans = [];
+  for (const book of Object.keys(options.screenTargets ?? {}))
+    if (!books.some((key) => key === book)) throw new Error("Unknown screen Storybook " + book);
+  for (const book of books) {
+    for (const [id, target] of Object.entries(options.screenTargets?.[book] ?? {})) {
+      if (target.screen === undefined) continue;
+      if (!id.trim()) throw new Error("Missing screen story ID.");
+      for (const step of validateScreen(target.screen)) screenPlan.push({ book, id, ...step });
+      plans.push({ path: "screen/" + book + "/" + id, text: JSON.stringify(target.screen) });
+    }
+  }
+  const revision = options.revision ?? sourceRevision(files, plans);
   const verification: Evidence<Book> = evidence
     ? readEvidence(evidence.folder, { books, plan, ...evidence, revision })
     : {
@@ -120,6 +138,7 @@ export function collectHealth<Book extends string>(
   return {
     schemaVersion: 2,
     ...(storyRuns && { storyRuns }),
+    ...(screenPlan.length && { screenPlan }),
     ...(evidence?.calibration && {
       calibration: readCalibration(
         evidence.folder,

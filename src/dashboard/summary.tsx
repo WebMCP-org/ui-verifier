@@ -1,5 +1,6 @@
 import * as React from "react";
 import { calibrationChecks } from "./calibration.tsx";
+import { screenGaps } from "./screens.tsx";
 import { journeyChecks } from "./journeys.tsx";
 import { browserChecks, sourceChecks, storyChecks } from "./checks.tsx";
 import {
@@ -83,6 +84,7 @@ export function Summary({ stale, ...props }: Inspect & { stale: boolean }) {
     ...calibrationChecks(props),
     ...(hasCurrentRuns ? browserChecks(data) : []),
     ...storyChecks(props, counterexample),
+    ...screenGaps(props),
     ...(summary ?? []),
   ];
   const missing =

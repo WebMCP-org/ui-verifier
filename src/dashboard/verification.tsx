@@ -16,6 +16,8 @@ import type { Issue } from "../health/scorecard.ts";
 import { Scans, Platform, BrowserChecks } from "./platform.tsx";
 import { Accessibility } from "./accessibility.tsx";
 import { Calibration } from "./calibration.tsx";
+import { screenResults } from "../health/screens.ts";
+import { ScreenRows, ScreenSummary } from "./screens.tsx";
 import { Markup } from "./markup.tsx";
 
 export function Verification(props: Inspect) {
@@ -23,7 +25,8 @@ export function Verification(props: Inspect) {
   const { counterexample } = useSettings();
   const { checks } = React.useContext(Extensions);
   const [query, set] = React.useState("");
-  const [selected, choose] = React.useState("Failures");
+  const steps = screenResults(data);
+  const [selected, choose] = React.useState(steps.length ? "Screen steps" : "Failures");
   const issues = (accept: (issue: Issue) => boolean): CheckView => ({
     filter: "Filter by rule, story or owner",
     render: (query) => <Incidents {...props} query={query} accept={accept} />,
@@ -48,6 +51,11 @@ export function Verification(props: Inspect) {
       },
     ],
   ]);
+  if (steps.length)
+    views.set("Screen steps", {
+      filter: "Filter by step, story, rule or result",
+      render: (query) => <ScreenRows {...props} steps={steps} query={query} />,
+    });
   if (data.behavior.suites.length)
     views.set("Browsers", {
       filter: "Filter by browser, suite, story or check",
@@ -75,6 +83,7 @@ export function Verification(props: Inspect) {
   return (
     <>
       <div className="health-grid">
+        <ScreenSummary steps={steps} />
         <Scans data={data} />
         <Platform data={data} />
       </div>

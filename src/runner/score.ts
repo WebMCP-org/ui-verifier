@@ -33,6 +33,7 @@ export function scoreSample(
   );
   const summary = summarizeStories(reports, elements);
   const issues = [];
+  const screenSteps = [];
   const stages: Record<string, number> = {};
   const themeOverrides = [];
   const policies = new Set<string>();
@@ -51,6 +52,8 @@ export function scoreSample(
     blockedRequests += Number(env.blockedRequests ?? 0);
     policies.add(run.policyRevision);
     for (const f of run.findings) {
+      if (f.screenStep)
+        screenSteps.push({ id: run.storyId, name: f.subject, rule: f.ruleId, outcome: f.outcome });
       if (f.outcome === "pass" || f.outcome === "not_applicable") continue;
       const definition = ruleDefinition(run.policy, f.ruleId);
       issues.push({
@@ -62,7 +65,7 @@ export function scoreSample(
         method: f.method,
         scope: f.scope,
         severity: f.severity,
-        check: f.witness?.rule,
+        check: f.screenStep ? f.subject : f.witness?.rule,
         experimental: f.witness?.experimental,
         owner: definition.owner,
         summary: f.summary,
@@ -108,6 +111,7 @@ export function scoreSample(
     command,
     index: coverage?.findings,
     summary,
+    ...(screenSteps.length && { screenSteps }),
     issues,
   };
   return sample;

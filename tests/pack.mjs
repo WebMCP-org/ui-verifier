@@ -197,7 +197,7 @@ function verifyComposition(consumer) {
   assert.equal(compositionCheck({ ...slots, component: "Unknown" }, 2).outcome, "unknown");
 }
 
-// Copy the tracked example, including both hidden Storybook config folders,
+// Copy the tracked example, including the hidden Storybook config folders,
 // without developer files, build outputs, or the consumer test harness.
 function copyExample(dir) {
   mkdirSync(dir, { recursive: true });
@@ -206,7 +206,7 @@ function copyExample(dir) {
     // Uploading the Storybook configs requires include-hidden-files on the preview.
     assert.match(
       file,
-      /^(?:\.storybook(?:-native)?\/)?[\w-]+(?:\.stories)?\.(?:tsx?|mjs|css|html|json|mdx)$/,
+      /^(?:\.storybook(?:-native|-screens)?\/)?[\w-]+(?:\.stories)?\.(?:tsx?|mjs|css|html|json|mdx)$/,
     );
     assert.ok(lstatSync(join(orders, file)).isFile(), file);
     cpSync(join(orders, file), join(dir, file));
@@ -218,12 +218,24 @@ function verifyOrders(archive) {
   const consumer = join(temp, "orders");
   copyExample(consumer);
   install(consumer);
+  for (const name of [
+    "build-storybook-screen",
+    "check-screen-behavior",
+    "repair-screen-regression",
+  ]) {
+    const skill = readFileSync(
+      join(consumer, "node_modules/@mcp-b/ui-verifier/skills", name, "SKILL.md"),
+      "utf8",
+    );
+    assert.ok(skill.startsWith("---\nname: " + name + "\ndescription: "), "Invalid skill " + name);
+  }
   copyCheck(consumer, "public-api.ts");
   for (const name of [
     "activation",
     "calibration",
     "comparison",
     "components",
+    "editors",
     "form-owners",
     "health",
     "matrix",
@@ -231,6 +243,7 @@ function verifyOrders(archive) {
     "runtime",
     "saved",
     "scorecard",
+    "screens",
     "shadow",
   ])
     copyCheck(consumer, "check-" + name + ".mjs");
@@ -301,6 +314,7 @@ function verifyOrders(archive) {
     return contract;
   });
   assert.deepEqual(contracts[0], contracts[1]);
+  console.log(run(consumer, "node", ["check-screens.mjs"]).trim());
   return consumer;
 }
 
