@@ -2,7 +2,7 @@
 
 Select invoice **1043** and click **Approve**. Did the callback receive **1043**, exactly once? This guide adds a local story, shows a stale callback in the UI Verifier panel and runs the same check in CI. It never contacts a payment service.
 
-Want to try it before changing a project? [Download the Orders demo](https://github.com/WebMCP-org/ui-verifier/releases/download/v0.20.0/ui-verifier-demo.zip) and follow the README inside. It includes React, native custom elements and a lockfile.
+Want to try it before changing a project? [Download the Orders demo](https://github.com/WebMCP-org/ui-verifier/releases/download/v0.21.0/ui-verifier-demo.zip) and follow the README inside. It includes React, native custom elements and a lockfile.
 
 ## Install the release
 
@@ -11,13 +11,13 @@ Run these commands in the package that owns your Storybook. Use Node **24.11.0+*
 Install the [npm package](https://www.npmjs.com/package/@mcp-b/ui-verifier) and Playwright for the browser replay.
 
 ```sh
-pnpm add -D @mcp-b/ui-verifier@0.20.0 playwright@1.61.1 --ignore-scripts
+pnpm add -D @mcp-b/ui-verifier@0.21.0 playwright@1.61.1 --ignore-scripts
 pnpm exec playwright install chromium
 ```
 
-With npm, use `npm install --save-dev @mcp-b/ui-verifier@0.20.0 playwright@1.61.1 --ignore-scripts` and replace `pnpm exec` with `npx`. At a pnpm workspace root use `-Dw`. These commands skip dependency install scripts. If your project requires them, follow its [reviewed dependency policy](https://pnpm.io/cli/approve-builds).
+With npm, use `npm install --save-dev @mcp-b/ui-verifier@0.21.0 playwright@1.61.1 --ignore-scripts` and replace `pnpm exec` with `npx`. At a pnpm workspace root use `-Dw`. These commands skip dependency install scripts. If your project requires them, follow its [reviewed dependency policy](https://pnpm.io/cli/approve-builds).
 
-Commit the manifest and lockfile together. For a checksummed tarball, follow the [GitHub archive instructions](https://github.com/WebMCP-org/ui-verifier/blob/v0.20.0/DISTRIBUTION.md#install-from-a-github-release). The Storybook panel works without Playwright. Vitest and Lean are optional.
+Commit the manifest and lockfile together. For a checksummed tarball, follow the [GitHub archive instructions](https://github.com/WebMCP-org/ui-verifier/blob/v0.21.0/DISTRIBUTION.md#install-from-a-github-release). The Storybook panel works without Playwright. Vitest and Lean are optional.
 
 ## Register the addon
 

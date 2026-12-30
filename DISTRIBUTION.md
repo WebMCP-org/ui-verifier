@@ -5,21 +5,21 @@
 Use the [npm package](https://www.npmjs.com/package/@mcp-b/ui-verifier) in the project that owns Storybook. The [integration guide](docs/integration.md) covers the addon and browser checks.
 
 ```sh
-npm install --save-dev @mcp-b/ui-verifier@0.20.0
+npm install --save-dev @mcp-b/ui-verifier@0.21.0
 ```
 
 Commit the manifest and lockfile together. Run `pnpm exec verify-ui --version` in that project to check the installed CLI. For releases before 0.21.0, use `node -p "require('@mcp-b/ui-verifier/package.json').version"`. Rebuild Storybook, replay a passing story and confirm that a deliberately broken fixture still fails for the expected reason. To roll back, revert the manifest and lockfile together.
 
 ## Install from a GitHub release
 
-For a vendored copy, download the package and verify it against the [release](https://github.com/WebMCP-org/ui-verifier/releases/tag/v0.20.0). No GitHub account is required.
+For a vendored copy, download the package and verify it against the [release](https://github.com/WebMCP-org/ui-verifier/releases/tag/v0.21.0). No GitHub account is required.
 
 ```sh
 (
   set -e
-  release=https://github.com/WebMCP-org/ui-verifier/releases/download/v0.20.0
-  mkdir -p vendor/ui-verifier-0.20.0
-  cd vendor/ui-verifier-0.20.0
+  release=https://github.com/WebMCP-org/ui-verifier/releases/download/v0.21.0
+  mkdir -p vendor/ui-verifier-0.21.0
+  cd vendor/ui-verifier-0.21.0
   curl -fLsS "$release/ui-verifier.tgz" -o ui-verifier.tgz
   curl -fLsS "$release/ui-verifier.tgz.sha256" -o ui-verifier.tgz.sha256
   shasum -a 256 -c ui-verifier.tgz.sha256
@@ -29,7 +29,7 @@ For a vendored copy, download the package and verify it against the [release](ht
 Continue only after `ui-verifier.tgz: OK`. On Linux you can use `sha256sum -c`.
 
 ```sh
-pnpm add -D ./vendor/ui-verifier-0.20.0/ui-verifier.tgz playwright@1.61.1 --ignore-scripts
+pnpm add -D ./vendor/ui-verifier-0.21.0/ui-verifier.tgz playwright@1.61.1 --ignore-scripts
 pnpm exec playwright install chromium
 ```
 
