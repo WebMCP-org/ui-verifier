@@ -1,0 +1,92 @@
+name: Release
+
+on:
+  workflow_run:
+    workflows: [Verify]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+jobs:
+  version:
+    # workflow_run can also run after an untrusted PR named main. Never check
+    # out its code or consume its artifacts with a privileged token.
+    if: >-
+      github.repository == 'WebMCP-org/ui-verifier' &&
+      vars.RELEASE_REPOSITORY == github.repository &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.path == '.github/workflows/ci.yml' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_sha == github.sha &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      action: ${{ steps.plan.outputs.action }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@4cbb64a53e7dfdd97c7d96a8ba859a70b38ed060 # v1.23.3
+        with:
+          version: "1.12.0"
+          node-version-file: .node-version
+          cache: false
+          run-install: false
+      - name: Detect a merged version bump
+        id: plan
+        run: node scripts/release-plan.mjs >> "$GITHUB_OUTPUT"
+      - name: Install Changesets only when there are pending notes
+        if: steps.plan.outputs.action == 'version'
+        run: vp install --frozen-lockfile --ignore-scripts
+      - name: Open or update the version PR
+        if: steps.plan.outputs.action == 'version'
+        id: changesets
+        uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
+        with:
+          version-script: pnpm run changeset:version
+          pr-base-branch: main
+          pr-title: "ci: version packages"
+          commit-message: "ci: version packages"
+      - name: Explain the automatic publication in the version PR
+        if: steps.changesets.outputs.pr-number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ steps.changesets.outputs.pr-number }}
+        run: |
+          node scripts/release-notes.mjs --pr > "$RUNNER_TEMP/notes.md"
+          gh api --silent --method PATCH "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" -F body=@"$RUNNER_TEMP/notes.md"
+
+  publish:
+    needs: version
+    if: needs.version.outputs.action == 'publish'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: npm-publish
+    permissions:
+      actions: read
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Verify and promote the tested package and demo
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERIFY_RUN: ${{ github.event.workflow_run.id }}
+        run: bash scripts/publish-release.sh "$VERIFY_RUN"

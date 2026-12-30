@@ -1,2 +1,3 @@
 - Keep application-specific policies, selectors and data in the consuming project.
 - Validate the idea first. Run focused tests and CI at the end. Use the packed consumer check for changes to the public API or Storybook integration.
+- Add a changeset for user-facing changes. The release PR updates the version, changelog and install instructions.
