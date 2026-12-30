@@ -142,9 +142,17 @@ async function checkDiscovery() {
   const root = mkdtempSync(join(tmpdir(), "activation-"));
   try {
     const entries = Object.fromEntries(
-      ["list--a", "list--b", "empty", "broken", "clock", "effect", "reporter", "unconfirmed"].map(
-        (id) => [id, { type: "story", id, title: id.split("--")[0] }],
-      ),
+      [
+        "list--a",
+        "list--b",
+        "empty",
+        "broken",
+        "clock",
+        "requests",
+        "effect",
+        "reporter",
+        "unconfirmed",
+      ].map((id) => [id, { type: "story", id, title: id.split("--")[0] }]),
     );
     writeFileSync(join(root, "index.json"), JSON.stringify({ entries }));
     writeFileSync(
@@ -160,6 +168,23 @@ async function checkDiscovery() {
           };
           requestAnimationFrame(() => {
             document.querySelector("section").innerHTML = '<button>private</button>';
+          });
+        }
+        if (id === "requests") {
+          const section = document.querySelector("section");
+          section.remove();
+          // Both mounts block a fetch before the controls exist. Only the
+          // second control attempts to load the optional provider.
+          fetch("https://assets.invalid/private-startup").catch(() => {
+            section.innerHTML = "<button>First</button><button>Second</button>";
+            const [, second] = section.querySelectorAll("button");
+            second.onclick = () => {
+              const script = document.createElement("script");
+              script.src = "https://assets.invalid/private-provider.js";
+              document.head.append(script);
+              new WebSocket("wss://assets.invalid/private-room");
+            };
+            document.querySelector("main").append(section);
           });
         }
         if (id === "clock") {
@@ -211,6 +236,18 @@ async function checkDiscovery() {
       scanFocus(root, { sample: "variants", control: 2, story: ["list--b"] }),
       /sampling/,
     );
+    const requests = await scanFocus(root, { story: ["requests"] });
+    assert.equal(requests.exitCode, 0);
+    assert.equal(requests.counts.pass, 2);
+    const [run] = requests.reports;
+    assert.equal(run.environment.blockedRequests, 4);
+    assert.equal(run.environment.blockedResourceTypes, "fetch, script, websocket");
+    const [quiet, provider] = run.findings;
+    assert.equal(quiet.witness.blockedRequests, undefined);
+    assert.equal(provider.witness.blockedRequests, 2);
+    assert.equal(provider.witness.blockedResourceTypes, "script, websocket");
+    assert.doesNotMatch(JSON.stringify(requests), /private|assets\.invalid/);
+
     const clock = await scanFocus(root, { story: ["clock"], fixedTime: new Date(0) });
     assert.equal(clock.counts.pass, 2);
     assert.equal(clock.reports[0].environment.fixedTime, "1970-01-01T00:00:00.000Z");

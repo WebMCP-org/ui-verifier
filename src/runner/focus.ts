@@ -10,6 +10,7 @@ import { report, type Finding, type Report } from "../policy/report.ts";
 import { pressFinding } from "../behavior/press.ts";
 import { pressControl, pressControls, selectPresses, type PressTarget } from "./press-controls.ts";
 import { visitControl } from "./press-preview.ts";
+import { BlockedRequests } from "./requests.ts";
 import { checkPressFocus, pressTiming, type PressOptions } from "./press.ts";
 
 const activation = policyInput({
@@ -50,7 +51,7 @@ export interface FocusOptions
 interface Story {
   id: string;
   controls: number;
-  blocked: number;
+  blocked: BlockedRequests;
   blockedWorkers: number;
   stage: string;
   findings: Map<number, Finding>;
@@ -89,7 +90,7 @@ export async function scanFocus(directory: string, options: FocusOptions = {}) {
   const stories: Story[] = selected.map((id) => ({
     id,
     controls: 0,
-    blocked: 0,
+    blocked: new BlockedRequests(),
     blockedWorkers: 0,
     stage: "unconfirmed",
     findings: new Map(),
@@ -122,10 +123,10 @@ export async function scanFocus(directory: string, options: FocusOptions = {}) {
       async function visit(story: Story, seen?: Set<string>, repeat?: PressTarget) {
         if (options.stop?.()) throw new Error("Stopped by operator.");
         let target = repeat;
-        const { blocked, blockedWorkers, stage, finding } = await visitControl(
-          preview,
+        const { duringCheck, blockedWorkers, stage, finding } = await visitControl(
+          { ...preview, blocked: story.blocked },
           story.id,
-          async (page) => {
+          async (page, beginCheck) => {
             const nodes = await pressControls(page, selector);
             if (!repeat) {
               story.controls = nodes.length;
@@ -147,6 +148,7 @@ export async function scanFocus(directory: string, options: FocusOptions = {}) {
                 "unknown",
                 "The control changed between mounts. Isolate a stable fixture.",
               );
+            beginCheck();
             return checkPressFocus(pressControl(page, node.index, selector), {
               key,
               settleMs,
@@ -155,10 +157,11 @@ export async function scanFocus(directory: string, options: FocusOptions = {}) {
             });
           },
         );
-        story.blocked += blocked;
         story.blockedWorkers += blockedWorkers;
         if (!repeat) story.stage = stage;
         else if (story.stage !== stage) story.stage = "unconfirmed";
+        if (finding && target && duringCheck.count)
+          finding.witness = { ...finding.witness, ...duringCheck.fields() };
         if (finding) story.findings.set(target?.position ?? 0, finding);
       }
       await parallel([...groups.values()], workers, async (group) => {
@@ -222,7 +225,7 @@ function focusResults(stories: Story[], environment: Report["environment"]) {
           controls: available,
           checked,
           skipped: available - checked,
-          blockedRequests: blocked,
+          ...blocked.fields(),
         },
       );
     },

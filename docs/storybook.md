@@ -70,6 +70,14 @@ The CLI serves a trusted static build on loopback. Every story gets a fresh Chro
 
 If a loader waits for a service worker, the standalone runner can fail before the story renders. When [Playwright](https://playwright.dev/docs/service-workers) reports a blocked registration, look for `environment.blockedServiceWorkerRegistrations` in the JSON. Failed story checks include the warning. A story that handles the block keeps its own result. Confirm that any expected mock actually answered. For worker-dependent fixtures such as browser MSW, use the project's compatible browser runner or supply a local fixture for this replay.
 
+### Inspect blocked requests
+
+A dialog can open and keep focus while the script that fills it fails to load. The text output of `verify-ui stories` and `verify-ui focus` lists up to five affected stories. Check the fixture and assert the result the user should see. A deliberate offline fallback can also produce a warning, so these observations leave the verdict unchanged.
+
+With `--json`, each browser visit records `environment.blockedRequests`. A positive count also includes `environment.blockedResourceTypes`, a sorted, comma-separated list of [resource types](https://playwright.dev/docs/api/class-request#request-resource-type). These fields omit request URLs, headers and bodies. Service worker registrations have their own counter.
+
+The count covers requests intercepted during the observation window. `stories` counts blocked HTTP requests. [Keyboard checks](browser.md#check-the-result-of-an-action) also count WebSocket attempts. A zero count alone cannot confirm that a mock answered or that every network path was exercised.
+
 ## Verify custom elements
 
 Use the public manifest for the element's attributes, slots and events. Tell the verifier which attributes actually need an `attributeChangedCallback`. You can also scope each action selector to the canvas or to one open shadow root.

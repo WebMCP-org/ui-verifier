@@ -4,7 +4,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { chromium } from "playwright";
-import { isPreviewRequest, serveStorybook, verifyStory, unavailable } from "./preview-server.ts";
+import { serveStorybook, verifyStory, unavailable } from "./preview-server.ts";
+import { BlockedRequests, requestWarnings, restrictHTTP } from "./requests.ts";
 import { report, diagnostic, type Report } from "../policy/report.ts";
 import { expiryWarnings } from "../policy/exceptions.ts";
 import { engineVersion, type Policy } from "../policy/resolve.ts";
@@ -95,15 +96,11 @@ export async function scanStories(dir: string, values: ScanOptions = {}) {
           const started = performance.now();
           const page = await browser.newPage(contextOptions);
           try {
-            let blocked = 0;
-            await page.context().route("**/*", (route) => {
-              if (isPreviewRequest(route.request().url(), server.base)) return route.continue();
-              ++blocked;
-              return route.abort();
-            });
+            const blocked = new BlockedRequests();
+            await restrictHTTP(page.context(), server.base, (type) => blocked.add(type));
             const run = await verifyStory(page, server.base, id, theme, timeout, values.initial);
             run.environment.elapsedMs = Math.round(performance.now() - started);
-            run.environment.blockedRequests = blocked;
+            Object.assign(run.environment, blocked.fields());
             run.environment.browser = "Chromium " + browser.version();
             run.environment.forcedColors = contextOptions.forcedColors;
             if (values.fingerprint && run.environment.stage) {
@@ -181,7 +178,8 @@ export async function stories(dir: string, args: string[]) {
           console.error(run.storyId, diagnostic(f));
       }
     }
-    console.error(reports.length + " stories", counts);
+    for (const warning of requestWarnings(reports)) console.warn(warning);
+    console.error(reports.length, reports.length === 1 ? "story" : "stories", counts);
   }
   return scan.exitCode;
 }
