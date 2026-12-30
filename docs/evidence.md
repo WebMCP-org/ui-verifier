@@ -38,7 +38,7 @@ Use a trusted build. These checks detect inconsistent data. They cannot establis
 
 Import `recommended` from `@mcp-b/ui-verifier` and `resolvePolicy` from `@mcp-b/ui-verifier/policy`. A preset can extend other presets, supply versioned definitions and set severity, budgets and targets. Each project supplies its own preset. A target can add another `policy`. Compose intermediate organization or component layers through `extends`. Registering a definition describes the requirement. Its adapter still has to supply evidence.
 
-Locks survive extension order. A smaller maximum or a larger minimum is stricter. The resolver rejects cycles, conflicting definitions, missing dependencies and attempts to drop required targets or disable a locked adapter. An exception needs `ruleId`, `owner`, `reason`, one exact `scope` and `expires` in YYYY-MM-DD format. Expiry is checked at resolution and when the report is created. Inspect `policy.layers`, `policy.rules[id].origins`, `exceptions` and `policyRevision`. Only trusted code may supply a preset module or a transition function.
+Locks survive extension order. A smaller maximum or a larger minimum is stricter. The resolver rejects cycles, conflicting definitions, missing dependencies and attempts to drop required targets or disable a locked adapter. An exception needs `ruleId`, `owner`, `reason`, one exact `scope` and `expires` in YYYY-MM-DD format. The exception stops applying at midnight UTC on that date. An expired exception triggers a build warning and the original rule applies again. Invalid dates still stop the build. Inspect `policy.layers`, `policy.rules[id].origins`, `exceptions` and `policyRevision`. Only trusted code may supply a preset module or a transition function.
 
 | Exit | Decision                                                       |
 | ---- | -------------------------------------------------------------- |
@@ -70,7 +70,9 @@ const preset = {
 } satisfies Preset;
 ```
 
-Choose a future expiry for the review. Use the `axe/` prefix in exceptions. Keep severity on `rules.axe`. A single exception covers every affected node for that check in this story. The recorded finding still has `ruleId: "axe"` and its original outcome. The CLI labels covered failures and unknowns with the exception ID and expiry. Errors always stop CI. An exception for plain `axe` covers **all** current and future axe checks in the story. Replace it before adding narrower ones. Overlapping exceptions are rejected.
+Pick a future date for review. The build checks every configured scope. A fresh replay checks the date again, so a static Storybook can outlive the exception. The affected story shows a warning in the panel and CLI. JSON lists inactive entries in `policy.expiredExceptions` with the rule ID, scope and date. Only `policy.exceptions` can cover a finding. Previously saved reports keep the decision made at capture time. Rebuild once when upgrading an older preview.
+
+Use the `axe/` prefix in exceptions. Keep severity on `rules.axe`. A single exception covers every affected node for that check in this story. The recorded finding still has `ruleId: "axe"` and its original outcome. The CLI labels covered failures and unknowns with the exception ID and expiry. Errors always stop CI. An exception for plain `axe` covers **all** current and future axe checks in the story. Replace it before adding narrower ones. Overlapping exceptions are rejected.
 
 Errors take precedence, then failures, then unknowns. The detailed report retains every outcome. `not_applicable` and exceptions add no passing evidence. CV01 compares promised story IDs against the full built index, independently of an individual filtered replay. The panel matches story ID, input revision and run ID. It discards stale replies on edits, control changes and cancellation. The public `summarizeStories` function takes a single scenario and rejects duplicate IDs.
 

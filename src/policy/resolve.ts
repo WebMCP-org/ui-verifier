@@ -1,4 +1,4 @@
-import { conflictingException, knownExceptionRule } from "./exceptions.ts";
+import { atDate, conflictingException, knownExceptionRule, validDay } from "./exceptions.ts";
 import { isRule, type categories } from "./shape.ts";
 import manifest from "../../package.json" with { type: "json" };
 
@@ -56,6 +56,8 @@ export interface Policy {
   layers: string[];
   rules: Record<string, EffectiveRule>;
   exceptions: Exception[];
+  /** Informational only. Expired exceptions cannot excuse a finding. */
+  expiredExceptions?: Pick<Exception, "ruleId" | "scope" | "expires">[];
 }
 
 const priority = { off: 0, warn: 1, error: 2 };
@@ -140,7 +142,7 @@ function configure(current: EffectiveRule, value: Severity | Settings, origin: s
   return next;
 }
 
-function addException({ rules, exceptions }: Policy, waiver: Exception, today: string) {
+function addException({ rules, exceptions }: Policy, waiver: Exception) {
   // Do not silently turn an attempted per-check exception in a JS preset into a blanket waiver.
   requireSetting(
     waiver.ruleId !== "axe" || !("axeRule" in waiver),
@@ -155,11 +157,8 @@ function addException({ rules, exceptions }: Policy, waiver: Exception, today: s
     "Exceptions need a known rule, owner, reason and exact scope.",
   );
   requireSetting(
-    /^\d{4}-\d{2}-\d{2}$/.test(waiver.expires) &&
-      Number.isFinite(Date.parse(waiver.expires)) &&
-      new Date(waiver.expires).toISOString().startsWith(waiver.expires) &&
-      today < waiver.expires,
-    `Expired or invalid exception for ${waiver.ruleId}.`,
+    validDay(waiver.expires),
+    `Invalid exception expiry for ${waiver.ruleId}. Use a UTC date in YYYY-MM-DD format.`,
   );
   exceptions.push({ ...waiver });
 }
@@ -228,7 +227,7 @@ export function resolvePolicy(
       }
       rules[id] = next;
     }
-    for (const waiver of layer.exceptions ?? []) addException(policy, waiver, today);
+    for (const waiver of layer.exceptions ?? []) addException(policy, waiver);
   }
 
   for (const [id, rule] of Object.entries(rules)) {
@@ -239,11 +238,12 @@ export function resolvePolicy(
       rule.origins.severity = origin;
     }
   }
-  const conflict = conflictingException(policy.exceptions);
+  const effective = atDate(policy, today);
+  const conflict = conflictingException(effective.exceptions);
   if (conflict)
     throw new Error(
       `Duplicate or overlapping exception for ${conflict.ruleId} in ${conflict.scope}.`,
     );
   checkDependencies(rules);
-  return policy;
+  return effective;
 }

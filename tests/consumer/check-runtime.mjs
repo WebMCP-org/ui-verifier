@@ -3,7 +3,14 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
 import { storyWidth } from "@mcp-b/ui-verifier/storybook/workbench";
-import { serveStorybook, verifyStory } from "@mcp-b/ui-verifier/runner/preview-server";
+import { recommended } from "@mcp-b/ui-verifier";
+import { resolvePolicy } from "@mcp-b/ui-verifier/policy";
+import { report, isReport } from "@mcp-b/ui-verifier/report";
+import {
+  serveStorybook,
+  verifyMountedStory,
+  verifyStory,
+} from "@mcp-b/ui-verifier/runner/preview-server";
 import { serveAssets, changedPixels, measureAssets } from "@mcp-b/ui-verifier/runner/delivery";
 import { checkStyleSupport } from "@mcp-b/ui-verifier/runner/css-support";
 import { reviewStories, summarizeRendered } from "@mcp-b/ui-verifier/runner/review";
@@ -62,6 +69,7 @@ export async function checkStartup(browser) {
         assert.equal(plain.exitCode, 3);
         assert.equal(plain.findings[0].reason, "The story failed to render.");
         assert.equal(plain.environment.blockedServiceWorkerRegistrations, undefined);
+        await checkFrozenPreview(page);
       } finally {
         await page.close();
       }
@@ -98,6 +106,61 @@ export async function checkStartup(browser) {
   } finally {
     rmSync(fixture, { recursive: true, force: true });
   }
+}
+
+// A story can freeze its clock before expiry. CI must use its own UTC day.
+async function checkFrozenPreview(page) {
+  const old = "2019-12-31";
+  const policy = resolvePolicy(
+    {
+      name: "fixture",
+      version: "1",
+      extends: [recommended],
+      rules: { LY01: "error" },
+      exceptions: [
+        {
+          ruleId: "LY01",
+          scope: "receipt",
+          owner: "shop",
+          reason: "Review",
+          expires: "2020-01-01",
+        },
+      ],
+    },
+    old,
+  );
+  const before = report(
+    { storyId: "receipt", inputRevision: "mounted", runId: "fixture" },
+    policy,
+    "policy",
+    [
+      {
+        ruleId: "LY01",
+        outcome: "fail",
+        method: "browser",
+        subject: "page",
+        scope: "width",
+        summary: "Clipped.",
+      },
+    ],
+    {},
+    { today: old },
+  );
+  assert.equal(before.findings[0].severity, "error");
+  assert.equal(before.findings[0].exception.expires, "2020-01-01");
+  assert.equal(before.exitCode, 0);
+  await page.evaluate((run) => {
+    window.__uiVerifier = {
+      storyId: run.storyId,
+      inputRevision: run.inputRevision,
+      verify: async (runId) => ({ ...run, runId }),
+    };
+  }, before);
+  const after = await verifyMountedStory(page, "receipt", 5000);
+  assert.ok(isReport(after));
+  assert.equal(after.findings[0].outcome, "fail");
+  assert.equal(after.findings[0].exception, undefined);
+  assert.equal(after.exitCode, 1);
 }
 
 export async function checkRuntime(page) {

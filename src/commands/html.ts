@@ -5,6 +5,7 @@ import postcss from "postcss";
 import { checkHtml, tokenNames } from "../markup/html.ts";
 import { importOxlint } from "../markup/oxlint.ts";
 import { readManifests } from "../markup/manifest.ts";
+import { expiryWarnings } from "../policy/exceptions.ts";
 import { diagnostic, report } from "../policy/report.ts";
 import { normalize, policyInput, revision, choosePreset } from "../policy/revision.ts";
 
@@ -65,6 +66,9 @@ export async function htmlCommand(path: string, args: string[]) {
     },
   );
   if (values.json) console.log(JSON.stringify(run));
-  else for (const item of run.findings) console.error(diagnostic(item));
+  else {
+    for (const message of expiryWarnings(run.policy, run.storyId)) console.warn(message);
+    for (const item of run.findings) console.error(diagnostic(item));
+  }
   return run.exitCode;
 }

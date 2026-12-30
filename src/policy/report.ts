@@ -1,4 +1,4 @@
-import { checkId, exceptionFor } from "./exceptions.ts";
+import { atDate, checkId, exceptionFor } from "./exceptions.ts";
 import { isRecord } from "../json.ts";
 import type { EffectiveRule, Exception, Policy, Severity } from "./resolve.ts";
 import { isEvidence, isPolicy, type outcomes, type methods } from "./shape.ts";
@@ -116,10 +116,7 @@ export function report(
     kind = "subject",
   }: { today?: string; kind?: "subject" | "index" } = {},
 ): Report {
-  // A static Storybook may outlive its exception. Check again in the preview and CLI.
-  for (const exception of policy.exceptions) {
-    if (today >= exception.expires) throw new Error(`Expired exception for ${exception.ruleId}.`);
-  }
+  const effective = atDate(policy, today);
   const findings: Verdict[] = [];
   for (const [id, setting] of Object.entries(policy.rules)) {
     const selected = evidence.filter((f) => f.ruleId === id);
@@ -152,7 +149,7 @@ export function report(
         ...result,
         severity,
         ruleVersion: definition.version,
-        exception: exceptionFor(policy, identity.storyId, id, result.witness),
+        exception: exceptionFor(effective, identity.storyId, id, result.witness),
       });
     }
   }
@@ -160,7 +157,7 @@ export function report(
   return {
     schemaVersion: 1,
     ...identity,
-    policy,
+    policy: effective,
     policyRevision,
     environment,
     findings,

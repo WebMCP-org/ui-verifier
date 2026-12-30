@@ -1,6 +1,6 @@
 import { isCount, isMember, isRecord, isStringList, records } from "../json.ts";
 import type { EffectiveRule, Exception, Policy, Rule } from "./resolve.ts";
-import { conflictingException, exceptionFor, knownExceptionRule } from "./exceptions.ts";
+import { conflictingException, exceptionFor, knownExceptionRule, validDay } from "./exceptions.ts";
 import type { Verdict } from "./report.ts";
 
 /** The policy reader accepts exactly the groups the panel can display. */
@@ -67,8 +67,7 @@ function isException(value: unknown): value is Exception {
     value.scope !== "*" &&
     named(value.reason) &&
     named(value.owner) &&
-    named(value.expires) &&
-    /^\d{4}-\d{2}-\d{2}$/.test(value.expires)
+    validDay(value.expires)
   );
 }
 
@@ -81,9 +80,18 @@ export function isPolicy(value: unknown): value is Policy {
     !records(value.exceptions)
   )
     return false;
-  const { rules, exceptions } = value;
+  const { rules, exceptions, expiredExceptions } = value;
   return (
     Object.entries(rules).every(([id, setting]) => isEffective(setting, id)) &&
+    (expiredExceptions === undefined ||
+      (records(expiredExceptions) &&
+        expiredExceptions.every(
+          (e) =>
+            knownExceptionRule(rules, e.ruleId) &&
+            named(e.scope) &&
+            e.scope !== "*" &&
+            validDay(e.expires),
+        ))) &&
     exceptions.every(isException) &&
     exceptions.every((e) => knownExceptionRule(rules, e.ruleId)) &&
     !conflictingException(exceptions)

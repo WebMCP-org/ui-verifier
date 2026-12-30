@@ -1,6 +1,44 @@
 import { isRecord } from "../json.ts";
 import type { Exception, Policy } from "./resolve.ts";
 
+export function validDay(day: unknown): day is string {
+  return (
+    typeof day === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(day) &&
+    Number.isFinite(Date.parse(day)) &&
+    new Date(day).toISOString().startsWith(day)
+  );
+}
+
+/** A preview may stay open past midnight. Recheck the effective policy
+ * without changing earlier reports or reviving exceptions on a clock reset. */
+export function atDate(policy: Policy, today: string): Policy {
+  if (!validDay(today)) throw new Error("Expected a UTC day in YYYY-MM-DD format.");
+  const expired = policy.exceptions.filter(({ expires }) => expires <= today);
+  if (!expired.length) return policy;
+  return {
+    ...policy,
+    exceptions: policy.exceptions.filter(({ expires }) => expires > today),
+    expiredExceptions: [
+      ...(policy.expiredExceptions ?? []),
+      ...expired.map(({ ruleId, scope, expires }) => ({ ruleId, scope, expires })),
+    ],
+  };
+}
+
+export function expiryWarnings(policy: Policy, subject?: string) {
+  return [
+    ...new Set(
+      (policy.expiredExceptions ?? [])
+        .filter(({ scope }) => subject === undefined || subject === scope)
+        .map(
+          ({ ruleId, scope, expires }) =>
+            `${ruleId} exception for ${scope} expired on ${expires} UTC and no longer applies.`,
+        ),
+    ),
+  ];
+}
+
 const axeId = /^axe\/[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
 
 /** A scoped axe exception names the check that produced the finding. Older

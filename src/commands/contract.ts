@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { parseArgs, type ParseArgsOptionsConfig } from "node:util";
+import { expiryWarnings } from "../policy/exceptions.ts";
 import { diagnostic, report } from "../policy/report.ts";
 import { choosePreset, normalize, policyInput, revision } from "../policy/revision.ts";
 import { checkService } from "../behavior/service.ts";
@@ -55,11 +56,13 @@ export async function contractCommand(
       : { schema: normalize(file), target: "local fixtures" },
   );
   if (values.json) console.log(JSON.stringify(result));
-  else
+  else {
+    for (const message of expiryWarnings(result.policy, result.storyId)) console.warn(message);
     for (const row of result.findings) {
       console.error(diagnostic(row));
       if (row.witness?.candidate) console.error(JSON.stringify(row.witness.candidate));
       else if (jsx && row.witness) console.error(JSON.stringify(row.witness));
     }
+  }
   return result.exitCode;
 }

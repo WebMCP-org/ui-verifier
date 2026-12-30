@@ -1,4 +1,5 @@
 import { fileURLToPath } from "node:url";
+import { expiryWarnings } from "../policy/exceptions.ts";
 import { collect, type Options } from "./inputs.ts";
 import type { UserConfig } from "vite";
 
@@ -32,6 +33,12 @@ export function viteFinal(config: UserConfig, options: Options): UserConfig {
             this.addWatchFile(file);
             files.add(file);
           });
+          const warnings = new Set(expiryWarnings(data.defaults.policy));
+          for (const { overrides } of Object.values(data.targets)) {
+            if (overrides)
+              for (const message of expiryWarnings(overrides.policy)) warnings.add(message);
+          }
+          for (const message of warnings) this.warn(message);
           const promised = new Set(Object.keys(data.targets));
           for (const rule of Object.values(data.defaults.policy.rules)) {
             if (rule.severity !== "off") {
