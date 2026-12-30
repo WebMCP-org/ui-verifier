@@ -7,19 +7,20 @@ export async function waitForStory(page: Page, storyId: string, timeout: number)
 }
 
 export async function confirmStory(page: Page, id: string, opening: boolean) {
-  const ok = await page.evaluate(
+  const stage = await page.evaluate(
     ({ id, opening }) => {
       const bridge = window.__uiVerifier;
-      return (
-        bridge?.storyId === id &&
-        bridge.completed &&
-        (opening
+      if (bridge?.storyId !== id || !bridge.completed) return;
+      if (
+        opening
           ? bridge.stage === "initial"
-          : bridge.stage === "rendered" || bridge.stage === "played")
-      );
+          : bridge.stage === "rendered" || bridge.stage === "played"
+      )
+        return bridge.stage;
     },
     { id, opening },
   );
-  if (!ok)
+  if (!stage)
     throw new Error("Unconfirmed story completion. Check the addon, reporters and play function.");
+  return stage;
 }

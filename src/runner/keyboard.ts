@@ -1,6 +1,9 @@
 import type { Page } from "playwright";
 import { verifyMountedStory } from "./preview-server.ts";
 
+export { checkPressFocus, type PressOptions } from "./press.ts";
+export { scanFocus, type FocusOptions } from "./focus.ts";
+
 /** Allow redirecting sentinels two frames to hand off focus. An inaccessible
  * frame or the browser's own UI cannot provide evidence about its inner target. */
 export async function focusDestination(page: Page) {

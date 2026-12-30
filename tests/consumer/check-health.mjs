@@ -1,3 +1,4 @@
+import { checkActivation } from "./check-activation.mjs";
 import { checkComponents } from "./check-components.mjs";
 import { checkPanel } from "./check-panel.mjs";
 import { checkSavedPage } from "./check-saved.mjs";
@@ -84,6 +85,7 @@ try {
     if (native) {
       await checkStartup(browser);
       await checkComponents(browser);
+      await checkActivation(browser, directory);
       await checkRuntime(page);
     }
     const json = async (path) => (await page.request.get(server.base + path)).json();

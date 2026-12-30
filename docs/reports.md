@@ -36,6 +36,8 @@ process.exitCode = report.exitCode;
 
 Set `evidence.focusedScorecard` to `"orders-scorecard.json"` in `collectHealth`. The dashboard prefers the full scan for this revision. It uses the smaller scan when the full scan is missing or out of date. A focused scan never replaces `current-scorecard.json`.
 
+Run [the AX07 activation audit](browser.md#check-focus-after-a-key-press) to check what happens when pressing a control makes it disappear or opens a popup. Use a static build with disposable fixtures.
+
 For one targeted input, call `observeKeyboard(page, { storyId, key: "Shift+Tab" })` on a mounted addon story inside a browser suite. The result separates hidden transitions from the final AX06 observation. Use `focusDestination(page)` to read a settled role or tag, including inside open shadow roots, without the addon. See the [Orders assertions](https://github.com/WebMCP-org/ui-verifier/blob/main/tests/consumer/check-health.mjs).
 
 ## Review an existing preview

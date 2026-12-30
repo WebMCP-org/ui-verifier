@@ -1,0 +1,59 @@
+import { parseArgs } from "node:util";
+import { diagnostic } from "../policy/report.ts";
+import { scanFocus } from "../runner/focus.ts";
+
+export async function focusCommand(dir: string, args: string[]) {
+  const { values } = parseArgs({
+    args,
+    options: {
+      story: { type: "string", multiple: true },
+      filter: { type: "string" },
+      sample: { type: "boolean" },
+      selector: { type: "string" },
+      "no-escape": { type: "boolean" },
+      control: { type: "string" },
+      key: { type: "string", default: "Enter" },
+      played: { type: "boolean" },
+      "settle-ms": { type: "string" },
+      width: { type: "string" },
+      height: { type: "string" },
+      theme: { type: "string" },
+      workers: { type: "string" },
+      timeout: { type: "string" },
+      "sandbox-assets": { type: "string", multiple: true },
+      json: { type: "boolean" },
+    },
+  });
+  if (values.key !== "Enter" && values.key !== "Space") throw new Error("Choose Enter or Space.");
+  const number = (value?: string) => (value === undefined ? undefined : Number(value));
+  const scan = await scanFocus(dir, {
+    story: values.story,
+    filter: values.filter,
+    sample: values.sample,
+    selector: values.selector,
+    escape: !values["no-escape"],
+    control: number(values.control),
+    key: values.key,
+    played: values.played,
+    settleMs: number(values["settle-ms"]),
+    width: number(values.width),
+    height: number(values.height),
+    theme: values.theme,
+    workers: number(values.workers),
+    timeout: number(values.timeout),
+    sandboxAssets: values["sandbox-assets"],
+  });
+  if (values.json) console.log(JSON.stringify(scan));
+  else {
+    for (const run of scan.reports)
+      for (const finding of run.findings) {
+        if (finding.outcome === "pass" || finding.outcome === "not_applicable") continue;
+        console.error(run.storyId, diagnostic(finding));
+      }
+    console.error(
+      `${scan.reports.length} stories · ${scan.checked} of ${scan.controls} controls checked · ${scan.skipped} skipped`,
+      scan.counts,
+    );
+  }
+  return scan.exitCode;
+}
