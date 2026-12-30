@@ -2,11 +2,11 @@
 
 An invoice changes from $42 to $48 while someone is typing. Both examples keep the draft, focus and selected text. One also updates the note when only the total needs to change. Use this check when your team has agreed that a particular part of a screen should stay idle.
 
-This is a **source preview**. Version 0.20.0 predates the `render` screen step.
+The `render` screen step requires UI Verifier 0.21.0 or later.
 
 ## Try it in Orders
 
-In the [preview's orders directory](https://github.com/WebMCP-org/ui-verifier/tree/main/examples#measure-an-unrelated-update), install the dependencies and Chromium, then run the following commands.
+In the [Orders example](https://github.com/WebMCP-org/ui-verifier/tree/main/examples#measure-an-unrelated-update), install the dependencies and Chromium, then run the following commands.
 
 ```sh
 pnpm run review:profile

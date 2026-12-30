@@ -2,7 +2,7 @@
 
 On the order review screen, people should see shipping options while the invoice loads. Both implementations below end with the same pixels and accessibility tree. Only one shows shipping options before the invoice arrives.
 
-The screen example and skills are in the source preview. Version 0.20.0 includes the [invoice walkthrough](integration.md) and the [standalone action checker](contracts.md#check-which-record-an-action-affects). It predates `storybook/screen`.
+Screen steps require UI Verifier 0.21.0 or later. For earlier versions, see the [invoice walkthrough](integration.md) and [standalone action checker](contracts.md#check-which-record-an-action-affects).
 
 ## See the difference
 

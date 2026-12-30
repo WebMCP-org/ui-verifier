@@ -30,7 +30,7 @@ The [packed consumer check](https://github.com/WebMCP-org/ui-verifier/blob/main/
 3. Validate the affected contract at the end. Use `node --test tests/<name>.test.mjs` for a focused check. Use `vp run test:consumer` for packaging, Storybook and public type changes.
 4. To check concurrent pointer input, run `vp exec playwright install firefox` and `UI_VERIFIER_TEST_FIREFOX=1 vp run test:consumer`. CI exercises a captured drag and an overlapping click against the packed runner.
 5. For a change to [proofs](proofs.md), set `UI_VERIFIER_TEST_LEAN=1` on the packed test. CI also tries to certify deliberately incorrect verdicts for each model and requires Lean to reject them.
-6. For a release, use the [distribution guide](https://github.com/WebMCP-org/ui-verifier/blob/main/DISTRIBUTION.md). Keep the exact tarball that passed CI.
+6. For a user-facing change, run `pnpm changeset` and commit the generated Markdown file with the change. The [release workflow](https://github.com/WebMCP-org/ui-verifier/blob/main/DISTRIBUTION.md#publish-to-npm-and-github) updates versions, changelogs and install instructions.
 
 ## Sending a change
 

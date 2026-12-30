@@ -140,6 +140,8 @@
   },
   "scripts": {
     "build": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.json",
+    "changeset": "changeset",
+    "changeset:version": "changeset version && node scripts/version-docs.mjs && vp fmt CHANGELOG.md",
     "prepack": "pnpm run build",
     "typecheck": "pnpm run build && tsc -p tests",
     "test": "node --test tests/*.test.mjs",
@@ -154,6 +156,7 @@
     "typescript": "6.0.3"
   },
   "devDependencies": {
+    "@changesets/cli": "3.2.0",
     "@storybook/addon-docs": "11.1.0",
     "@storybook/react-vite": "11.1.0",
     "@types/node": "26.6.4",

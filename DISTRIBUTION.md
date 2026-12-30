@@ -45,24 +45,26 @@ For an unreleased [push to main](https://github.com/WebMCP-org/ui-verifier/actio
 
 ## Publish to npm and GitHub
 
-1. Update the version in `package.json`, the changelog and all pinned references in the README, guides and demo. Merge the change after Verify passes. Wait for the **push** build of that exact commit.
-2. Check out that commit in a clean clone. With [GitHub CLI](https://cli.github.com/manual/gh_release_create), `jq`, `unzip`, `tar` and `shasum` installed, stage the run by numeric ID.
+For a change people will notice, run `pnpm changeset` and commit the generated Markdown with your PR. Choose a patch for a fix or a minor for a new feature. Describe what a user can now do. Skip a changeset for repository maintenance.
 
-   ```sh
-   bash scripts/stage-release.sh RUN_ID
-   ```
+1. After [Verify](.github/workflows/ci.yml) passes on `main`, [Release](.github/workflows/release.yml) opens or updates one **ci: version packages** PR. [Changesets](https://github.com/changesets/action) collects the pending notes. `pnpm run changeset:version` updates the package, changelog, install commands, screenshots and download links.
+2. Review the version, changes and links in that PR. If GitHub shows **Approve workflows** for the [bot PR](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow), review the diff and approve the Verify run. **Merge only when ready to publish.**
+3. Verify builds and tests the merged commit. Release checks the [run and artifact](scripts/stage-release.sh), then [publishes the tested tarball](scripts/publish-release.sh) with npm provenance. It downloads the package from npm and compares the bytes before creating `v<version>` on GitHub. The release includes the same package, the runnable demo and their SHA-256 files.
 
-   The script checks the workflow, commit, ZIP digest, tarball checksum, package identity and required files. It leaves four files in `artifacts/release/v<version>/`. Keep the original bytes. Repacking can change the digest even with identical source.
+An ordinary push without a version change cannot publish. The publish job uses a fresh GitHub-hosted runner without a dependency install, build or package lifecycle scripts. To inspect a successful push locally, check out its commit and run `bash scripts/stage-release.sh RUN_ID` with GitHub CLI, jq, unzip, tar and shasum installed.
 
-3. Inspect the ZIP in a fresh folder. Follow [the demo](examples/README.md) with a frozen install. Record the commit, Verify run, both SHA-256 digests, changes and limitations in `release-notes.md`.
-4. Create a draft with these four files. The Verify workflow has read-only repository access and never publishes a release.
+### One-time maintainer setup
 
-   ```sh
-   tag=v$(node -p "require('./package.json').version")
-   gh release create "$tag" --repo WebMCP-org/ui-verifier --draft \
-     --target "$(git rev-parse HEAD)" --title "UI Verifier $tag" \
-     --notes-file release-notes.md artifacts/release/"$tag"/*
-   ```
+- Keep `main` protected with the `verify` check. Under **Settings → Actions → General**, allow GitHub Actions to create pull requests. Set the repository variable `RELEASE_REPOSITORY` to `WebMCP-org/ui-verifier`.
+- Restrict the [`npm-publish` environment](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) to the branch `main`. Only the publish job requests an OIDC token.
+- For [`@mcp-b/ui-verifier`](https://www.npmjs.com/package/@mcp-b/ui-verifier), configure [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) for GitHub Actions, repository `WebMCP-org/ui-verifier`, workflow filename `release.yml`, environment `npm-publish`, permission **Publish**. Keep long-lived npm tokens out of Actions. A maintainer with two-factor authentication can also use [npm trust](https://docs.npmjs.com/cli/v11/commands/npm-trust/) to inspect the configuration and add it if absent.
 
-5. Review the draft target and the four files. Use a maintainer account with publish access to `@mcp-b` to [publish the staged tarball](https://docs.npmjs.com/cli/v11/commands/npm-publish/) with public access. Verify that the registry serves the same bytes before marking the GitHub release as latest.
-6. From a signed-out session, verify both release checksums and follow [the install guide](docs/integration.md) with the registry package. Publish fixes under a new version so existing lockfiles keep working.
+```sh
+npm trust list @mcp-b/ui-verifier
+npm trust github @mcp-b/ui-verifier --repository WebMCP-org/ui-verifier \
+  --file release.yml --environment npm-publish --allow-publish
+```
+
+### Recover an interrupted release
+
+Re-run the failed Release job for the same commit and Verify run within the preview's 14-day retention period. After a trust error, check the three identifiers above and the npm Publish permission. If npm already serves the identical tarball, the retry skips publication and finishes GitHub. If the tarball, tag target or hosted checksums disagree, stop and inspect the release. Never overwrite an existing version. Ship a correction with a new changeset.

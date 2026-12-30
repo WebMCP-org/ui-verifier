@@ -11,6 +11,7 @@ api="repos/$repo/actions/runs/$run"
 
 gh api "$api" | jq -e --arg sha "$sha" '
   .path == ".github/workflows/ci.yml" and .event == "push" and
+  .head_repository.full_name == "WebMCP-org/ui-verifier" and
   .head_branch == "main" and .head_sha == $sha and .conclusion == "success"
 ' >/dev/null || { echo "Check out the exact commit of a successful Verify push to main" >&2; exit 1; }
 
@@ -28,6 +29,7 @@ gh api "repos/$repo/actions/artifacts/$id/zip" > ui-verifier-demo.zip
 printf '%s  ui-verifier-demo.zip\n' "${digest#sha256:}" > ui-verifier-demo.zip.sha256
 shasum -a 256 -c ui-verifier-demo.zip.sha256
 unzip -q ui-verifier-demo.zip ui-verifier.tgz ui-verifier.tgz.sha256
+[[ $(awk 'END {print NR}' ui-verifier.tgz.sha256) == 1 ]]
 grep -Eq '^[0-9a-f]{64}  ui-verifier\.tgz$' ui-verifier.tgz.sha256
 shasum -a 256 -c ui-verifier.tgz.sha256
 tar -xOzf ui-verifier.tgz package/package.json | jq -e --arg version "$version" '

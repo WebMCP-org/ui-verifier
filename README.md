@@ -56,7 +56,7 @@ Two versions of order review end with identical pixels and accessibility trees. 
 
 Use `npx verify-ui focus --help` for keyboard checks. [Check client-side links](https://github.com/WebMCP-org/ui-verifier/blob/main/docs/browser.md#check-client-side-links) separately from buttons.
 
-These additions are in the source preview. For the released 0.20.0 package, use the invoice guide above.
+Screen steps require UI Verifier 0.21.0 or later. For earlier versions, use the invoice guide above.
 
 ## Design system health
 
