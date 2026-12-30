@@ -1,31 +1,52 @@
 import { readFileSync } from "node:fs";
 import { collectHealth } from "@mcp-b/ui-verifier/health";
+import { profiles } from "./profile-plan.ts";
 import { targets } from "./screen-plan.ts";
 
-export const folder = "results/screens";
-
-export function screenHealth() {
+function inventory(name: string, plan: typeof targets | typeof profiles, sources: string[]) {
   const files = [
-    "screen.stories.ts",
-    "screen-plan.ts",
+    ...sources,
     "screen-health.ts",
-    "review-order.ts",
-    "invoice.ts",
-    "revisit.ts",
+    "storybook-health.ts",
     "review-order.css",
-    ".storybook-screens/main.ts",
+    "tokens.css",
+    ".storybook-" + name + "/main.ts",
     "package.json",
     "pnpm-lock.yaml",
   ].map((path) => ({ path, text: readFileSync(path, "utf8"), owner: "orders" }));
   return collectHealth({
     books: ["shop"],
-    screenTargets: { shop: targets },
-    evidence: { folder },
+    screenTargets: { shop: plan },
+    evidence: { folder: "results/" + name },
     files,
-    storyBook: (file) => (file.path.endsWith(".stories.ts") ? "shop" : undefined),
+    storyBook: (file) => (/\.stories\.tsx?$/.test(file.path) ? "shop" : undefined),
     styles: {
       tokenPrefix: "--orders-",
-      role: (file) => (file.path.endsWith(".css") ? "component" : undefined),
+      role: (file) =>
+        file.path === "tokens.css"
+          ? "tokens"
+          : file.path.endsWith(".css")
+            ? "component"
+            : undefined,
     },
   });
+}
+
+export function screenHealth() {
+  return inventory("screens", targets, [
+    "screen.stories.ts",
+    "screen-plan.ts",
+    "review-order.ts",
+    "invoice.ts",
+    "revisit.ts",
+  ]);
+}
+
+export function profileHealth() {
+  return inventory("profile", profiles, [
+    "profile.stories.tsx",
+    "profile-plan.ts",
+    ".storybook-profile/preview.ts",
+    ".storybook/preview.ts",
+  ]);
 }

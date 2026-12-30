@@ -13,6 +13,7 @@
     "consumer/orders",
     "consumer/orders/.storybook/*.ts",
     "consumer/orders/.storybook-native/*.ts",
+    "consumer/orders/.storybook-profile/*.ts",
     "consumer/orders/.storybook-screens/*.ts"
   ]
 }

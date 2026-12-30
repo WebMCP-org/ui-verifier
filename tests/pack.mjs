@@ -206,7 +206,7 @@ function copyExample(dir) {
     // Uploading the Storybook configs requires include-hidden-files on the preview.
     assert.match(
       file,
-      /^(?:\.storybook(?:-native|-screens)?\/)?[\w-]+(?:\.stories)?\.(?:tsx?|mjs|css|html|json|mdx)$/,
+      /^(?:\.storybook(?:-native|-screens|-profile)?\/)?[\w-]+(?:\.stories)?\.(?:tsx?|mjs|css|html|json|mdx)$/,
     );
     assert.ok(lstatSync(join(orders, file)).isFile(), file);
     cpSync(join(orders, file), join(dir, file));
@@ -238,6 +238,7 @@ function verifyOrders(archive) {
     "health",
     "matrix",
     "panel",
+    "profile",
     "runtime",
     "saved",
     "scorecard",
@@ -313,6 +314,7 @@ function verifyOrders(archive) {
     return contract;
   });
   assert.deepEqual(contracts[0], contracts[1]);
+  run(consumer, "pnpm", ["run", "review:profile"]);
   console.log(run(consumer, "node", ["check-screens.mjs"]).trim());
   return consumer;
 }

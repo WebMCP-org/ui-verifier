@@ -19,7 +19,7 @@
 | Requests, API02 and API03               | `service` or `contract`                               | Declared schemas, mock data and variant mappings. The deployed service is outside this evidence.                                                                              |
 | HTML01, CS01 and Oxlint                 | `html`                                                | Literal markup, declared elements, token references and imported diagnostics.                                                                                                 |
 | Public TypeScript examples              | `checkExamples` from `/examples`                      | Type checking extracted examples with inferred public imports. No execution.                                                                                                  |
-| Performance                             | profiling adapter                                     | Matched local production and profiling builds. Raw measurements stay separate from correctness checks.                                                                        |
+| Rendering and speed                     | [`screen` · `render`](rendering.md) and `performance` | Count region commits during an observed update. Compare production response times in a separate paired run.                                                                   |
 
 ### Formula and model
 
