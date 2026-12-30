@@ -3,6 +3,11 @@ import type { ElementContract } from "../markup/manifest.ts";
 import type { Finding } from "../policy/report.ts";
 import { locationOf, trees } from "./tree.ts";
 
+export interface BrowserElementContract extends ElementContract {
+  /** Project-owned callback requirements, independent of the element's implementation. */
+  requiredObservedAttributes?: readonly string[];
+}
+
 interface Control extends HTMLElement {
   form?: string;
   updateComplete?: Promise<boolean>;
@@ -105,35 +110,66 @@ function registration(tag: string, instances: Element[]): Finding {
   };
 }
 
-function observedAttributes({ tag, attributes }: ElementContract): Finding {
+function observedAttributes(
+  { tag, attributes, requiredObservedAttributes: required }: BrowserElementContract,
+  instances: Element[],
+): Finding {
   const ctor = customElements.get(tag);
   const base = {
     ruleId: "CE01",
     subject: tag,
-    scope: "observed attributes",
+    scope: "attributeChangedCallback registration",
     method: "browser",
   } as const;
-  if (!ctor)
+  if (required?.length === 0)
+    return {
+      ...base,
+      outcome: "not_applicable",
+      summary: "The project requires no attribute callbacks for this element.",
+    };
+  if (!ctor || instances.some((el) => el.constructor !== ctor))
     return {
       ...base,
       outcome: "unknown",
-      summary: "No registered constructor.",
-      reason: "Wait for the element to be defined.",
+      summary: "Cannot identify one registered constructor for these hosts.",
+      reason: "Check the registration and any scoped registries.",
     };
 
-  const observed = "observedAttributes" in ctor ? ctor.observedAttributes : [];
+  // The platform reads the list only for a definition with a callback.
+  // A manifest also describes attributes handled entirely by CSS or observers.
+  const observed =
+    typeof ctor.prototype.attributeChangedCallback === "function" && "observedAttributes" in ctor
+      ? ctor.observedAttributes
+      : [];
   if (!isStringList(observed)) throw new Error("Invalid observedAttributes for " + tag + ".");
   const seen = new Set(observed);
-  const missing = attributes.filter((name) => !seen.has(name.toLowerCase()));
+  const names = required ?? attributes;
+  const missing = names.filter(
+    (name) => !seen.has(name.replace(/[A-Z]/g, (letter) => letter.toLowerCase())),
+  );
+  const coverage = {
+    declared: attributes.length,
+    checked: names.length,
+    observed: names.length - missing.length,
+  };
+  if (!missing.length)
+    return {
+      ...base,
+      coverage,
+      outcome: "pass",
+      summary: "The constructor declares observation of every checked attribute.",
+    };
   return {
     ...base,
-    outcome: missing.length ? "fail" : "pass",
-    coverage: { declared: attributes.length },
-    summary: missing.length
-      ? "Declared HTML attributes are not observed."
-      : "The constructor observes the declared HTML attribute names.",
-    assumptions: ["HTML attribute case folding and the observedAttributes callback strategy."],
-    ...(missing.length && { witness: { missing } }),
+    coverage,
+    outcome: required ? "fail" : "unknown",
+    summary: required
+      ? "Required attribute callbacks are missing."
+      : "Some attributes have no confirmed callback.",
+    reason: required
+      ? "Check attributeChangedCallback and the observedAttributes list."
+      : "CSS or a MutationObserver can handle attributes directly. Declare requiredObservedAttributes or check the visible effect in play.",
+    witness: { missing },
   };
 }
 
@@ -166,7 +202,7 @@ function namedSlots({ tag, slots }: ElementContract, instances: Element[]): Find
 }
 
 export async function checkElements(
-  contracts: ElementContract[],
+  contracts: BrowserElementContract[],
   signal: AbortSignal,
   enabled: (id: string) => boolean,
 ) {
@@ -178,7 +214,8 @@ export async function checkElements(
     const instances = rendered.get(tag);
     if (!instances) continue;
     if (enabled("registration")) findings.push(registration(tag, instances));
-    if (enabled("CE01") && attributes.length) findings.push(observedAttributes(contract));
+    if (enabled("CE01") && attributes.length)
+      findings.push(observedAttributes(contract, instances));
     if (enabled("SH01") && slots.length) findings.push(namedSlots(contract, instances));
     if (formOwner && enabled("FC04")) findings.push(await checkOwner(tag, signal));
   }

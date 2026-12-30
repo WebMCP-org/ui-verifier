@@ -3,14 +3,14 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
 import { storyWidth } from "@mcp-b/ui-verifier/storybook/workbench";
-import { serveStorybook } from "@mcp-b/ui-verifier/runner/preview-server";
+import { serveStorybook, verifyStory } from "@mcp-b/ui-verifier/runner/preview-server";
 import { serveAssets, changedPixels, measureAssets } from "@mcp-b/ui-verifier/runner/delivery";
 import { checkStyleSupport } from "@mcp-b/ui-verifier/runner/css-support";
 import { reviewStories, summarizeRendered } from "@mcp-b/ui-verifier/runner/review";
 
 // A painted story can still throw. A failure before paint uses Storybook's
 // error display rather than a rejected navigation or an uncaught exception.
-export async function checkStartup() {
+export async function checkStartup(browser) {
   const fixture = mkdtempSync(join(tmpdir(), "orders-startup-"));
   try {
     const ids = ["receipt", "checkout", "saved", "empty-frame", "script-frame"];
@@ -41,7 +41,8 @@ export async function checkStartup() {
           frame.srcdoc = id === "empty-frame" ? "<p>Preview</p>" : "<script>void navigator.serviceWorker</" + "script>";
           document.body.append(frame);
         }
-        if (id === "checkout") {
+        if (id === "worker") void navigator.serviceWorker.register("/private-worker.js");
+        if (id === "checkout" || id === "worker") {
           document.body.className = "sb-show-errordisplay";
           document.body.innerHTML = '<div class="sb-errordisplay"><h1 id="error-message">Missing order</h1></div>';
         }
@@ -49,6 +50,21 @@ export async function checkStartup() {
     );
     const preview = await serveStorybook(fixture);
     try {
+      const page = await browser.newPage({ serviceWorkers: "block" });
+      try {
+        const verify = (id) => verifyStory(page, preview.base, id, "light", 5000);
+        const worker = await verify("worker");
+        assert.equal(worker.exitCode, 3);
+        assert.match(worker.findings[0].reason, /blocked service worker registration/);
+        assert.equal(worker.environment.blockedServiceWorkerRegistrations, 1);
+        assert.doesNotMatch(JSON.stringify(worker), /private-worker/);
+        const plain = await verify("checkout");
+        assert.equal(plain.exitCode, 3);
+        assert.equal(plain.findings[0].reason, "The story failed to render.");
+        assert.equal(plain.environment.blockedServiceWorkerRegistrations, undefined);
+      } finally {
+        await page.close();
+      }
       let expires;
       const reports = await reviewStories({
         url: preview.base,

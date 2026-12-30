@@ -1,5 +1,6 @@
 import { isCount, isMember, isRecord, isStringList, records } from "../json.ts";
 import type { EffectiveRule, Exception, Policy, Rule } from "./resolve.ts";
+import { conflictingException, exceptionFor, knownExceptionRule } from "./exceptions.ts";
 import type { Verdict } from "./report.ts";
 
 /** The policy reader accepts exactly the groups the panel can display. */
@@ -61,6 +62,7 @@ function isException(value: unknown): value is Exception {
   return (
     isRecord(value) &&
     named(value.ruleId) &&
+    (value.ruleId !== "axe" || !("axeRule" in value)) &&
     named(value.scope) &&
     value.scope !== "*" &&
     named(value.reason) &&
@@ -82,7 +84,9 @@ export function isPolicy(value: unknown): value is Policy {
   const { rules, exceptions } = value;
   return (
     Object.entries(rules).every(([id, setting]) => isEffective(setting, id)) &&
-    exceptions.every((e) => isException(e) && Object.hasOwn(rules, e.ruleId))
+    exceptions.every(isException) &&
+    exceptions.every((e) => knownExceptionRule(rules, e.ruleId)) &&
+    !conflictingException(exceptions)
   );
 }
 
@@ -109,9 +113,7 @@ function isVerdict(item: Record<string, unknown>, policy: Policy, storyId: strin
     (rule.severity === "off" && outcome !== "not_applicable")
   )
     return false;
-  const exception = policy.exceptions.find(
-    (entry) => entry.ruleId === ruleId && entry.scope === storyId,
-  );
+  const exception = exceptionFor(policy, storyId, ruleId, witness);
   return (
     matchesException(item.exception, exception) &&
     isMember(outcomes, outcome) &&

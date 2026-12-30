@@ -1,3 +1,4 @@
+import { conflictingException, knownExceptionRule } from "./exceptions.ts";
 import { isRule, type categories } from "./shape.ts";
 import manifest from "../../package.json" with { type: "json" };
 
@@ -25,6 +26,7 @@ type Settings = {
 };
 
 export type Exception = {
+  /** Use axe/<check> to exempt one axe rule in this story. */
   ruleId: string;
   scope: string;
   owner: string;
@@ -139,8 +141,13 @@ function configure(current: EffectiveRule, value: Severity | Settings, origin: s
 }
 
 function addException({ rules, exceptions }: Policy, waiver: Exception, today: string) {
+  // Do not silently turn an attempted per-check exception in a JS preset into a blanket waiver.
   requireSetting(
-    rules[waiver.ruleId] &&
+    waiver.ruleId !== "axe" || !("axeRule" in waiver),
+    "Use ruleId 'axe/<check>' for a single check. An axeRule field cannot narrow an axe exception.",
+  );
+  requireSetting(
+    knownExceptionRule(rules, waiver.ruleId) &&
       waiver.owner?.trim() &&
       waiver.reason?.trim() &&
       waiver.scope?.trim() &&
@@ -153,10 +160,6 @@ function addException({ rules, exceptions }: Policy, waiver: Exception, today: s
       new Date(waiver.expires).toISOString().startsWith(waiver.expires) &&
       today < waiver.expires,
     `Expired or invalid exception for ${waiver.ruleId}.`,
-  );
-  requireSetting(
-    !exceptions.some((e) => e.ruleId === waiver.ruleId && e.scope === waiver.scope),
-    `Duplicate exception for ${waiver.ruleId}.`,
   );
   exceptions.push({ ...waiver });
 }
@@ -236,6 +239,11 @@ export function resolvePolicy(
       rule.origins.severity = origin;
     }
   }
+  const conflict = conflictingException(policy.exceptions);
+  if (conflict)
+    throw new Error(
+      `Duplicate or overlapping exception for ${conflict.ruleId} in ${conflict.scope}.`,
+    );
   checkDependencies(rules);
   return policy;
 }

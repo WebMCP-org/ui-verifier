@@ -1,5 +1,6 @@
 import * as React from "react";
 import { isCount, isRecord, isStringList } from "../../json.ts";
+import { checkId } from "../../policy/exceptions.ts";
 import { ruleDefinition, type Report, type Verdict } from "../../policy/report.ts";
 
 function firstConflict(item: Verdict) {
@@ -27,7 +28,7 @@ export function Detail({ item, run }: { item: Verdict; run: Report }) {
     <details data-outcome={outcome} data-rule={item.ruleId}>
       <summary>
         <strong>{outcome === "not_applicable" ? "N/A" : outcome.toUpperCase()}</strong>
-        <code>{item.ruleId}</code> ·{" "}
+        <code>{checkId(item.ruleId, item.witness)}</code> ·{" "}
         {mismatch ? (
           <>
             Reuse can keep the previous <mark>{mismatch.changed.join(", ")}</mark> in{" "}
@@ -49,7 +50,9 @@ export function Detail({ item, run }: { item: Verdict; run: Report }) {
         <dd>
           {item.method} · {item.scope} · {item.severity} · v{item.ruleVersion}
           {item.contract && " · " + item.contract.id + "@" + item.contract.version}
-          {item.exception && " · exception until " + item.exception.expires}
+          {item.exception &&
+            (outcome === "fail" || outcome === "unknown") &&
+            " · " + item.exception.ruleId + " exception until " + item.exception.expires}
         </dd>
         <dt>Target</dt>
         <dd>

@@ -41,7 +41,22 @@ import {
 } from "@mcp-b/ui-verifier/vitest/results";
 import { runShard } from "@mcp-b/ui-verifier/vitest/shards";
 
-const options = { manifests: ["custom-elements.json"] } satisfies Options;
+const options = {
+  manifests: ["custom-elements.json"],
+  requiredObservedAttributes: { "order-quantity": ["stale"] },
+  targets: {
+    "orders--choose": {
+      action: {
+        first: { host: "x-list", selector: "#a" },
+        next: { host: "x-list", selector: "#b" },
+        selected: "output",
+        invoke: "#send",
+        committed: "#log",
+        records: ["A", "B"],
+      },
+    },
+  },
+} satisfies Options;
 const ui = createElement(HealthDashboard, { book: "shop", options: { books: { shop: "Orders" } } });
 const settings = previewPreferences({ presets: ["a", "b"] });
 settings.apply(settings.initialGlobals, document.documentElement);
