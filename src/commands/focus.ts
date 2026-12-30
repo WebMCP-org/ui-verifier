@@ -10,6 +10,7 @@ export async function focusCommand(dir: string, args: string[]) {
       story: { type: "string", multiple: true },
       filter: { type: "string" },
       sample: { type: "boolean" },
+      "sample-variants": { type: "boolean" },
       selector: { type: "string" },
       "no-escape": { type: "boolean" },
       control: { type: "string" },
@@ -27,6 +28,8 @@ export async function focusCommand(dir: string, args: string[]) {
     },
   });
   if (values.key !== "Enter" && values.key !== "Space") throw new Error("Choose Enter or Space.");
+  if (values.sample && values["sample-variants"])
+    throw new Error("Choose --sample or --sample-variants.");
   const number = (value?: string) => (value === undefined ? undefined : Number(value));
   const instant = values["fixed-time"];
   if (instant !== undefined && !/T.*(?:Z|[+-]\d{2}:\d{2})$/i.test(instant))
@@ -36,7 +39,7 @@ export async function focusCommand(dir: string, args: string[]) {
     book: values.book,
     story: values.story,
     filter: values.filter,
-    sample: values.sample,
+    sample: values["sample-variants"] ? "variants" : values.sample,
     selector: values.selector,
     escape: !values["no-escape"],
     control: number(values.control),

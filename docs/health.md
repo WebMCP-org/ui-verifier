@@ -104,6 +104,8 @@ updateHealthBuilds(data, { shop: "storybook-static" });
 
 Open **All reports → Test results → Keyboard**. Each ring counts the controls checked in one run. A skipped control earns no pass. Failures appear first, grouped by component and symptom. Expand a row for the story, source and replay command. Replace `storybook-static` with your build path. Control numbers start at one. Use the original selector for a custom scan. The saved report omits the selector.
 
+The keyboard detail shows how many stories with eligible controls received at least one check. A scan can load a story and skip every control in it. Use [`--sample-variants`](browser.md#choose-how-much-to-check) to include one repeated control per story alongside the first occurrences. A skipped control has no result.
+
 Give each book, key and viewport its own file. The same control checked at two widths counts twice. A story that could not start is listed separately. Missing files, mismatched revisions and invalid counts need fresh evidence. A pass says where focus landed for that activation. Check Tab order, destination pages and the action's effect separately.
 
 ### Count generated controls

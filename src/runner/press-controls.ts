@@ -61,6 +61,41 @@ export function pressControls(page: Page, selector = controls) {
     });
 }
 
+export interface PressTarget {
+  position: number;
+  signature: string;
+}
+
+// Vary the position across stories without using random state, worker order
+// or a control's private label. Bound the rolling hash to one small integer.
+function variantIndex(id: string, count: number) {
+  let hash = 0;
+  for (const char of id) hash = (hash * 33 + char.codePointAt(0)!) % 65521;
+  return hash % count;
+}
+
+export function selectPresses(
+  storyId: string,
+  nodes: readonly { signature: string }[],
+  options: { control?: number; seen?: Set<string>; variants?: boolean } = {},
+): PressTarget[] {
+  const { control, seen, variants } = options;
+  const selected: PressTarget[] = [];
+  const repeated: PressTarget[] = [];
+  for (const [index, { signature }] of nodes.entries()) {
+    const position = index + 1;
+    if (control !== undefined && control !== position) continue;
+    if (seen?.has(signature)) {
+      if (variants) repeated.push({ position, signature });
+      continue;
+    }
+    seen?.add(signature);
+    selected.push({ position, signature });
+  }
+  if (repeated.length) selected.push(repeated[variantIndex(storyId, repeated.length)]!);
+  return selected;
+}
+
 export function pressControl(page: Page, index: number, selector = controls) {
   return page.locator("body").locator(selector).nth(index);
 }

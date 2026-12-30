@@ -8,7 +8,7 @@ import { selectStories, storyResults, type StorySelection } from "./scan.ts";
 import { policyInput } from "../policy/revision.ts";
 import { report, type Finding, type Report } from "../policy/report.ts";
 import { pressFinding } from "../behavior/press.ts";
-import { pressControl, pressControls } from "./press-controls.ts";
+import { pressControl, pressControls, selectPresses, type PressTarget } from "./press-controls.ts";
 import { visitControl } from "./press-preview.ts";
 import { checkPressFocus, pressTiming, type PressOptions } from "./press.ts";
 
@@ -34,8 +34,9 @@ export interface FocusOptions
   extends StorySelection, Pick<PressOptions, "settleMs" | "key" | "escape"> {
   /** Bind saved evidence to a matching book in this build's health.json. */
   book?: string;
-  /** Exercise one matching control per component title and signature. */
-  sample?: boolean;
+  /** true checks one control per title and signature. "variants" also
+   * checks one repeated control in each story where sampling skips any. */
+  sample?: boolean | "variants";
   /** Use one wall-clock instant in every browser mount. Timers still advance. */
   fixedTime?: Date;
   /** One-based position among eligible controls in one specific story. */
@@ -53,27 +54,6 @@ interface Story {
   blockedWorkers: number;
   stage: string;
   findings: Map<number, Finding>;
-}
-
-interface Target {
-  story: Story;
-  position: number;
-  signature: string;
-}
-
-function targets(
-  story: Story,
-  nodes: Awaited<ReturnType<typeof pressControls>>,
-  control?: number,
-  seen?: Set<string>,
-): Target[] {
-  return nodes.flatMap(({ signature }, index) => {
-    const position = index + 1;
-    if (control !== undefined && control !== position) return [];
-    if (seen?.has(signature)) return [];
-    seen?.add(signature);
-    return [{ story, position, signature }];
-  });
 }
 
 async function parallel<T>(items: T[], workers: number, task: (item: T) => Promise<void>) {
@@ -97,6 +77,8 @@ export async function scanFocus(directory: string, options: FocusOptions = {}) {
   if (fixedTime !== undefined && !Number.isFinite(fixedTime))
     throw new Error("Use a valid fixed time.");
   if (key !== "Enter" && key !== "Space") throw new Error("Choose Enter or Space.");
+  if (typeof sample !== "boolean" && sample !== "variants")
+    throw new Error('Choose true, false or "variants" for sample.');
   if (
     control !== undefined &&
     (!Number.isSafeInteger(control) || control < 1 || selected.length !== 1 || sample)
@@ -136,8 +118,8 @@ export async function scanFocus(directory: string, options: FocusOptions = {}) {
         played,
         bootstrap,
       };
-      const pending: Target[] = [];
-      async function visit(story: Story, seen?: Set<string>, repeat?: Target) {
+      const pending: { story: Story; target: PressTarget }[] = [];
+      async function visit(story: Story, seen?: Set<string>, repeat?: PressTarget) {
         if (options.stop?.()) throw new Error("Stopped by operator.");
         let target = repeat;
         const { blocked, blockedWorkers, stage, finding } = await visitControl(
@@ -147,9 +129,13 @@ export async function scanFocus(directory: string, options: FocusOptions = {}) {
             const nodes = await pressControls(page, selector);
             if (!repeat) {
               story.controls = nodes.length;
-              const [first, ...others] = targets(story, nodes, control, seen);
+              const [first, ...others] = selectPresses(story.id, nodes, {
+                control,
+                seen,
+                variants: sample === "variants",
+              });
               target = first;
-              pending.push(...others);
+              for (const next of others) pending.push({ story, target: next });
             }
             if (!target)
               return control === undefined
@@ -179,7 +165,7 @@ export async function scanFocus(directory: string, options: FocusOptions = {}) {
         const seen = sample ? new Set<string>() : undefined;
         for (const story of group) await visit(story, seen);
       });
-      await parallel(pending, workers, (target) => visit(target.story, undefined, target));
+      await parallel(pending, workers, ({ story, target }) => visit(story, undefined, target));
       if (revision !== undefined && readHealthRevision(root, book) !== revision)
         throw new Error("Preview changed during keyboard activation.");
       const result = focusResults(stories, {
@@ -190,7 +176,8 @@ export async function scanFocus(directory: string, options: FocusOptions = {}) {
         escape: options.escape === false ? "off" : "auto",
         browser: "Chromium " + browser.version(),
         ...(fixedTime !== undefined && { fixedTime: new Date(fixedTime).toISOString() }),
-        selection: sample ? "sample" : control ? "control" : "all",
+        selection:
+          sample === "variants" ? "variants" : sample ? "sample" : control ? "control" : "all",
         ...(selector !== undefined && { selector: "custom" }),
         ...(played && { play: "requested" }),
       });

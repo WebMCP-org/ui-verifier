@@ -130,6 +130,23 @@ void test("Health accepts a current keyboard scan and keeps replays separate fro
   assert.ok(!JSON.stringify(run).includes("policy"));
 });
 
+void test("variant evidence must include a check in every story with eligible controls", (t) => {
+  const { save, collect } = fixture(t);
+  const data = scan();
+  for (const report of data.reports) report.environment.selection = "variants";
+  save("variants", data);
+  const health = collect("variants");
+  assert.equal(health.keyboard[0].selection, "variants");
+  assert.ok(hasCollections(health));
+  const story = health.keyboard[0].stories[0];
+  story.skipped = story.controls;
+  story.passed = 0;
+  story.issues = [];
+  assert.equal(hasCollections(health), false);
+  health.keyboard[0].selection = "sample";
+  assert.ok(hasCollections(health));
+});
+
 void test("missing, stale and invalid files cannot borrow passes from a fresh run", (t) => {
   const { save, collect } = fixture(t);
   save("old", { ...scan(), revision: "older" });
@@ -151,6 +168,7 @@ void test("reject inconsistent identity, settings, totals and repeated keyboard 
     unrelatedStory: (r) => (r.reports[0].storyId = "order--gone"),
     duplicateStory: (r) => (r.reports[1].storyId = "order--edit"),
     policy: (r) => (r.reports[1].policyRevision = "another"),
+    selection: (r) => (r.reports[1].environment.selection = "variants"),
     scenario: (r) => (r.reports[1].environment.theme = "dark"),
     unconfirmed: (r) => (r.reports[0].environment.stage = "unconfirmed"),
     selector: (r) => r.reports.forEach((s) => (s.environment.selector = "button")),

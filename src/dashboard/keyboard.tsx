@@ -138,6 +138,8 @@ function replay(run: KeyboardRun, id: string, position: number | undefined) {
 
 function Scan({ run, name }: { run: KeyboardRun; name: string }) {
   const { counts, checked, skipped, blocked } = totals([run]);
+  const eligible = run.stories.filter((story) => story.controls > 0);
+  const exercised = eligible.filter((story) => story.controls > story.skipped).length;
   return (
     <section>
       <h3>
@@ -145,13 +147,22 @@ function Scan({ run, name }: { run: KeyboardRun; name: string }) {
       </h3>
       <ResultRing label={name + " keyboard controls by result"} counts={counts} />
       <p>
-        {number(checked)} of {number(checked + skipped)} eligible controls checked in{" "}
-        {number(run.stories.length)} {run.stories.length === 1 ? "story" : "stories"}.
+        {number(checked)} of {number(checked + skipped)} controls checked
+        {eligible.length > 1 &&
+          ` in ${number(exercised)} of ${number(eligible.length)} eligible stories`}
+        .
         {skipped > 0 && (
           <>
             {" "}
             {number(skipped)} skipped{" "}
-            {run.selection === "sample" ? "by sampling" : "outside the selected position"}.
+            {run.selection === "control" ? "outside the selected position" : "by sampling"}.
+          </>
+        )}
+        {run.selection === "sample" && exercised < eligible.length && (
+          <>
+            {" "}
+            Use <code>--sample-variants</code> to check at least one control in every eligible
+            story.
           </>
         )}
         {blocked > 0 && (
@@ -164,6 +175,8 @@ function Scan({ run, name }: { run: KeyboardRun; name: string }) {
       </p>
       <p className="health-note">
         {run.key} · {run.play ? "After play" : "Initial view"} · {run.browser}
+        {run.selection === "variants" && " · Variant sample"}
+        {run.selection === "sample" && " · Component sample"}
         {run.selector && " · Custom selector"}
         {run.escape === "off" && " · Escape not checked"}
       </p>

@@ -23,7 +23,7 @@ export interface KeyboardRun {
   browser: string;
   key: "Enter" | "Space";
   escape: "auto" | "off";
-  selection: "sample" | "all" | "control";
+  selection: "sample" | "variants" | "all" | "control";
   theme: "light" | "dark";
   width: number;
   height: number;
@@ -41,6 +41,7 @@ function validStory(value: Record<string, unknown>, selection: unknown) {
   if (!isCount(controls) || !isCount(skipped) || !isCount(passed) || !records(issues)) return false;
   if ((selection === "all" && skipped !== 0) || (selection === "control" && controls - skipped > 1))
     return false;
+  if (selection === "variants" && controls > 0 && skipped === controls) return false;
   const positions = new Set<number>();
   for (const issue of issues) {
     const { position, outcome, summary, clickBeforeKey, tooltipDismissed } = issue;
@@ -74,7 +75,7 @@ function validRun(value: Record<string, unknown>, revision: string, inventory: S
     !isMember(["light", "dark"], value.theme) ||
     !isMember(["Enter", "Space"], value.key) ||
     !isMember(["auto", "off"], value.escape) ||
-    !isMember(["sample", "all", "control"], value.selection) ||
+    !isMember(["sample", "variants", "all", "control"], value.selection) ||
     !isCount(value.width) ||
     !value.width ||
     !isCount(value.height) ||
