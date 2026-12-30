@@ -25,21 +25,24 @@ export function installGuide({ dir, guide, archive, run }) {
     packageManager: demo.packageManager,
     devDependencies: Object.fromEntries(host.map((name) => [name, demo.devDependencies[name]])),
   };
-  const tarball = `./vendor/ui-verifier-${manifest.version}/ui-verifier.tgz`;
+  const release = `${manifest.name}@${manifest.version}`;
+  const tarball = "./ui-verifier.tgz";
   cpSync(archive, join(dir, tarball));
   writeFileSync(join(dir, "package.json"), JSON.stringify(pkg));
 
   // Run just the two known pnpm commands, without evaluating Markdown as shell code.
   const install = guide.split("\n").filter((line) => /^pnpm (?:add|install) /.test(line));
   const commands = [
-    `pnpm add -D ${tarball} playwright@${demo.devDependencies.playwright} --ignore-scripts`,
+    `pnpm add -D ${release} playwright@${demo.devDependencies.playwright} --ignore-scripts`,
     "pnpm install --frozen-lockfile --ignore-scripts",
   ];
   assert.deepEqual(install, commands);
   const store = process.env.UI_VERIFIER_PNPM_STORE;
+  // CI runs before publication. Exercise this build, even if npm has an older release.
   for (const line of install) {
+    const args = line.split(" ").slice(1);
     run(dir, "pnpm", [
-      ...line.split(" ").slice(1),
+      ...args.map((arg) => (arg === release ? tarball : arg)),
       "--prefer-offline",
       ...(store ? ["--store-dir", store] : []),
     ]);

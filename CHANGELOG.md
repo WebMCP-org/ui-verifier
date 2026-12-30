@@ -1,0 +1,14 @@
+# Changelog
+
+## [0.20.0](https://github.com/WebMCP-org/ui-verifier/releases/tag/v0.20.0) · 2026-12-30
+
+### Added
+
+- Install `@mcp-b/ui-verifier` from npm. The GitHub release also includes the package archive, an independent Orders demo and checksums for both.
+- [Run the Orders repair exercise](https://github.com/WebMCP-org/ui-verifier/pull/28) in Chromium. A second example exposes a fix that always writes zero. Replay the resulting models with Lean if you want to inspect the proofs.
+
+### Fixed
+
+- [Include typed Storybook factories](https://github.com/WebMCP-org/ui-verifier/pull/27) in the health inventory. Your total story count may increase if the previous version missed typed playgrounds.
+
+[Compare with 0.19.1](https://github.com/WebMCP-org/ui-verifier/compare/v0.19.1...v0.20.0)
