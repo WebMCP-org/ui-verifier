@@ -14,7 +14,7 @@ Use the [packed Orders example](https://github.com/WebMCP-org/ui-verifier/tree/m
 | Late Display | Shipping has started but stays hidden | Same focused edit             | One callback  |
 | Repaired     | Shipping is available                 | Same focused edit             | One callback  |
 
-Run `pnpm run dev:screens`, open [Repaired](http://localhost:6008/?path=/story/order--repaired&addonPanel=mcp-b%2Fui-verifier%2Fpanel) and select **UI Verifier**. Use **Replay** to start with a new fixture. [Health](http://localhost:6008/?path=/docs/health--docs) shows the [results for all ten steps](health.md#track-screen-steps). A focused replay of the repaired story should exit with **0**.
+Run `pnpm run dev:screens`, open [Repaired](http://localhost:6008/?path=/story/order--repaired&addonPanel=mcp-b%2Fui-verifier%2Fpanel) and select **UI Verifier**. Use **Replay** to start with a new fixture. [Health](http://localhost:6008/?path=/docs/health--docs) shows the [results for all twelve steps](health.md#track-screen-steps). A focused replay of the repaired story should exit with **0**.
 
 ```sh
 pnpm exec verify-ui stories build-screens --story order--repaired --json
@@ -85,9 +85,49 @@ The [working story](https://github.com/WebMCP-org/ui-verifier/blob/main/tests/co
 | `editor` · ST09    | Focus a nonempty draft, select text and call `const compare = trackEditor(findEditor)`. After observing a separate update, pass `compare(updateSeen)` to `recordStep`. Use a fresh lookup for the same input, textarea or contenteditable. The check compares node identity, focus, text and selection at two checkpoints. Passwords and unobservable selections stay unknown. Formatting, undo history and intermediate focus changes need separate checks. |
 | `action` · ST08    | Supply the [action plan](contracts.md#check-which-record-an-action-affects) with `records` and `steps`. Pass a sequence of `{ displayed, effects }` observations. Read the displayed ID before activation. Snapshot the cumulative callback log after each step. A `null` target forbids an additional effect.                                                                                                                                               |
 | `details` · AS03   | Open a record, switch to another and return. Match each visible detail to the request that supplied it. Observe after every open, reply and cancellation.                                                                                                                                                                                                                                                                                                    |
+| `composition`      | [Check a region during play](#check-composition-during-an-interaction). Confirm the moment with an independent signal and pass the connected canvas.                                                                                                                                                                                                                                                                                                         |
 | `render` · commits | [Count updates in a retained region](rendering.md) during a confirmed change elsewhere. Observe both mounts and a control update. Missing profiling evidence stays unknown.                                                                                                                                                                                                                                                                                  |
 
 The preview keeps flags, event types, declared IDs and aggregate measurements. It checks them against the configured plan. The host still has to observe the correct operation, control and callback. Keep private values out of story names, assertions, logs and screenshots.
+
+## Check composition during an interaction
+
+A loading indicator can appear twice or outside the summary, then disappear before the final scan. In **Return Visit**, the story checks where the invoice appears while the latest request is pending and again just after the reply. Both checks use the same [parts and selectors](https://github.com/WebMCP-org/ui-verifier/blob/main/tests/consumer/orders/screen-plan.ts).
+
+For an existing [rendered composition](contracts.md#check-how-parts-fit-together), reuse the contract and give the checkpoint its own name.
+
+```ts
+import type { ScreenStep } from "@mcp-b/ui-verifier/storybook/screen";
+
+export const waiting = {
+  name: "Keep the loading invoice in the order summary",
+  kind: "composition",
+  contract: {
+    id: "order/summary",
+    version: "1",
+    parts: [{ part: "summary" }, { part: "loading", owner: "summary" }],
+    selectors: {
+      summary: "dl",
+      loading: 'output[aria-label="Invoice total"][aria-busy="true"]',
+    },
+  },
+} as const satisfies ScreenStep;
+```
+
+Include `waiting` in the target's `screen` array. Inside the [open-order step](#record-what-the-story-observes), call this before releasing the invoice.
+
+```ts
+await recordStep(reporting, waiting, {
+  canvasElement,
+  reached: order.requests.includes("invoice:1043"),
+});
+```
+
+The fixture controls release, so its request log confirms the checkpoint independently of the indicator. Checking the indicator itself to decide whether to measure would hide a missing indicator.
+
+Share the same declaration in both places. The preview compares a revision of the serialized contract and checks the observed parts against its own target. The play report carries named placements, including duplicates. It omits CSS selectors, DOM text and unexpected slot names. A different declaration, detached canvas or unconfirmed boundary leaves the step unknown. Invalid or overlapping selectors produce an error.
+
+The check includes hidden parts and follows assigned slots. Use visibility and focus assertions for what people can reach. Each step covers the sampled moment. Use `renderedComposition` for a separate check of the final tree. To check whether the rules distinguish loading and ready states, [verify the model](proofs.md#can-one-screen-satisfy-two-states).
 
 ## Catch a late reply
 

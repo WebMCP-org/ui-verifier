@@ -2,8 +2,8 @@ import type { StoryContext } from "storybook/internal/types";
 import { expect, userEvent, within } from "storybook/test";
 import { recordStep, trackEditor } from "@mcp-b/ui-verifier/storybook/screen";
 import { reviewOrder, type OrderService } from "./review-order.ts";
-import { revisit } from "./revisit.ts";
-import { openOrder, updateTotal, approve, reopen } from "./screen-plan.ts";
+import { revisit, visits } from "./revisit.ts";
+import { openOrder, updateTotal, approve, reopen, waiting, settled } from "./screen-plan.ts";
 
 function fixture() {
   const pending = Promise.withResolvers<string>();
@@ -104,9 +104,20 @@ export const ReturnVisit = {
   async play({ canvasElement, loaded: { sequence }, step, reporting }: Visits) {
     const page = within(canvasElement);
     await step(reopen.name, async () => {
-      const rows = await sequence.run(canvasElement, reopen.events, async (id) => {
-        await userEvent.click(page.getByRole("button", { name: "Open order " + id }));
-      });
+      const rows = await sequence.run(
+        canvasElement,
+        reopen.events,
+        async (id) => {
+          await userEvent.click(page.getByRole("button", { name: "Open order " + id }));
+        },
+        async (event) => {
+          if (event.request !== visits.at(-1)?.request || event.type === "cancel") return;
+          const checkpoint = event.type === "open" ? waiting : settled;
+          await step(checkpoint.name, async () => {
+            await recordStep(reporting, checkpoint, { canvasElement, reached: true });
+          });
+        },
+      );
       await recordStep(reporting, reopen, rows);
       await expect(page.getByText("Standard or express")).toBeVisible();
     });

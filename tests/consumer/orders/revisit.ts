@@ -28,6 +28,7 @@ export function revisit() {
     root: HTMLElement,
     events: readonly DetailEvent[],
     open: (id: string) => Promise<void>,
+    onEvent?: (event: DetailEvent) => Promise<void>,
   ) {
     const observations: DetailObservation[] = [];
     try {
@@ -52,6 +53,7 @@ export function revisit() {
           selected: heading?.checkVisibility() ? heading.textContent.split(" ").at(-1) : undefined,
           detail: amount === "Loading" ? null : visits.find((v) => v.total === amount)?.request,
         });
+        if (observed && onEvent) await onEvent(observed);
       }
       return observations;
     } finally {

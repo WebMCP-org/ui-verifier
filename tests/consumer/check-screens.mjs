@@ -30,7 +30,11 @@ async function checkScans() {
     assert.ok(reports.every((r) => isReport(r) && r.environment.stage === "played"));
     const [late, original, repaired, reopened] = reports;
     assert.equal(reopened.storyId, "order--return-visit");
-    const [detail] = screenFindings(reopened);
+    const checks = screenFindings(reopened);
+    const detail = checks.find((f) => f.ruleId === "AS03");
+    const states = checks.filter((f) => f.ruleId === "composition");
+    assert.equal(states.length, 2);
+    assert.ok(states.every((f) => f.outcome === "pass" && f.contract.id === "order/summary"));
     assert.equal(detail.ruleId, "AS03");
     assert.equal(detail.severity, "error");
     assert.equal(detail.coverage.checkpoints, 6);
@@ -69,6 +73,38 @@ async function checkScans() {
     screenFindings(unplayed).map((f) => f.outcome),
     ["unknown", "unknown", "unknown"],
   );
+}
+
+// Remove only the loading signal. The visible value and settled screen
+// stay correct. No extra broken example needs to live in the sidebar.
+async function checkPendingInvoice(browser, base) {
+  const page = await browser.newPage();
+  try {
+    await page.addInitScript(() => {
+      const observer = new MutationObserver(() => {
+        document.querySelector('output[aria-busy="true"]')?.removeAttribute("aria-busy");
+      });
+      observer.observe(document, {
+        attributes: true,
+        subtree: true,
+        attributeFilter: ["aria-busy"],
+      });
+    });
+    await page.goto(base + "/iframe.html?id=order--return-visit&viewMode=story");
+    await page.waitForFunction(() => window.__uiVerifier?.stage === "played");
+    const run = await page.evaluate(() => window.__uiVerifier.verify(crypto.randomUUID()));
+    assert.equal(run.exitCode, 1);
+    const failed = screenFindings(run).filter((item) => item.outcome !== "pass");
+    assert.equal(failed.length, 1);
+    assert.equal(failed[0].ruleId, "composition");
+    assert.equal(failed[0].outcome, "fail");
+    assert.equal(failed[0].witness.part, "loading");
+    assert.equal(failed[0].expected, "summary.children");
+    assert.equal(failed[0].observed, "absent");
+    assert.equal(await page.getByLabel("Invoice total").innerText(), "$48");
+  } finally {
+    await page.close();
+  }
 }
 
 async function checkComposition(page, local, native) {
@@ -127,7 +163,7 @@ async function checkComposition(page, local, native) {
 async function checkDashboard(page, base) {
   const health = json(directory + "/health.json");
   assert.deepEqual(health.verification.problems, []);
-  assert.equal(health.screenPlan.length, 10);
+  assert.equal(health.screenPlan.length, 12);
   assert.equal(health.verification.samples.length, 2);
   assert.doesNotMatch(JSON.stringify(health), /Leave inside|"witness"/);
   const { entries } = json(directory + "/index.json");
@@ -140,9 +176,9 @@ async function checkDashboard(page, base) {
   await panel.getByText("All reports", { exact: true }).click();
   await panel.getByRole("button", { name: "Test results", exact: true }).click();
   const chart = panel.getByRole("group", { name: "Screen steps by result" });
-  assert.deepEqual(await chart.locator("dd").allTextContents(), ["6", "4"]);
+  assert.deepEqual(await chart.locator("dd").allTextContents(), ["8", "4"]);
   const rows = panel.locator(".health-rows details");
-  assert.equal(await rows.count(), 10);
+  assert.equal(await rows.count(), 12);
   await panel.getByRole("searchbox").fill("1043");
   const first = rows.first();
   await first.locator("summary").press("Enter");
@@ -171,6 +207,7 @@ try {
       page.setDefaultTimeout(15000);
       await checkEditors(page);
       await checkVisits(page);
+      await checkPendingInvoice(browser, local.base);
       await checkComposition(page, local.base, native.base);
       await checkDashboard(page, local.base);
       await checkProfile(page);

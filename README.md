@@ -50,6 +50,8 @@ Open [Order → Original](http://localhost:6006/?path=/story/order--original&add
 
 Two versions of order review end with identical pixels and accessibility trees. One hides shipping options while the invoice loads. The [screen example and agent skills](https://github.com/WebMCP-org/ui-verifier/blob/main/docs/screens.md) show how to catch the delay, detect a replaced editor and check that a double click triggers one approval.
 
+[Check the order summary while it loads](https://github.com/WebMCP-org/ui-verifier/blob/main/docs/screens.md#check-composition-during-an-interaction). A misplaced loading indicator can disappear by the time the story finishes. Return Visit checks which section owns the invoice before and after the reply.
+
 [Check an unrelated update](https://github.com/WebMCP-org/ui-verifier/blob/main/docs/rendering.md) while editing a delivery note. Both versions keep the user's draft. The profiling example shows which one also updates the editor when the price changes.
 
 These additions are in the source preview. For the released 0.20.0 package, use the invoice guide above.
