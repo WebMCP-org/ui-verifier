@@ -35,7 +35,8 @@ tar -xOzf ui-verifier.tgz package/package.json | jq -e --arg version "$version" 
 ' >/dev/null
 for file in LICENSE README.md orders/pnpm-lock.yaml orders/.storybook/main.ts \
   orders/.storybook-native/main.ts orders/.storybook-screens/main.ts \
-  orders/screen.stories.ts orders/measure-screens.ts proofs/original.lean proofs/repaired.lean; do
+  orders/screen.stories.ts orders/measure-screens.ts proofs/original.lean proofs/repaired.lean \
+  orders/revisit.ts orders/invoice.ts proofs/invoice.lean proofs/recordOnly.lean; do
   unzip -p ui-verifier-demo.zip "$file" > /dev/null
 done
 echo "Staged $dir from https://github.com/$repo/actions/runs/$run at $sha"

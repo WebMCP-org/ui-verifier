@@ -114,6 +114,25 @@ Lean checks the complete Boolean table. A positive certificate proves that the i
 
 The theorem assumes the screen accepts exactly when all independent slot checks accept. It does not establish the independence of browser code. Swap several destinations together as a separate challenge. If the behavior depends on another slot, capture the joint state or use a different model. Keep the raw trials, the ordered plan and `result.proof` together.
 
+## Which reply can update the screen?
+
+An order number can repeat on a return visit. To check whether a late invoice could replace the current one, import the same pure decision function used when the screen receives a reply. Pass distinct synthetic request keys for the visits you care about.
+
+```js
+import { proveDetailGate } from "@mcp-b/ui-verifier/lean/details";
+import { isCurrent } from "./invoice.ts";
+import { visits } from "./revisit.ts";
+
+const { proof, evidence } = proveDetailGate("invoice.ts#isCurrent", visits, isCurrent);
+console.log(evidence.input.finding);
+```
+
+In the [Orders example](screens.md#catch-a-late-reply), `pnpm run prove` checks this decision and one that compares only order numbers. Inspect `proofs/invoice.json` and `proofs/recordOnly.json`. Check the latter independently with `lean -DwarningAsError=true proofs/recordOnly.lean`. Its counterexample opens the same record twice and delivers the earlier reply.
+
+For _n_ visits, the adapter calls the function _n²_ times with frozen copies of `{ record, request }`. Only the resulting Boolean table and numeric indices enter the [Lean model](../proofs/Details.lean). Selection clears the old detail, delivery updates it if accepted and cancellation leaves it alone. Lean checks whether, after every finite sequence of these events over those keys, the display has the current reply exactly when that reply arrived since selection.
+
+This guarantee depends on fresh request keys and a deterministic decision based only on the two inputs. Browser evidence still matters. Check that the real screen creates those keys, applies the decision, clears earlier content and renders each response correctly.
+
 ## Check a captured study
 
 See [diagnosis and repeatable differences](studies.md#what-lean-establishes) for the two optional Storybook studies.

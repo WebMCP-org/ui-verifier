@@ -8,6 +8,7 @@ import { isReport } from "@mcp-b/ui-verifier/report";
 import { scanStories } from "@mcp-b/ui-verifier/runner/stories";
 import { serveStorybook } from "@mcp-b/ui-verifier/runner/preview-server";
 import { checkEditors } from "./check-editors.mjs";
+import { checkVisits } from "./check-visits.mjs";
 
 const run = promisify(execFile);
 const directory = "build-screens";
@@ -26,10 +27,15 @@ async function checkScans() {
   for (const sample of samples) {
     const { reports } = json(folder + "/" + sample.name);
     assert.ok(reports.every((r) => isReport(r) && r.environment.stage === "played"));
-    const [late, original, repaired] = reports;
+    const [late, original, repaired, reopened] = reports;
+    assert.equal(reopened.storyId, "order--return-visit");
+    const [detail] = screenFindings(reopened);
+    assert.equal(detail.ruleId, "AS03");
+    assert.equal(detail.coverage.checkpoints, 6);
+    assert.equal(detail.outcome, "pass");
     assert.deepEqual(
       reports.map((r) => r.exitCode),
-      [1, 1, 0],
+      [1, 1, 0, 0],
     );
     assert.deepEqual(
       screenFindings(original)
@@ -119,7 +125,7 @@ async function checkComposition(page, local, native) {
 async function checkDashboard(page, base) {
   const health = json(directory + "/health.json");
   assert.deepEqual(health.verification.problems, []);
-  assert.equal(health.screenPlan.length, 9);
+  assert.equal(health.screenPlan.length, 10);
   assert.equal(health.verification.samples.length, 2);
   assert.doesNotMatch(JSON.stringify(health), /Leave inside|"witness"/);
   const { entries } = json(directory + "/index.json");
@@ -132,9 +138,9 @@ async function checkDashboard(page, base) {
   await panel.getByText("All reports", { exact: true }).click();
   await panel.getByRole("button", { name: "Test results", exact: true }).click();
   const chart = panel.getByRole("group", { name: "Screen steps by result" });
-  assert.deepEqual(await chart.locator("dd").allTextContents(), ["5", "4"]);
+  assert.deepEqual(await chart.locator("dd").allTextContents(), ["6", "4"]);
   const rows = panel.locator(".health-rows details");
-  assert.equal(await rows.count(), 9);
+  assert.equal(await rows.count(), 10);
   await panel.getByRole("searchbox").fill("1043");
   const first = rows.first();
   await first.locator("summary").press("Enter");
@@ -162,6 +168,7 @@ try {
       const page = await browser.newPage({ viewport: { width: 1280, height: 850 } });
       page.setDefaultTimeout(15000);
       await checkEditors(page);
+      await checkVisits(page);
       await checkComposition(page, local.base, native.base);
       await checkDashboard(page, local.base);
     } finally {

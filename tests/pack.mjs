@@ -243,6 +243,7 @@ function verifyOrders(archive) {
     "scorecard",
     "screens",
     "shadow",
+    "visits",
   ])
     copyCheck(consumer, "check-" + name + ".mjs");
   verifyQuality(consumer);
