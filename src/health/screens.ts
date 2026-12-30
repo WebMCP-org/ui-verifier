@@ -1,11 +1,20 @@
-import { isMember, records } from "../json.ts";
+import { isCount, isMember, isRecord, records } from "../json.ts";
 import { outcomes } from "../policy/shape.ts";
 import type { Outcome } from "../policy/report.ts";
 import type { HealthReport } from "./report.ts";
 
 type Step = { id: string; name: string; rule: string };
-export type MeasuredStep = Step & { outcome: Outcome };
 export type PlannedStep = Step & { book: string };
+type CommitCounts = { commits: number; limit: number; controlCommits: number };
+export type MeasuredStep = Step & { outcome: Outcome; render?: CommitCounts };
+
+/** Keep the counts needed to interpret the budget. Do not share raw samples. */
+export function commitCounts(value: unknown): CommitCounts | undefined {
+  if (!isRecord(value)) return;
+  const { commits, limit, controlCommits } = value;
+  if (isCount(commits) && isCount(limit) && isCount(controlCommits) && controlCommits > 0)
+    return { commits, limit, controlCommits };
+}
 
 function label(value: unknown) {
   return typeof value === "string" && !!value.trim();
@@ -14,9 +23,20 @@ function label(value: unknown) {
 function distinct(value: unknown, planned: boolean) {
   if (!records(value)) return false;
   const keys = new Set<string>();
-  for (const { book, id, name, rule, outcome } of value) {
+  for (const { book, id, name, rule, outcome, render } of value) {
     if (![id, name, rule].every(label) || (planned ? !label(book) : !isMember(outcomes, outcome)))
       return false;
+    if (render !== undefined) {
+      const counts = commitCounts(render);
+      if (
+        planned ||
+        rule !== "commits" ||
+        !counts ||
+        (outcome !== "pass" && outcome !== "fail") ||
+        (outcome === "pass" && counts.commits > counts.limit)
+      )
+        return false;
+    }
     const key = JSON.stringify([planned ? book : null, id, name]);
     if (keys.has(key)) return false;
     keys.add(key);
@@ -48,7 +68,8 @@ export function screenResults({ verification, screenPlan, revision }: HealthRepo
     const results = new Map<string, MeasuredStep>();
     for (const step of sample.screenSteps ?? []) {
       const key = keyOf(sample.kind, step);
-      if (!steps.has(key)) steps.set(key, { book: sample.kind, ...step });
+      if (!steps.has(key))
+        steps.set(key, { book: sample.kind, id: step.id, name: step.name, rule: step.rule });
       results.set(key, step);
     }
     const issues = new Map(
@@ -69,9 +90,14 @@ export function screenResults({ verification, screenPlan, revision }: HealthRepo
           theme: sample.theme,
           browser: sample.browser,
           outcome,
+          render: found?.rule === step.rule ? found.render : undefined,
           issue,
         };
       });
-    return { ...step, key, results, outcome: status(results.map((r) => r.outcome)) };
+    const outcome = status(results.map((r) => r.outcome));
+    const advisory =
+      outcome === "fail" &&
+      results.every((r) => r.outcome !== "fail" || r.issue?.severity === "warn");
+    return { ...step, key, results, outcome, advisory };
   });
 }
