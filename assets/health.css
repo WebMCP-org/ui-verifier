@@ -234,6 +234,9 @@
   min-inline-size: 0;
 }
 .system-health [data-screen-result="unknown"] {
+  color: var(--health-color-text-muted, color-mix(in srgb, CanvasText 75%, Canvas));
+}
+.system-health [data-screen-result="advisory"] {
   color: var(--health-color-warning-text, light-dark(#834200, #ffc56a));
 }
 .health-step-chart {

@@ -6,11 +6,13 @@ type Steps = ReturnType<typeof screenResults>;
 const labels = {
   error: "Error",
   fail: "Failed",
+  advisory: "Advisory",
   unknown: "Needs evidence",
   pass: "Passed",
   not_applicable: "Excluded",
 };
-const order = { error: 0, fail: 1, unknown: 2, pass: 3, not_applicable: 4 };
+const order = { error: 0, fail: 1, unknown: 2, advisory: 3, pass: 4, not_applicable: 5 };
+const indicator = (step: Steps[number]) => (step.advisory ? "advisory" : step.outcome);
 
 export function screenGaps(props: Inspect): HealthCheck[] {
   const gaps = screenResults(props.data).filter((step) => step.outcome === "unknown");
@@ -32,9 +34,9 @@ export function screenGaps(props: Inspect): HealthCheck[] {
 
 export function ScreenSummary({ steps }: { steps: Steps }) {
   if (!steps.length) return null;
-  const groups = Object.groupBy(steps, (step) => step.outcome);
+  const groups = Object.groupBy(steps, indicator);
   let start = 0;
-  const segments = (["pass", "fail", "unknown", "error", "not_applicable"] as const)
+  const segments = (["pass", "advisory", "fail", "unknown", "error", "not_applicable"] as const)
     .filter((key) => groups[key])
     .map((key) => {
       const count = groups[key]!.length;
@@ -86,7 +88,7 @@ export function ScreenSummary({ steps }: { steps: Steps }) {
       </div>
       <p className="health-note">
         Each step counts once per story. A pass covers every viewport and theme scanned in this
-        build.
+        build.{groups.advisory && " Advisory findings do not block CI."}
       </p>
     </section>
   );
@@ -94,21 +96,38 @@ export function ScreenSummary({ steps }: { steps: Steps }) {
 
 function Results({ results }: { results: Steps[number]["results"] }) {
   if (!results.length) return <p>Run this story against the current build.</p>;
-  const groups = Map.groupBy(results, ({ outcome, issue, theme, browser }) =>
-    JSON.stringify([outcome, issue?.summary, issue?.reason, theme, browser]),
+  const groups = Map.groupBy(results, ({ outcome, issue, theme, browser, render }) =>
+    JSON.stringify([
+      outcome,
+      issue?.summary,
+      issue?.reason,
+      issue?.severity,
+      theme,
+      browser,
+      render,
+    ]),
   );
   return [...groups].map(([key, rows]) => {
-    const { outcome, issue, theme, browser } = rows[0]!;
+    const { outcome, issue, theme, browser, render } = rows[0]!;
     return (
       <div key={key}>
         <p className="health-note">
-          {labels[outcome]} · {rows.map((row) => row.width + " × " + row.height).join(" / ")} ·{" "}
-          {theme}
+          {outcome === "fail" && issue?.severity === "warn" ? labels.advisory : labels[outcome]} ·{" "}
+          {rows.map((row) => row.width + " × " + row.height).join(" / ")} · {theme}
           {browser && " · " + browser}
         </p>
+        {render && (
+          <p>
+            <strong>
+              {number(render.commits)} {render.commits === 1 ? "commit" : "commits"}
+            </strong>{" "}
+            in the tracked region · limit {number(render.limit)} · {number(render.controlCommits)}{" "}
+            {render.controlCommits === 1 ? "update" : "updates"} in the control
+          </p>
+        )}
         {issue && (
           <p>
-            {issue.summary} {issue.reason}
+            {issue.summary} {issue.reason ?? issue.remedy}
           </p>
         )}
         {!issue && outcome === "unknown" && <p>Run play and record this step.</p>}
@@ -136,11 +155,11 @@ export function ScreenRows({
           step.rule,
           story?.title,
           story?.name,
-          labels[step.outcome],
+          labels[indicator(step)],
         ].join(" "),
       );
     })
-    .sort((a, b) => order[a.outcome] - order[b.outcome]);
+    .sort((a, b) => order[indicator(a)] - order[indicator(b)]);
   return (
     <Rows
       rows={rows}
@@ -156,7 +175,7 @@ export function ScreenRows({
                   {story ? story.title + " / " + story.name : step.id} · {step.rule}
                 </small>
               </span>
-              <strong data-screen-result={step.outcome}>{labels[step.outcome]}</strong>
+              <strong data-screen-result={indicator(step)}>{labels[indicator(step)]}</strong>
             </summary>
             <Results results={step.results} />
             {story ? (

@@ -8,18 +8,26 @@ import {
 import { checkEditor, type EditorTrace } from "../behavior/editor.ts";
 import { checkProgress, type ProgressPlan, type ProgressTrace } from "../behavior/progress.ts";
 import { isRecord } from "../json.ts";
+import {
+  checkRegion,
+  regionObservation,
+  type RegionPlan,
+  type RegionObservation,
+} from "../performance/region.ts";
 import type { Finding } from "../policy/report.ts";
 import type { Completion } from "./completion.ts";
 
 export { trackEditor } from "../behavior/editor.ts";
+export { trackCommits } from "../performance/region.ts";
 
 type ProgressStep = { name: string; kind: "progress" } & ProgressPlan;
 type DetailStep = { name: string; kind: "details" } & DetailPlan;
+type RegionStep = { name: string; kind: "render" } & RegionPlan;
 type EditorStep = { name: string; kind: "editor" };
 type ActionStep = { name: string; kind: "action" } & ActionPlan;
 
 /** Shared by the target in main.ts and the story. Names are reviewed replay instructions. */
-export type ScreenStep = ProgressStep | EditorStep | ActionStep | DetailStep;
+export type ScreenStep = ProgressStep | EditorStep | ActionStep | DetailStep | RegionStep;
 
 const reporter = "ui-verifier/screen";
 const version = 1;
@@ -37,7 +45,7 @@ const flag = (value: unknown) => (typeof value === "boolean" ? value : undefined
 
 // Project twice. Never send raw input over Storybook's channel, and never
 // accept a verdict or a replacement plan from an event.
-function evaluate(step: ScreenStep, raw: unknown) {
+function evaluate(step: ScreenStep, raw: unknown, commitLimit?: number) {
   const value = isRecord(raw) ? raw : {};
   switch (step.kind) {
     case "progress": {
@@ -60,6 +68,14 @@ function evaluate(step: ScreenStep, raw: unknown) {
     case "details": {
       const data = detailObservations(step, raw);
       return { data, finding: checkDetails(step.name, step, data, "browser") };
+    }
+    case "render": {
+      const data = regionObservation(step, raw);
+      const plan =
+        commitLimit === undefined
+          ? step
+          : { ...step, maxCommits: Math.min(step.maxCommits, Math.floor(commitLimit)) };
+      return { data, finding: checkRegion(step.name, plan, data) };
     }
     case "editor": {
       const data: EditorTrace = {
@@ -101,6 +117,11 @@ export function recordStep(
 ): Promise<Finding>;
 export function recordStep(
   reporting: Reporting,
+  step: RegionStep,
+  observation: RegionObservation,
+): Promise<Finding>;
+export function recordStep(
+  reporting: Reporting,
   step: EditorStep,
   observation: EditorTrace,
 ): Promise<Finding>;
@@ -132,7 +153,7 @@ export function validateScreen(steps: readonly ScreenStep[]) {
       !step.name.trim() ||
       step.name.trim() !== step.name ||
       names.has(step.name) ||
-      !["progress", "editor", "action", "details"].includes(step.kind)
+      !["progress", "editor", "action", "details", "render"].includes(step.kind)
     )
       throw new Error("Declare distinct screen step names and a supported kind.");
     names.add(step.name);
@@ -153,6 +174,7 @@ export function screenEvidence(
   steps: readonly ScreenStep[],
   reports: Completion["reporters"],
   played: boolean,
+  commitLimit?: number,
 ): Finding[] {
   const samples = (reports ?? []).filter((item) => item.type === reporter);
   return steps.map((step): Finding => {
@@ -167,7 +189,7 @@ export function screenEvidence(
       entry?.version === version &&
       isRecord(result) &&
       result.kind === step.kind;
-    const { finding } = evaluate(step, valid ? result.data : undefined);
+    const { finding } = evaluate(step, valid ? result.data : undefined, commitLimit);
     const evidence = { ...finding, screenStep: true } as const;
     if (matches.length > 1)
       return {

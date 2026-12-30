@@ -5,7 +5,7 @@ import { checkMarkup } from "@mcp-b/ui-verifier/docs/markup";
 import { tokenNames } from "@mcp-b/ui-verifier/html";
 import { readManifests } from "@mcp-b/ui-verifier/manifest";
 import { collectHealth } from "@mcp-b/ui-verifier/health";
-import { healthPlugin } from "@mcp-b/ui-verifier/health/plugin";
+import { withHealth } from "./storybook-health.ts";
 import type { UserConfig } from "vite";
 import { cart } from "./composition.ts";
 import { fixed, stale } from "./counter.ts";
@@ -91,10 +91,7 @@ export function orders(renderer: "native" | "react") {
     framework: native ? "@storybook/web-components-vite" : "@storybook/react-vite",
     stories: [native ? "../native.stories.ts" : "../react.stories.tsx", "../Health.mdx"],
     viteFinal(config: UserConfig) {
-      return {
-        ...config,
-        plugins: [...(config.plugins ?? []), healthPlugin(() => orderHealth(native))],
-      };
+      return withHealth(config, () => orderHealth(native));
     },
     core: { disableTelemetry: true },
     addons: [

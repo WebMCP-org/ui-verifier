@@ -74,6 +74,10 @@ Pass the same [screen targets](screens.md#declare-the-steps) to the addon and to
 
 Open **All reports → Test results → Screen steps**. Each step counts once per book, story ID and name. Expand a row for its measurements, story and source. A passing step needs a pass in every current sample of that book. Any error or failure takes precedence. A missing result or a mix of exclusions and passes needs evidence. A step excluded in all samples stays excluded. Older scans cannot satisfy a step.
 
+An amber **Advisory** means all observed failures of the step were warnings. A required failure remains red even if another sample only warns. For a [render step](rendering.md), the expanded row includes the number of commits, the allowed limit and the number of updates in the control. Different counts stay separate by scenario.
+
+If Vite reloads the first time you open the MDX page, [include the dashboard in dependency optimization](https://github.com/WebMCP-org/ui-verifier/blob/main/tests/consumer/orders/storybook-health.ts) alongside existing entries. This keeps Vite from discovering it halfway through the first render.
+
 The optional target list makes gaps visible even before a scan or if a story disappears. Without it the dashboard can show only steps present in current results. A missing viewport will only be visible if its scan is present. Check the planned scenarios separately. See the [Orders scorecard](https://github.com/WebMCP-org/ui-verifier/blob/main/tests/consumer/orders/measure-screens.ts) for two viewport sizes and a static refresh.
 
 ### Count generated controls

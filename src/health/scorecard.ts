@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { isCount, isMember, isRecord, records } from "../json.ts";
-import { validSteps, type MeasuredStep } from "./screens.ts";
+import { commitCounts, validSteps, type MeasuredStep } from "./screens.ts";
 import { readContexts } from "./accessibility.ts";
 
 type View = { id: string; stage?: string; digest?: string; tree?: string };
@@ -125,11 +125,12 @@ export function readSamples<Book extends string>(
       summary: counts(sample.summary),
       issues: issues.map(issue),
       ...(screenSteps && {
-        screenSteps: screenSteps.map(({ id, rule, name, outcome }) => ({
+        screenSteps: screenSteps.map(({ id, rule, name, outcome, render }) => ({
           id,
           name,
           rule,
           outcome,
+          ...(render && { render: commitCounts(render) }),
         })),
       }),
       views: views?.map((view) => ({
