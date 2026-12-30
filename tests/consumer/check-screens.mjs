@@ -31,6 +31,7 @@ async function checkScans() {
     assert.equal(reopened.storyId, "order--return-visit");
     const [detail] = screenFindings(reopened);
     assert.equal(detail.ruleId, "AS03");
+    assert.equal(detail.severity, "error");
     assert.equal(detail.coverage.checkpoints, 6);
     assert.equal(detail.outcome, "pass");
     assert.deepEqual(

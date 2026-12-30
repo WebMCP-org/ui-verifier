@@ -379,6 +379,7 @@ export const recommended: Preset = {
     API03: "error",
     AS01: "error",
     AS02: "error",
+    AS03: "error",
     ST09: "error",
     PF01: "warn",
     PF02: "warn",

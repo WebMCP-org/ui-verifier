@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { checkDetails, detailSchedules } from "../src/behavior/details.ts";
 import { proveDetailGate } from "../src/lean/details.ts";
+import { recommended } from "../src/policy/recommended.ts";
+import { report } from "../src/policy/report.ts";
+import { resolvePolicy } from "../src/policy/resolve.ts";
 import { recordStep, screenEvidence, validateScreen } from "../src/storybook/screen.ts";
 
 const visits = [
@@ -44,6 +47,19 @@ void test("each visit clears its detail and only its own reply can supply it", (
   assert.equal(transient.outcome, "fail");
   assert.equal(transient.witness.checkpoint, 3);
   assert.equal(transient.expected, "pending");
+});
+
+void test("a required return visit blocks stale or missing details unless the project opts out", () => {
+  const run = (observations, rules = {}) => {
+    const policy = resolvePolicy({ name: "shop", version: "1", extends: [recommended], rules });
+    const id = { storyId: "order--return-visit", runId: "one", inputRevision: "story" };
+    return report(id, policy, "policy", [check(observations)], {}).exitCode;
+  };
+  const stale = change(5, { detail: "first" });
+  assert.equal(run(rows), 0);
+  assert.equal(run(stale), 1);
+  assert.equal(run([]), 2);
+  assert.equal(run(stale, { AS03: "warn" }), 0);
 });
 
 void test("only an observed cancellation of an earlier request can replace delivery", () => {

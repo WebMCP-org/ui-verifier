@@ -116,7 +116,7 @@ for (const events of detailSchedules(visits)) {
 const row = { event: { type: "reply", request: "first" }, selected: "1043", detail: "return" };
 ```
 
-An `open` event includes `record` and `request`. A `reply` or `cancel` includes `request`. Each open needs exactly one reply or a confirmed cancellation after switching away. A pending view has `detail: null`. Leave unobserved values undefined. Missing evidence or a different event makes the result unknown.
+An `open` event includes `record` and `request`. A `reply` or `cancel` includes `request`. Each open needs exactly one reply or a confirmed cancellation after switching away. A pending view has `detail: null`. Leave unobserved values undefined. Missing evidence or a different event makes the result unknown. For a configured step the recommended policy exits with 1 on a mismatch and 2 on missing evidence. Set `AS03` to `"warn"` for an advisory rollout.
 
 Keep one readable sequence in the story with `{ kind: "details", name, events }` and pass the rows to `recordStep`. Use [a focused test](https://github.com/WebMCP-org/ui-verifier/blob/main/tests/consumer/check-visits.mjs) for permutations. The generator preserves the open order and yields only deliveries after their request, without cancellations. Two visits give 3 schedules, three give 15 and four give 105. Start small. For a pure reply decision, you can also [check a model with Lean](proofs.md#which-reply-can-update-the-screen).
 
