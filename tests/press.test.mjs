@@ -1,9 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { assessPress } from "../src/behavior/press.ts";
+import { assessEarlyClick, assessPress } from "../src/behavior/press.ts";
 import { pressTiming } from "../src/runner/press.ts";
 
 const destinations = ["body", "hidden", "frame", "outside", "other", "trigger"];
+
+void test("a click on focus never claims a key press or an activation pass", () => {
+  for (const destination of destinations) {
+    const result = assessEarlyClick(destination);
+    assert.equal(result.outcome, ["body", "hidden"].includes(destination) ? "fail" : "unknown");
+    assert.deepEqual(result.steps, ["Focus the control"]);
+    assert.deepEqual(result.witness, { clickBeforeKey: true, destination });
+  }
+});
 
 void test("no Escape result can erase lost or unobserved activation focus", () => {
   for (const key of ["Enter", "Space"]) {

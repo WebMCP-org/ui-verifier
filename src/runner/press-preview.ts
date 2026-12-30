@@ -3,7 +3,7 @@ import type { Finding } from "../policy/report.ts";
 import { pressFinding } from "../behavior/press.ts";
 import { isPreviewRequest } from "./preview-server.ts";
 import { blockedWorker, isBootstrapError, workerHint } from "./worker-block.ts";
-import { confirmStory } from "./ready.ts";
+import { confirmStory, StoryCompletionError, waitForPaint } from "./ready.ts";
 
 interface Preview {
   browser: Browser;
@@ -93,17 +93,16 @@ export async function visitControl(
       { id: storyId, addon },
       { timeout },
     );
-    if (addon) observation.stage = await confirmStory(page, storyId, !played);
-    else {
-      // Without a bridge, the first child may be a loading indicator.
-      await page.evaluate(
-        () =>
-          new Promise<void>((resolve) =>
-            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-          ),
-      );
-      observation.stage = "initial";
-    }
+    // Even a completed render can precede a component's first effect.
+    await waitForPaint(page, timeout);
+    if (addon) {
+      try {
+        observation.stage = await confirmStory(page, storyId, !played);
+      } catch (cause) {
+        if (!(cause instanceof StoryCompletionError)) throw cause;
+        return { ...observation, finding: error(cause.message) };
+      }
+    } else observation.stage = "initial";
     const broken = () =>
       page.evaluate(() => document.body?.classList.contains("sb-show-errordisplay"));
     if ((await broken()) || errors)

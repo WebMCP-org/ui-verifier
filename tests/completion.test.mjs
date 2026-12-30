@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { completionEvidence, interactionFailure } from "../src/storybook/completion.ts";
+import {
+  completionEvidence,
+  completionStatus,
+  interactionFailure,
+} from "../src/storybook/completion.ts";
 import { checkCoverage } from "../src/runner/stories.ts";
 import { resolvePolicy } from "../src/policy/resolve.ts";
 import { recommended } from "../src/policy/recommended.ts";
@@ -26,6 +30,19 @@ void test("a failed reporter preserves the play result and never copies story co
     ["fail"],
   );
   assert.equal(result[0].observed, "a11y, aria-hidden-focus");
+  assert.deepEqual(completionStatus(result), { completed: false, failedReporter: "a11y" });
+  assert.deepEqual(
+    completionStatus(
+      completionEvidence({ ...event, reporters: [{ type: "private", status: "failed" }] }, false),
+    ),
+    { completed: false, failedReporter: "other" },
+  );
+  assert.deepEqual(completionStatus(completionEvidence({ storyId, status: "success" }, false)), {
+    completed: true,
+  });
+  assert.deepEqual(completionStatus(completionEvidence({ storyId, status: "pending" }, false)), {
+    completed: false,
+  });
   assert.doesNotMatch(JSON.stringify(result), /private/);
   assert.deepEqual(
     completionEvidence(event, true).map((r) => r.outcome),

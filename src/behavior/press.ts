@@ -41,6 +41,22 @@ export function pressFinding(
   };
 }
 
+/** A click during focus can already have invoked the action. Keep the
+ * evidence separate from a key that was never sent. */
+export function assessEarlyClick(destination: Destination): Finding {
+  const lost = destination === "body" || destination === "hidden";
+  return {
+    ...pressFinding(
+      lost ? "fail" : "unknown",
+      lost
+        ? "The control received a click before the key press and lost focus."
+        : "The control received a click during focus. Check whether focus alone should activate it.",
+    ),
+    steps: ["Focus the control"],
+    witness: { clickBeforeKey: true, destination },
+  };
+}
+
 function destinationProblem(destination: Destination, key: string, trace: PressTrace) {
   if (destination === "body")
     return pressFinding("fail", key + " left the document without a focused control.", trace);

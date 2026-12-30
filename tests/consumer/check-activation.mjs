@@ -33,6 +33,26 @@ export async function checkActivation(browser, directory) {
       "pass",
       { settle: undefined, settleMs: 10 },
     );
+    const early = await check(
+      '<button id="trigger" onfocus="requestAnimationFrame(() => this.click())" onclick="this.remove()">Archive</button>',
+      "fail",
+      { settleMs: 10, settle: () => assert.fail("No key should follow a click on focus") },
+    );
+    assert.deepEqual(early, { clickBeforeKey: true, destination: "body" });
+    const kept = await check(
+      '<button id="trigger" onfocus="this.click()" onclick="this.textContent += 1">Toggle</button>',
+      "unknown",
+      { settleMs: 10 },
+    );
+    assert.equal(kept.destination, "trigger");
+    assert.equal(await page.locator("#trigger").textContent(), "Toggle1");
+    const transferred = await check(
+      `<h2 tabindex="-1">Next</h2>
+      <button id="trigger" onfocus="this.click()" onclick="this.remove(); setTimeout(() => document.querySelector('h2').focus(), 80)">Save</button>`,
+      "unknown",
+      { settle: undefined, settleMs: 10 },
+    );
+    assert.equal(transferred.destination, "other");
     const list = await check(
       `<div role="listbox" id="choices" tabindex="-1"></div>
       <button id="trigger" onclick="choices.focus()">Choose</button>`,
@@ -115,10 +135,9 @@ async function checkDiscovery() {
   const root = mkdtempSync(join(tmpdir(), "activation-"));
   try {
     const entries = Object.fromEntries(
-      ["list--a", "list--b", "empty", "broken", "clock"].map((id) => [
-        id,
-        { type: "story", id, title: id.split("--")[0] },
-      ]),
+      ["list--a", "list--b", "empty", "broken", "clock", "effect", "reporter", "unconfirmed"].map(
+        (id) => [id, { type: "story", id, title: id.split("--")[0] }],
+      ),
     );
     writeFileSync(join(root, "index.json"), JSON.stringify({ entries }));
     writeFileSync(
@@ -127,6 +146,15 @@ async function checkDiscovery() {
       <script>
         const id = new URLSearchParams(location.search).get("id");
         if (id === "broken") throw Error("private failure");
+        if (["effect", "reporter", "unconfirmed"].includes(id)) {
+          window.__uiVerifier = {
+            storyId: id, stage: "initial", completed: id === "effect",
+            failedReporter: id === "reporter" ? "a11y" : undefined,
+          };
+          requestAnimationFrame(() => {
+            document.querySelector("section").innerHTML = '<button>private</button>';
+          });
+        }
         if (id === "clock") {
           document.querySelector("section").innerHTML =
             '<button>First</button><button>' + Date.now() + '</button>';
@@ -171,6 +199,15 @@ async function checkDiscovery() {
     assert.doesNotMatch(JSON.stringify(broken), /private/);
     await assert.rejects(scanFocus(root, { played: true }), /addon/);
     await assert.rejects(scanFocus(root, { control: 1 }), /one story/);
+    writeFileSync(join(root, "ui-verifier.json"), "{}");
+    const addon = await scanFocus(root, { story: ["effect", "reporter", "unconfirmed"] });
+    assert.equal(addon.exitCode, 3);
+    assert.equal(addon.counts.pass, 1);
+    assert.equal(addon.counts.error, 2);
+    const finding = (id) => addon.reports.find((report) => report.storyId === id).findings[0];
+    assert.match(finding("reporter").summary, /accessibility reporter/);
+    assert.match(finding("unconfirmed").summary, /Unconfirmed story completion/);
+    assert.doesNotMatch(JSON.stringify(addon), /private/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

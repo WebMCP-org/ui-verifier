@@ -10,6 +10,19 @@ export interface Completion {
   }[];
 }
 
+/** Expose the minimum completion state to probes that don't run verification.
+ * Never forward arbitrary reporter names or a runner's failure message. */
+export function completionStatus(findings: readonly Finding[]) {
+  const completed = findings.some((item) => item.ruleId === "story" && item.outcome === "pass");
+  const reporters = findings.find((item) => item.ruleId === "story" && item.outcome === "fail")
+    ?.witness?.reporters;
+  if (!Array.isArray(reporters)) return { completed };
+  return {
+    completed: false,
+    failedReporter: reporters.includes("a11y") ? ("a11y" as const) : ("other" as const),
+  };
+}
+
 /** Story errors often contain user text, HTML and absolute paths. Keep the
  * exception class and generated story location only, never the raw stack. */
 export function interactionFailure(error: { name?: unknown; stack?: unknown }) {

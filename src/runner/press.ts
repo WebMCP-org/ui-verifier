@@ -1,8 +1,9 @@
 import { setTimeout } from "node:timers/promises";
 import type { Locator } from "playwright";
 import type { Finding } from "../policy/report.ts";
-import { assessPress, pressFinding, type PressTrace } from "../behavior/press.ts";
+import { assessEarlyClick, assessPress, pressFinding, type PressTrace } from "../behavior/press.ts";
 import { watchPress } from "./press-dom.ts";
+import { waitForPaint } from "./ready.ts";
 
 export interface PressOptions {
   key?: "Enter" | "Space";
@@ -66,11 +67,22 @@ export async function checkPressFocus(
   // sibling controls while a positional locator still resolves.
   await using element = await control.elementHandle({ timeout });
   if (!element) return unknown("The control disappeared before it received focus.");
-  await element.focus();
   await using probe = await element.evaluateHandle(watchPress, key);
   try {
-    if (!(await probe.evaluate((p) => p.ready())))
-      return unknown("The control did not receive initial focus.");
+    await element.focus();
+    await waitForPaint(page, timeout);
+    const initial = await probe.evaluate((p) => p.beforeKey());
+    if (initial.clicked) {
+      // A second activation could repeat the action. No key was sent, so
+      // do not call a fixture hook which may be waiting for a key event.
+      await setTimeout(settleMs);
+      const destination = await sample(
+        () => probe.evaluate((p) => p.destination()),
+        (value) => value === "body" || value === "hidden",
+      );
+      return assessEarlyClick(destination);
+    }
+    if (initial.focus !== "trigger") return unknown("The control did not receive initial focus.");
     await page.keyboard.press(key);
     await settle(key);
     const { pressed, ...observed } = await sample(

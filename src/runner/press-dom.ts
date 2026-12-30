@@ -56,7 +56,7 @@ export function watchPress(control: Element, key: "Enter" | "Space") {
     }
     return { shown, tips };
   }
-  const before = surfaces();
+  let before: ReturnType<typeof surfaces>;
   // Compare the same visible surfaces before and after the key. Moving
   // into a pre-existing listbox does not make it a newly opened popup.
   function addedSurfaces(shown: ReturnType<typeof surfaces>["shown"]) {
@@ -115,9 +115,23 @@ export function watchPress(control: Element, key: "Enter" | "Space") {
     )
       pressed = true;
   };
-  doc.addEventListener("keydown", onKey, true);
+  // Scrolling a newly focused control into view can fire a handler that
+  // clicks it. Listen before focusing so a removed control is still observed.
+  let clicked = false;
+  const onClick = () => {
+    clicked = true;
+  };
+  control.addEventListener("click", onClick, true);
   return {
-    ready: () => destination() === "trigger",
+    destination,
+    beforeKey() {
+      control.removeEventListener("click", onClick, true);
+      if (!clicked) {
+        before = surfaces();
+        doc.addEventListener("keydown", onKey, true);
+      }
+      return { clicked, focus: destination() };
+    },
     afterPress() {
       const { shown, tips } = surfaces();
       tip = tooltipForFocus(tips);
@@ -168,6 +182,9 @@ export function watchPress(control: Element, key: "Enter" | "Space") {
         returned,
       };
     },
-    stop: () => doc.removeEventListener("keydown", onKey, true),
+    stop() {
+      control.removeEventListener("click", onClick, true);
+      doc.removeEventListener("keydown", onKey, true);
+    },
   };
 }
